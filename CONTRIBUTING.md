@@ -6,5 +6,5 @@ before committing or requesting review. Follow the [engineering standards](docs/
 supplies its requirements, paths, gates and completion policy. Do not copy Fight package source or provider planning.
 
 Work hands committed evidence to independent Spec/Standards review, then applicable behavioral QA and separately
-authorized land. Missing/stale acceptance or required hosted evidence holds the affected delivery stage. Neither
+authorized land. Land reports hosted CI on the ready PR and completes eligible cleanup. Neither
 implementation completion nor a merged bootstrap implies release, deployment or permission to publish.

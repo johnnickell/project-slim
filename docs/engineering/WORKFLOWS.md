@@ -73,10 +73,7 @@ as walkthroughs. Missing runtime/capture prerequisites remain INCOMPLETE. Only a
 proof; do not invent screenshots for prose. QA reports defects without repairing them or publishing captures.
 
 Local TASK `done` means implemented with all required acceptance verification; it does not imply independent review,
-QA, publication, merge, archive, release or deployment. Preserve these facts separately. Required hosted acceptance
-must exist before completion; accepted-candidate/final-delivery distinctions require an explicit target contract.
-Land may use the shared draft-evidence route only for missing explicitly required hosted proof within publication
-authority, preserving incomplete status and resources. Do not weaken a hosted criterion to avoid that handoff.
+QA, publication, merge, archive, release or deployment. Preserve these facts separately. Land marks the TASK `done`, refreshes planning, and publishes the subject PR ready for human review. Convert an existing draft to ready. Verify the published head and ready state, report hosted CI as observed, and remove eligible task resources and the worktree in the same session. Required hosted checks gate merge.
 
 An explicit `/skill:build TASK-NNNNN` delegates its documented work/review/QA/land and non-force push/open-PR effects;
 `next`, a planning interview or an implementation-only request does not. Neither Build nor land grants merge,
@@ -86,7 +83,7 @@ repair allowance and outstanding effects on resume. Cleanup touches only ownersh
 ## Delivery pre-submit and final handoff
 
 These Slim substitutions apply to shared Work/planning/Land, including accepted-candidate closeout resumed after
-acceptance. They preserve independent review/QA, the A→B contract, required hosted proof and publication authority.
+acceptance. They preserve independent review/QA, the A→B contract, accurate hosted status and publication authority.
 
 1. Land closes the independently accepted TASK, eligible parents and applicable authored current Board/Roadmap/
    README handoffs during delivery. Preserve historical acceptance/publication checkpoints and independent reports.
@@ -95,8 +92,7 @@ acceptance. They preserve independent review/QA, the A→B contract, required ho
    default/base, feature branch, full head and remote candidate. Missing/conflicting proof holds the affected
    effect. Closed-unmerged is not delivered; merge requires exact hosting and integration evidence, never inference.
 3. Keep actual PR URL as publication history, and current delivery/cleanup result/time/identity in the durable
-   ignored receipt and actual PR. Required hosted/final-head proof still applies. Draft remains evidence work;
-   only verified ready OPEN publication goes to human review/merge. Preserve its remote head.
+   ignored receipt and actual PR. Report hosted checks on the verified ready PR and preserve its remote head.
 4. Complete eligible owned local Git/Docker/storage retirement under the contract below. Resume only missing
    effects after interruption. Human merge remains separate; no routine post-merge planning maintenance or
    another tracked commit merely to certify final delivery/cleanup success.
