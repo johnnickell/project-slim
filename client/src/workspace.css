@@ -122,7 +122,9 @@ body:has(.navigation-drawer[open]) { overflow: hidden; }
   cursor: pointer;
 }
 
+/* Keep the outgoing navigation visible until the breakpoint handler moves focus. */
 .menu-button { display: none; }
+.menu-button:focus { display: inline-grid; }
 .workspace-content { padding: 2rem var(--slim-gutter); flex: 1; }
 .welcome, .workflow {
   max-width: 58rem;
@@ -150,7 +152,7 @@ body:has(.navigation-drawer[open]) { overflow: hidden; }
 
 @media (max-width: 860px) {
   .slim-workspace { grid-template-columns: minmax(0, 1fr); }
-  .desktop-rail { display: none; }
+  .desktop-rail:not(:focus-within) { display: none; }
   .menu-button { display: inline-grid; }
   .workspace-toolbar { flex-wrap: wrap; }
 }

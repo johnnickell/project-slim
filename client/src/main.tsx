@@ -59,7 +59,10 @@ function Workspace() {
         menuButton.current?.focus();
       } else if (!viewport.matches && (drawer.current?.open || document.activeElement === menuButton.current)) {
         drawer.current?.close();
-        wideRail.current?.querySelector<HTMLElement>('[aria-current]')?.focus();
+        const rail = wideRail.current;
+        const target = rail?.querySelector<HTMLElement>('details[open] [aria-current]')
+          ?? rail?.querySelector('summary');
+        target?.focus();
       }
     };
     window.addEventListener('hashchange', syncDestination);
