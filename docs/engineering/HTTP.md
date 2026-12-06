@@ -3,7 +3,10 @@
 After the frontend build, `GET /` returns HTTP 200 and the Project Slim workspace as `text/html`. The browser
 loads the built assets from `/build/assets/`. Before the bundle exists, `GET /` keeps the uncached plain-text
 `Fight Slim starter is ready.` response so runtime probes can check that Slim is running. That response does not
-confirm frontend readiness. The starter has no production API routes or browser catch-all.
+confirm frontend readiness. There is no browser catch-all. The [first-admin preview](LOCAL_ACCOUNT.md#browser-api-v1)
+owns its versioned account API, guarded browser mutations and no-store session responses. The behavior below
+covers the retained starter routes and shared safe failures.
+
 The global error boundary returns JSend JSON for failures surfaced by the request middleware, routing and handlers;
 it does not wrap successful responses or set a general API success schema.
 
@@ -14,9 +17,9 @@ it does not wrap successful responses or set a general API success schema.
 | Method not allowed | 405 | `{"status":"fail","data":{"message":"Method not allowed."}}` | `Allow` from Slim's allowed methods |
 | Unexpected failure, including an unrecognized Slim HTTP exception | 500 | `{"status":"error","message":"Internal server error."}` | — |
 
-These errors carry `Content-Type: application/json`. The application translates only the two native routing types above; it does not infer status or headers from exception text or numeric codes. Common's released safe error policy handles presentation, including any explicitly classified Common failures. No authentication challenge, application retry hints or additional business mappings are introduced. This starter does not send exception details to a diagnostic sink.
+These errors carry `Content-Type: application/json`. The application translates only the two native routing types above; it does not infer status or headers from exception text or numeric codes. Common's released safe error policy handles presentation, including any explicitly classified Common failures. The account profile separately declares its Bearer challenge and retry hints; these do not apply to the original starter routes. This starter does not send exception details to a diagnostic sink.
 
-Common's released `JsonRequestMiddleware` parses POST, PUT, PATCH and DELETE requests with a `Content-Type` beginning with `application/json`. Decoded arrays and objects populate the parsed body; valid JSON scalars and `null` produce an empty parsed array. Parsing happens before routing, so a malformed matching body takes precedence over a routing error. Slim classifies a JSON exception from the parser as 400 only if the next handler has not yet started. A JSON exception from downstream is an unexpected 500.
+Common's released `JsonRequestMiddleware` parses POST, PUT, PATCH and DELETE requests with a `Content-Type` beginning with `application/json`. Decoded arrays and objects populate the parsed body; valid JSON scalars and `null` produce an empty parsed array. Outside `/api/v1`, parsing happens before routing, so a malformed matching body takes precedence over a routing error. Versioned account requests instead validate bounded JSON on matched mutation routes. Slim classifies a JSON exception from the parser as 400 only if the next handler has not yet started. A JSON exception from downstream is an unexpected 500.
 
 ### Request failure flow
 

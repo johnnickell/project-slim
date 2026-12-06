@@ -1,8 +1,14 @@
 # Released dependency baseline
 
-## Qualified on 2026-10-24
+## First local account profile
 
-The manifest and committed lock select public stable releases, not development aliases:
+The [account guide](LOCAL_ACCOUNT.md#locked-php-contracts) records the current Common v1.5.1 and AccessControl v0.11.0
+locks and the contracts exercised by the first-account integration. The npm package stays locked to React Foundation
+0.1.0. The earlier qualification is retained below as history, not as evidence for this lock or production use.
+
+## Historical qualification on 2026-10-24
+
+The manifest and lock at that checkpoint selected public stable releases, not development aliases:
 
 | Package | Installed and locked release | Public source reference |
 | --- | --- | --- |
@@ -21,7 +27,7 @@ Only those two packages changed in the initial update. An explicit audit then id
 abandoned packages, and strict Composer validation passes. These are time-bound maintenance results, not claims of
 complete security or broader dependency support. No unrelated package updates were included.
 
-## Public contracts and limits
+### Public contracts and limits at that checkpoint
 
 - Existing container, messaging registrars, buses, service-aware routers, pipelines, HTTP factories and adapters
   remain compatible with the retained consumer journeys. Every registration module now returns a callable and

@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Adapter\Http\Account\AccountApiBoundary;
+use App\Adapter\Http\Account\AccountTransport;
+use App\Adapter\Http\Account\SameOriginAccount;
 use App\Adapter\Http\JsonRequestBodyMiddleware;
 use App\Adapter\Http\SlimHttpExceptionMiddleware;
 use Fight\Common\Adapter\Http\Error\SafeHttpDiagnostics;
@@ -10,17 +13,26 @@ use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Adapter\Middleware\Psr15\JsonRequestMiddleware;
 use Fight\Common\Adapter\Middleware\Psr15\SafeJSendErrorMiddleware;
 use Psr\Container\ContainerInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 use Slim\App;
 
 /** @var App $app */
 /** @var ContainerInterface $container */
-// Slim executes middleware last-in, first-out: safe error -> JSON -> Slim translation -> routing -> route.
+// Slim runs last-in first: headers/transport -> safe failures -> translation -> origin -> routing.
+// On a matched account mutation, the route then runs declared input validation, its guard and the Action.
 $app->addRoutingMiddleware();
+$app->add(new SameOriginAccount());
 $app->add(new SlimHttpExceptionMiddleware());
-$app->add(new JsonRequestBodyMiddleware(new JsonRequestMiddleware()));
+$json = new JsonRequestBodyMiddleware(new JsonRequestMiddleware());
+$app->add(fn (ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface =>
+    AccountApiBoundary::includes($request) ? $handler->handle($request) : $json->process($request, $handler));
+$policy = new SafeHttpErrorPolicy();
+$responses = $container->get(JSendResponseFactory::class);
 $app->add(new SafeJSendErrorMiddleware(
-    $container->get(JSendResponseFactory::class),
-    new SafeHttpErrorPolicy(),
+    $responses,
+    $policy,
     new class implements SafeHttpDiagnostics {
         public function report(Throwable $failure): void
         {
@@ -28,3 +40,4 @@ $app->add(new SafeJSendErrorMiddleware(
         }
     }
 ));
+$app->add(new AccountApiBoundary($container->get(AccountTransport::class), $responses, $policy));

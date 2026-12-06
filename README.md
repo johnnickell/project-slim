@@ -1,22 +1,22 @@
 # Fight Slim Starter
 
-Project Slim is a starter for Fight libraries with a public React workspace. The workspace has responsive
-navigation, a theme switcher and local development commands. No account setup is needed. Follow the
-[development runtime steps](#development-runtime) to build it and find its loopback URL.
+Project Slim is a starter for Fight libraries with a responsive React workspace, a theme switcher and local
+development commands. The loopback workspace needs no account. In a prepared isolated HTTPS preview, you can
+[invite the first administrator and sign in](docs/engineering/LOCAL_ACCOUNT.md) using captured local mail.
 
-Login, persistence, administration, releases, tags, Packagist publication, template enablement, and
-create-project distribution are intentionally excluded.
+Ongoing account administration and recovery, production rollout, releases, tags, Packagist publication, template
+enablement and create-project distribution are outside this slice.
 
 Verification uses the committed `composer.lock` and retained application/integration tests. Framework-support
 receipts, lowest/latest certification lanes, upstream receipt readers and separate no-dev certification are
 retired. A green build verifies this application on its selected lock; it makes no broader package-support claim.
-Dependency upgrades remain explicit work. The [released baseline](docs/engineering/DEPENDENCIES.md) records Common
-v1.4.0, AccessControl v0.8.0, their public-contract qualification and the bounded security patch update.
+Dependency upgrades remain explicit work. The [released baseline](docs/engineering/DEPENDENCIES.md) records the
+selected package identities, contract notes and historical maintenance.
 
 The [ownership ADR](planning/adr/0001-application-ownership-and-orchestration.md),
 [engineering standards](docs/engineering/STANDARDS.md) and [shared Pi workflow binding](docs/engineering/WORKFLOWS.md)
 adopt the reusable Agent OS foundation without copying its domain. Container modules now follow its sorted callable
-contract. Account journeys remain planned. Planning views refresh explicitly
+contract. Planning views refresh explicitly
 with `./bin/planning-check --write`; default `./bin/planning-check` and the build reject drift without writing or
 hosted access. [Land closeout](planning/CONVENTIONS.md#publication-closeout) owns accepted TASK/current-doc
 closure, exact live PR validation and eligible owned local Git/Docker/storage retirement. Human merge remains
