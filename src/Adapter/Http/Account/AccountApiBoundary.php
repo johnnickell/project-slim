@@ -18,6 +18,10 @@ use Throwable;
  */
 final readonly class AccountApiBoundary implements MiddlewareInterface
 {
+    private const string CSP = self::SOURCES.self::RESOURCES."form-action 'none'; frame-ancestors 'none'";
+    private const string SOURCES = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; ";
+    private const string RESOURCES = "img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'none'; ";
+
     /**
      * Constructs AccountApiBoundary
      */
@@ -48,7 +52,7 @@ final readonly class AccountApiBoundary implements MiddlewareInterface
 
             $page = in_array($request->getUri()->getPath(), ['/', '/activate', '/sign-in'], true);
 
-            return $response->getStatusCode() === 200 && $page ? $this->headers($response) : $response;
+            return $page ? $this->headers($response) : $response;
         }
 
         $provided = $request->getHeaderLine('X-Correlation-ID');
@@ -75,7 +79,11 @@ final readonly class AccountApiBoundary implements MiddlewareInterface
      */
     private function headers(ResponseInterface $response): ResponseInterface
     {
-        return $response->withHeader('Referrer-Policy', 'no-referrer')
+        return $response->withHeader('Content-Security-Policy', self::CSP)
+            ->withHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()')
+            ->withHeader('Cross-Origin-Opener-Policy', 'same-origin')
+            ->withHeader('Cross-Origin-Resource-Policy', 'same-origin')
+            ->withHeader('Referrer-Policy', 'no-referrer')
             ->withHeader('X-Content-Type-Options', 'nosniff')->withHeader('X-Frame-Options', 'DENY');
     }
 }

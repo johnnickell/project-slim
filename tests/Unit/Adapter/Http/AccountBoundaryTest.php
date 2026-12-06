@@ -52,7 +52,9 @@ final class AccountBoundaryTest extends TestCase
 
         self::assertSame('no-referrer', $shell->getHeaderLine('Referrer-Policy'));
         self::assertSame('DENY', $shell->getHeaderLine('X-Frame-Options'));
+        $this->assertBrowserPolicy($shell);
         self::assertFalse($other->hasHeader('Referrer-Policy'));
+        self::assertFalse($other->hasHeader('Content-Security-Policy'));
     }
 
     /**
@@ -67,6 +69,7 @@ final class AccountBoundaryTest extends TestCase
         $response = $this->boundary(null)->process($request, $handler);
 
         self::assertSame(403, $response->getStatusCode());
+        $this->assertBrowserPolicy($response);
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
         self::assertMatchesRegularExpression('/\A[0-9a-f]{32}\z/', $response->getHeaderLine('X-Correlation-ID'));
     }
@@ -90,6 +93,7 @@ final class AccountBoundaryTest extends TestCase
         $response = $this->boundary()->process($request, $handler);
 
         self::assertSame(204, $response->getStatusCode());
+        $this->assertBrowserPolicy($response);
         self::assertSame(self::ORIGIN, $response->getHeaderLine('Observed-Origin'));
         self::assertSame($identifier, $response->getHeaderLine('X-Correlation-ID'));
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
@@ -110,6 +114,24 @@ final class AccountBoundaryTest extends TestCase
         self::assertStringNotContainsString($diagnostic, (string) $response->getBody());
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
         self::assertSame('nosniff', $response->getHeaderLine('X-Content-Type-Options'));
+        $this->assertBrowserPolicy($response);
+    }
+
+    /**
+     * Checks the adopted browser restrictions without persisting a local transport policy
+     */
+    private function assertBrowserPolicy(ResponseInterface $response): void
+    {
+        self::assertSame(
+            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+            ."img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'none'; "
+            ."form-action 'none'; frame-ancestors 'none'",
+            $response->getHeaderLine('Content-Security-Policy')
+        );
+        self::assertSame('camera=(), microphone=(), geolocation=(), payment=(), usb=()', $response->getHeaderLine('Permissions-Policy'));
+        self::assertSame('same-origin', $response->getHeaderLine('Cross-Origin-Opener-Policy'));
+        self::assertSame('same-origin', $response->getHeaderLine('Cross-Origin-Resource-Policy'));
+        self::assertFalse($response->hasHeader('Strict-Transport-Security'));
     }
 
     /**

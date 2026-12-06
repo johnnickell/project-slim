@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Adapter\Persistence\Account\SqliteFirstAdminInvitation;
+use App\Application\Account\InviteFirstAdmin;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Service\Container;
@@ -27,7 +27,7 @@ try {
 
     /** @var Container $container */
     $container = require $root.'/config/services.php';
-    $status = $container->get(SqliteFirstAdminInvitation::class)->invite(EmailAddress::fromString($argv[1]));
+    $status = $container->get(InviteFirstAdmin::class)->invite(EmailAddress::fromString($argv[1]));
     if ($status === CredentialDeliveryStatus::DELIVERED) {
         fwrite(STDOUT, "First administrator invitation was captured privately under var/account/mail/.\n");
         exit(0);

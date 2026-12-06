@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Persistence\Account;
 
+use App\Application\Account\FirstAdminRole;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
@@ -16,7 +17,7 @@ use LogicException;
  *
  * Persists the installation's managed administrator definition without exposing Role administration.
  */
-final readonly class SqliteFirstAdminRole
+final readonly class SqliteFirstAdminRole implements FirstAdminRole
 {
     /**
      * Constructs SqliteFirstAdminRole

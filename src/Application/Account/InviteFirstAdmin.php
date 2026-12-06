@@ -2,13 +2,14 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Persistence\Account;
+namespace App\Application\Account;
 
 use DateInterval;
-use Doctrine\DBAL\Connection;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\ActivationCredentialGenerator;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\InvitationDeliveryCipher;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
-use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationCredential;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUserInvitation;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
@@ -18,28 +19,31 @@ use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\CommandBus;
+use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use LogicException;
 
 /**
- * Class SqliteFirstAdminInvitation
+ * Class InviteFirstAdmin
  *
- * Claims bootstrap once and uses the package worker for delivery after commit.
+ * Claims bootstrap once and requests package delivery after commit
  */
-final readonly class SqliteFirstAdminInvitation
+final readonly class InviteFirstAdmin
 {
     /**
-     * Constructs SqliteFirstAdminInvitation
+     * Constructs InviteFirstAdmin
      */
     public function __construct(
-        private Connection $connection,
-        private SqliteAccountUnitOfWork $unitOfWork,
-        private SqliteUsers $users,
-        private SqliteFirstAdminRole $roles,
-        private SqliteActivationGrants $grants,
-        private SodiumInvitationCipher $cipher,
+        private FirstAdminClaim $claim,
+        private TransactionalUnitOfWork $unitOfWork,
+        private UserRepository $users,
+        private FirstAdminRole $roles,
+        private ActivationGrantRepository $grants,
+        private ActivationCredentialGenerator $credentials,
+        private InvitationDeliveryCipher $cipher,
         private Clock $clock,
         private CommandBus $commands
     ) {
@@ -52,9 +56,9 @@ final readonly class SqliteFirstAdminInvitation
     {
         /** @var ActivationGrant $grant */
         $grant = $this->unitOfWork->commitTransactional(function () use ($email): ActivationGrant {
-            $existingId = $this->connection->fetchOne('SELECT user_id FROM account_first_admin WHERE singleton = 1');
-            if (is_string($existingId)) {
-                $user = $this->users->getById(UserId::fromString($existingId));
+            $existingId = $this->claim->get();
+            if ($existingId !== null) {
+                $user = $this->users->getById($existingId);
                 if ($user === null || $user->getEmail()->canonical() !== $email->canonical()) {
                     throw new StateConflict('First administrator setup is already claimed.');
                 }
@@ -71,7 +75,7 @@ final readonly class SqliteFirstAdminInvitation
                 throw new LogicException('First administrator Role could not be assigned.');
             }
 
-            $credential = ActivationCredential::fromString(bin2hex(random_bytes(32)));
+            $credential = $this->credentials->generate();
             $grant = ActivationGrant::issue(
                 ActivationOrigin::PRIVATE_INVITATION,
                 $user->getId(),
@@ -85,10 +89,7 @@ final readonly class SqliteFirstAdminInvitation
                 throw new LogicException('First administrator grant could not be persisted.');
             }
 
-            $this->connection->insert('account_first_admin', [
-                'singleton' => 1,
-                'user_id'   => $user->getId()->toString()
-            ]);
+            $this->claim->record($user->getId());
 
             return $grant;
         });

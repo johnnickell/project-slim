@@ -34,17 +34,28 @@ no public registration, resend, recovery, or ongoing administration in this slic
 ## Request and persistence boundaries
 
 ```text
-Trusted CLI -> account SQLite transaction -> User + Role + bootstrap claim + ActivationGrant
-          committed grant -> Common CommandBus -> AccessControl delivery worker -> private .eml
+Trusted CLI -> InviteFirstAdmin (Slim Application) -> fenced SQLite transaction
+  New claim: Role + User + private ActivationGrant + singleton claim commit together
+  Same address: reuse existing grant; different address: refuse without issuance
+  After commit, when due: Common CommandBus -> AccessControl worker -> private .eml
+  Delivery failure: report stored outcome; the same address can retry when due
 
-Trusted preview -> Slim headers and exact transport -> safe Common failure boundary
-                -> Slim error translation -> same-origin policy -> router
-                -> declared matched input -> CSRF/admission guard -> named Action
-                -> AccessControl synchronous authentication/session service -> shared account transaction
-                -> Slim Responder -> no-store JSON + scoped cookies
+Trusted preview -> Slim browser policy and exact transport -> safe Common failure boundary
+  -> Slim error translation -> same-origin policy -> router
+  -> matched input -> CSRF/admission guard -> named Action
+  -> AccessControl authentication/session service -> shared account transaction
+  -> Slim Responder -> no-store JSON + scoped cookies (safe failures get the browser policy too)
 
-GET /me -> signed short-lived claims + one SQLite snapshot of User, session and assigned Role -> safe view
+Refresh: recent stale -> 409, no credential or session change
+         terminal stale -> 401, cookie clearing and containment of only the affected family
+GET /me: signed claims + live SQLite snapshot of User, session and Role -> safe view or 401
 ```
+
+This view describes the [CLI](../../scripts/invite-first-admin.php), [Application use case](../../src/Application/Account/InviteFirstAdmin.php),
+[SQLite transaction](../../src/Adapter/Persistence/Account/SqliteAccountUnitOfWork.php),
+[Slim pipeline](../../config/middleware.php), [browser policy](../../src/Adapter/Http/Account/AccountApiBoundary.php),
+[refresh Action](../../src/Adapter/Http/Account/RefreshAction.php) and
+[live principal reader](../../src/Adapter/Persistence/Account/CurrentAccountPrincipal.php) at this document's revision.
 
 The existing private Compose TLS gateway validates Host and SNI and connects to a Unix socket; its checkout relay
 is the network peer seen by the local PHP service. Slim accepts that single named relay's address on this isolated
@@ -66,6 +77,9 @@ principal admission; `/activate` is a separate invitation-only frontend path.
 The [route source](../../config/routes/01-account.php) registers these operations. Responses use Common's JSend
 format, `Content-Type: application/json`, `Cache-Control: no-store` and a bounded `X-Correlation-ID`. Method failures
 retain `Allow`; deliberate authentication failures return a generic `401` and `WWW-Authenticate: Bearer`.
+The shell and account API use a same-origin Content Security Policy for scripts, styles and connections; it
+blocks native form submissions and framing. The response also disables selected browser features and isolates
+same-origin browsing and resource access. This local policy does not set HSTS.
 
 | Method and path | Admitted input | Success `data` and effects |
 | --- | --- | --- |

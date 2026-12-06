@@ -5,14 +5,16 @@ declare(strict_types=1);
 namespace Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Persistence\Account\AccountRow;
+use App\Adapter\Persistence\Account\RandomActivationCredential;
 use App\Adapter\Persistence\Account\SodiumInvitationCipher;
 use App\Adapter\Persistence\Account\SqliteAccountUnitOfWork;
 use App\Adapter\Persistence\Account\SqliteActivationGrants;
-use App\Adapter\Persistence\Account\SqliteFirstAdminInvitation;
+use App\Adapter\Persistence\Account\SqliteFirstAdminClaim;
 use App\Adapter\Persistence\Account\SqliteFirstAdminRole;
 use App\Adapter\Persistence\Account\SqliteRefreshSessions;
 use App\Adapter\Persistence\Account\SqliteUsers;
 use App\Adapter\Persistence\Account\StoredActivationGrant;
+use App\Application\Account\InviteFirstAdmin;
 use ArrayIterator;
 use Closure;
 use DateTimeImmutable;
@@ -34,9 +36,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Class SqliteFirstAdminInvitationTest
+ * Class FirstAdminSetupTest
  */
-final class SqliteFirstAdminInvitationTest extends TestCase
+final class FirstAdminSetupTest extends TestCase
 {
     private const string NOW = '2030-01-01T00:00:00.000000Z';
     private const string EMAIL = 'first-admin@example.test';
@@ -118,6 +120,7 @@ final class SqliteFirstAdminInvitationTest extends TestCase
                 self::assertSame(self::EMAIL, $records['account_user']['canonical_email']);
                 $grant = StoredActivationGrant::hydrate(new AccountRow($row));
                 $at = new DateTimeImmutable(self::NOW);
+                self::assertEquals($at->modify('+7 days'), $grant->getExpiresAt());
                 $token = CredentialDeliveryClaimToken::generate();
                 $claimed = $grant->claimDelivery($token, $at, $at->modify('+1 minute'));
                 $records['account_activation_grant'] = StoredActivationGrant::row($outcome === 'delivered'
@@ -244,18 +247,19 @@ final class SqliteFirstAdminInvitationTest extends TestCase
     /**
      * Uses the same DBAL connection across the owned transaction and repositories
      */
-    private function service(Connection $connection, CommandBus $commands): SqliteFirstAdminInvitation
+    private function service(Connection $connection, CommandBus $commands): InviteFirstAdmin
     {
         $clock = $this->createStub(Clock::class);
         $clock->method('now')->willReturn(new DateTimeImmutable(self::NOW));
         $roles = new SqliteFirstAdminRole($connection);
 
-        return new SqliteFirstAdminInvitation(
-            $connection,
+        return new InviteFirstAdmin(
+            new SqliteFirstAdminClaim($connection),
             new SqliteAccountUnitOfWork($connection),
             new SqliteUsers($connection, $roles, new SqliteRefreshSessions($connection)),
             $roles,
             new SqliteActivationGrants($connection),
+            new RandomActivationCredential(),
             new SodiumInvitationCipher(str_repeat('k', 32)),
             $clock,
             $commands

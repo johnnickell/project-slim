@@ -6,13 +6,15 @@ use App\Adapter\Persistence\Account\AccountClock;
 use App\Adapter\Persistence\Account\AccountDatabase;
 use App\Adapter\Persistence\Account\AccountSettings;
 use App\Adapter\Persistence\Account\CapturedInvitationMail;
+use App\Adapter\Persistence\Account\RandomActivationCredential;
 use App\Adapter\Persistence\Account\SodiumInvitationCipher;
 use App\Adapter\Persistence\Account\SqliteAccountUnitOfWork;
 use App\Adapter\Persistence\Account\SqliteActivationGrants;
-use App\Adapter\Persistence\Account\SqliteFirstAdminInvitation;
+use App\Adapter\Persistence\Account\SqliteFirstAdminClaim;
 use App\Adapter\Persistence\Account\SqliteFirstAdminRole;
 use App\Adapter\Persistence\Account\SqliteRefreshSessions;
 use App\Adapter\Persistence\Account\SqliteUsers;
+use App\Application\Account\InviteFirstAdmin;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\DeliverUserInvitationHandler;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
@@ -55,17 +57,18 @@ return static function (Container $container): void {
             $c->get(Clock::class),
             $c->get(EventDispatcher::class)
         ));
-    $container->set(SqliteFirstAdminInvitation::class, static function (Container $c): SqliteFirstAdminInvitation {
+    $container->set(InviteFirstAdmin::class, static function (Container $c): InviteFirstAdmin {
         /** @var ServiceAwareCommandRouter $router */
         $router = $c->get('messaging.command.router');
         $router->registerHandler(DeliverUserInvitationHandler::commandRegistration(), DeliverUserInvitationHandler::class);
 
-        return new SqliteFirstAdminInvitation(
-            $c->get('account.connection'),
+        return new InviteFirstAdmin(
+            new SqliteFirstAdminClaim($c->get('account.connection')),
             $c->get(SqliteAccountUnitOfWork::class),
             $c->get(SqliteUsers::class),
             $c->get(SqliteFirstAdminRole::class),
             $c->get(SqliteActivationGrants::class),
+            new RandomActivationCredential(),
             $c->get(SodiumInvitationCipher::class),
             $c->get(Clock::class),
             $c->get(CommandBus::class)

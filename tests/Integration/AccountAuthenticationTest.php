@@ -8,14 +8,14 @@ use App\Adapter\Http\Account\AccountCookies;
 use App\Adapter\Persistence\Account\AccountDatabase;
 use App\Adapter\Persistence\Account\AccountSettings;
 use App\Adapter\Persistence\Account\SodiumInvitationCipher;
-use App\Adapter\Persistence\Account\SqliteAccountUnitOfWork;
 use App\Adapter\Persistence\Account\SqliteActivationGrants;
-use App\Adapter\Persistence\Account\SqliteFirstAdminInvitation;
 use App\Adapter\Persistence\Account\SqliteFirstAdminRole;
 use App\Adapter\Persistence\Account\SqliteLoginThrottle;
 use App\Adapter\Persistence\Account\SqliteRefreshSessions;
 use App\Adapter\Persistence\Account\SqliteUsers;
+use App\Application\Account\InviteFirstAdmin;
 use DateTimeImmutable;
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\DriverException;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\SessionLifecycle;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
@@ -66,12 +66,11 @@ final class AccountAuthenticationTest extends TestCase
     /**
      * Preserves the first administrator and expiry across package operations on real SQLite storage
      */
-    public function testFirstAccessPreservesRoleAndRejectsExpiredSessionWithoutRotation(): void
+    public function testFirstAccessPreservesRoleAndContainsStaleAndExpiredSessions(): void
     {
         $database = new AccountDatabase($this->directory.'/account.sqlite');
         $database->prepare(dirname(__DIR__, 2).'/migrations/001-account-sessions.sql');
         $connection = $database->open();
-        $unit = new SqliteAccountUnitOfWork($connection);
         $grants = new SqliteActivationGrants($connection);
         $sessions = new SqliteRefreshSessions($connection);
         $roles = new SqliteFirstAdminRole($connection);
@@ -95,11 +94,10 @@ final class AccountAuthenticationTest extends TestCase
         $container->set('account.connection', static fn () => $connection);
         $container->set(Clock::class, static fn (): Clock => $clock);
 
-        $cipher = new SodiumInvitationCipher(random_bytes(32));
         // This seam tests committed authority before delivery; the mail test exercises the real command worker.
-        $firstAdmin = new SqliteFirstAdminInvitation(
-            $connection, $unit, $users, $roles, $grants, $cipher, $clock, $this->createStub(CommandBus::class)
-        );
+        $container->set(CommandBus::class, fn (): CommandBus => $this->createStub(CommandBus::class));
+        $cipher = $container->get(SodiumInvitationCipher::class);
+        $firstAdmin = $container->get(InviteFirstAdmin::class);
         $email = EmailAddress::fromString('first-admin@example.test');
         self::assertSame(CredentialDeliveryStatus::PENDING, $firstAdmin->invite($email));
         try {
@@ -157,28 +155,86 @@ final class AccountAuthenticationTest extends TestCase
         self::assertSame(RefreshOutcome::ROTATED, $rotated->getOutcome());
         $rotatedTokens = $rotated->getTokenSet();
         self::assertNotNull($rotatedTokens);
-        self::assertSame(
-            RefreshOutcome::CONFLICT,
-            $lifecycle->refresh($login->getRefreshCredential()->toString())->getOutcome()
-        );
+
+        $loginId = $login->getRefreshSessionId();
+        $before = $this->refreshState($connection);
+        $stale = $login->getRefreshCredential()->toString();
+        $conflict = $app->handle($this->refreshRequest($app, $stale));
+        self::assertSame(409, $conflict->getStatusCode());
+        self::assertFalse($conflict->hasHeader('Set-Cookie'));
+        $this->assertRefusal($conflict, 'State conflict.');
+        self::assertTrue($this->refreshState($connection) === $before, 'Bounded refusal must not change session state');
+
         $access = $rotatedTokens->getAccessToken()->toString();
         self::assertSame(200, $this->principal($app, $access)->getStatusCode());
-        $clock->at = $rotatedTokens->getAccessTokenExpiresAt();
-        $expired = $this->principal($app, $access);
-        self::assertSame(401, $expired->getStatusCode());
-        self::assertSame('no-store', $expired->getHeaderLine('Cache-Control'));
-
-        $refresh = $rotatedTokens->getRefreshCredential()->toString();
-        $request = $this->refreshRequest($app, $refresh);
+        $request = $this->refreshRequest($app, $rotatedTokens->getRefreshCredential()->toString());
         self::assertSame(403, $app->handle($request->withoutHeader('Origin'))->getStatusCode());
         self::assertSame(403, $app->handle($request->withoutHeader('X-CSRF-Proof'))->getStatusCode());
-        self::assertSame(1, $sessions->getById($login->getRefreshSessionId())?->getRevision());
+        self::assertTrue($this->refreshState($connection) === $before, 'Invalid admission must not change session state');
 
+        $clock->at = $clock->now()->modify('+6 seconds');
+        $terminal = $app->handle($this->refreshRequest($app, $stale));
+        $this->assertSignedOut($terminal);
+        [$expectedSessions, $expectedHistory] = $before;
+        foreach ($expectedSessions as &$row) {
+            if ($row['id'] === $loginId->toString()) {
+                $row['revoked'] = 1;
+                $row['revision'] = 2;
+            }
+        }
+        unset($row);
+        self::assertTrue(
+            $this->refreshState($connection) === [$expectedSessions, $expectedHistory],
+            'Only the affected family is revoked; credentials and history must not change'
+        );
+        self::assertSame(401, $this->principal($app, $access)->getStatusCode(), 'Revoked bearer must be refused');
+
+        $otherAccess = $activation->getAccessToken()->toString();
+        self::assertSame(200, $this->principal($app, $otherAccess)->getStatusCode());
+        $clock->at = $activation->getAccessTokenExpiresAt();
+        $expired = $this->principal($app, $otherAccess);
+        self::assertSame(401, $expired->getStatusCode());
+        $this->assertRefusal($expired, 'Authentication required.');
+
+        $before = $this->refreshState($connection);
         $clock->at = $clock->now()->modify('+1 day');
-        self::assertSame(401, $app->handle($this->refreshRequest($app, $refresh))->getStatusCode());
-        $stored = $sessions->getById($login->getRefreshSessionId());
-        self::assertSame(1, $stored?->getRevision());
-        self::assertFalse($stored?->isRevoked());
+        $this->assertSignedOut($app->handle($this->refreshRequest($app, $activation->getRefreshCredential()->toString())));
+        self::assertTrue($this->refreshState($connection) === $before, 'Expiry must not rotate or revoke the session');
+    }
+
+    /**
+     * Captures session rows for equality checks without printing stored digests on failure
+     *
+     * @return array{array<array<string, mixed>>, array<array<string, mixed>>}
+     */
+    private function refreshState(Connection $connection): array
+    {
+        return [
+            $connection->fetchAllAssociative('SELECT * FROM account_refresh_session ORDER BY id'),
+            $connection->fetchAllAssociative('SELECT * FROM account_refresh_history ORDER BY session_id, revision')
+        ];
+    }
+
+    /**
+     * Checks that failures return a safe envelope and no access authority
+     */
+    private function assertRefusal(ResponseInterface $response, string $message): void
+    {
+        self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
+        $body = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertTrue($body === ['status' => 'fail', 'data' => ['message' => $message]], 'Expected only the safe failure envelope');
+    }
+
+    /**
+     * Checks that terminal refusals only clear the owned cookies
+     */
+    private function assertSignedOut(ResponseInterface $response): void
+    {
+        self::assertSame(401, $response->getStatusCode());
+        self::assertSame('Bearer', $response->getHeaderLine('WWW-Authenticate'));
+        $this->assertRefusal($response, 'Authentication required.');
+        $expiry = '=; Path=/api/v1/auth; Secure; HttpOnly; SameSite=Strict; Expires=Thu, 01 Jan 1970 00:00:00 GMT';
+        self::assertTrue($response->getHeader('Set-Cookie') === [AccountCookies::REFRESH.$expiry, AccountCookies::NONCE.$expiry]);
     }
 
     /**
