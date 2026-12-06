@@ -129,10 +129,12 @@ metadata is expected. Verify availability from the installed resource/binding be
 Return all active TASKs, otherwise the first ready TASK, plus independent available map frontiers and human inputs.
 Unknown/stale evidence requires its owner's reconciliation, not a guessed acceptance or execution stage.
 
-Ordinary native Pi reads/writes/edits/shell require no Jev enrollment. Optional discovery is not a sandbox, and role
-metadata is not source-change authority. Do not activate the separate deterministic exact-script policy for Build:
-it does not support unrestricted delivery shell/child launch. Runtime upgrades require the provider's compatibility
-checks/full restart, not automatic reenrollment, credentials, ledger resets or settings changes.
+Check `fight_workflow_status` or `/fight-workflow` for the selected skill, effect, TASK, mode and bound checkout.
+Build requires the same TASK in default mode. When the checkout is unbound, pass the chosen registered checkout.
+For a selected Build TASK, use the installed provider’s `fight_build_stage` for each fresh role, including
+repairs and cleanup-only Land. If it is unavailable, report the missing capability and hold that stage.
+Preserve the selected tool policy. The separate deterministic exact-script policy cannot launch ordinary Build
+stages. Follow the provider’s compatibility checks and process restart instructions after a runtime upgrade.
 
 Before delegating, record the resolved target/provider paths, local substitutions, checkout, gates and completion
 policy in the ignored project-context ledger and pass it to every fresh role. Child models and launch support need
