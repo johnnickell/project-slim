@@ -73,12 +73,7 @@ body:has(.navigation-drawer[open]) { overflow: hidden; }
   text-decoration: none;
 }
 .slim-workspace .ui-brand:hover { text-decoration: underline; }
-.slim-workspace .ui-brand::before {
-  content: '';
-  flex: 0 0 1.75rem;
-  height: 1.75rem;
-  background: url('./slim.svg') center / contain no-repeat;
-}
+.slim-workspace .ui-brand img { flex: none; }
 
 .workspace-links { margin-top: 1.5rem; }
 .workspace-links summary { padding: .7rem .65rem; font-weight: 600; cursor: pointer; }
@@ -126,19 +121,8 @@ body:has(.navigation-drawer[open]) { overflow: hidden; }
 .menu-button { display: none; }
 .menu-button:focus { display: inline-grid; }
 .workspace-content { padding: 2rem var(--slim-gutter); flex: 1; }
-.welcome, .workflow {
-  max-width: 58rem;
-  border: 1px solid var(--ui-border);
-  border-radius: 1rem;
-  padding: clamp(1rem, 3vw, 2.25rem);
-}
-.welcome { background: var(--slim-tint); }
-.workspace-eyebrow { font-size: .8rem; font-weight: 700; letter-spacing: .12em; }
-.welcome h1 { font-size: clamp(2rem, 4.3vw, 3.5rem); }
-.welcome p { max-width: 55ch; }
-.workflow-link { display: inline-flex; align-items: center; gap: .3rem; color: var(--ui-action); font-weight: 600; }
-.workflow { margin-top: 1.25rem; background: var(--ui-surface); }
-.workflow h2 { font-size: 1.5rem; }
+.workspace-content a { color: var(--ui-action); }
+.workflow h3 { font-size: 1.125rem; }
 .workflow dl { margin-bottom: 0; }
 .workflow dl div { padding: .7rem 0; border-top: 1px solid var(--ui-border); }
 .workflow dd { margin: .2rem 0 0; }

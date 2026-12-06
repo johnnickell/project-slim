@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   BrandLink,
+  ContentPanel,
   PageHeading,
   PresentationIcon,
   ThemePreferenceStore,
@@ -10,9 +11,9 @@ import {
   type PresentationIconName,
 } from '@fight-systems/react-foundation/controls';
 import '@fight-systems/react-foundation/styles.css';
+import fightMarkDark from './fight-mark-one-color-dark.svg?no-inline';
+import fightMarkLight from './fight-mark-one-color-light.svg?no-inline';
 import './workspace.css';
-
-const brand = { name: 'Project Slim' };
 const theme = new ThemePreferenceStore(browserThemeEnvironment());
 const compactViewport = '(max-width: 860px)';
 const destinations = [
@@ -44,6 +45,11 @@ function currentDestination() {
 }
 
 function Workspace() {
+  const { effective } = useSyncExternalStore(theme.subscribe, theme.getSnapshot);
+  const brand = {
+    name: 'Project Slim',
+    logo: { src: effective === 'dark' ? fightMarkDark : fightMarkLight, alt: 'Fight logo' },
+  };
   const [current, setCurrent] = useState(currentDestination);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
@@ -106,23 +112,24 @@ function Workspace() {
           <ThemeSelector theme={theme} />
         </header>
         <main className="workspace-content" id="main-content" tabIndex={-1}>
-          <section className="welcome" id="overview" tabIndex={-1} aria-label="Overview">
-            <p className="workspace-eyebrow">DEVELOPER WORKSPACE</p>
-            <PageHeading>Welcome to Project Slim</PageHeading>
-            <p>Your local Slim workspace is ready to explore. Use the navigation to find the commands for building, checking and stopping this checkout.</p>
-            <a className="workflow-link" href="#local-workflow">View the local workflow <PresentationIcon name="next" /></a>
-          </section>
-          <section className="workflow" id="local-workflow" tabIndex={-1} aria-labelledby="workflow-heading">
-            <h2 id="workflow-heading">Local workflow</h2>
-            <p>Run these commands from your selected checkout.</p>
-            <dl>
-              <div><dt>Find the loopback URL</dt><dd><code>./bin/runtime docker compose ps</code></dd></div>
-              <div><dt>Rebuild and verify your changes</dt><dd><code>./bin/build</code></dd></div>
-              <div><dt>Stop this isolated checkout</dt><dd><code>./bin/down --worktree "$PWD"</code></dd></div>
-            </dl>
+          <section id="overview" tabIndex={-1} aria-label="Overview">
+            <PageHeading>Project Slim workspace</PageHeading>
+            <ContentPanel title="Your local workspace">
+              <p>Build and verify your changes, find your local URL, or stop this isolated checkout.</p>
+              <p><a href="#local-workflow">View the local workflow</a></p>
+              <section className="workflow" id="local-workflow" tabIndex={-1} aria-labelledby="workflow-heading">
+                <h3 id="workflow-heading">Local workflow</h3>
+                <p>Run these commands from your selected checkout.</p>
+                <dl>
+                  <div><dt>Find the loopback URL</dt><dd><code>./bin/runtime docker compose ps</code></dd></div>
+                  <div><dt>Rebuild and verify your changes</dt><dd><code>./bin/build</code></dd></div>
+                  <div><dt>Stop this isolated checkout</dt><dd><code>./bin/down --worktree "$PWD"</code></dd></div>
+                </dl>
+              </section>
+            </ContentPanel>
           </section>
         </main>
-        <footer className="workspace-footer">Project Slim · Local development</footer>
+        <footer className="workspace-footer">Project Slim</footer>
       </div>
     </div>
   );
