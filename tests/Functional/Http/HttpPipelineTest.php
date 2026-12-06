@@ -37,32 +37,39 @@ final class HttpPipelineTest extends TestCase
         );
     }
 
-    public function test_invalid_json_is_returned_as_a_jsend_error_response(): void
+    public function test_malformed_request_json_is_returned_as_a_safe_client_failure(): void
     {
         $app = require sprintf('%s/tests/Fixture/Http/boot.php', dirname(__DIR__, 3));
         $request = (new ServerRequestFactory())
             ->createServerRequest('POST', '/api/echo')
             ->withHeader('Content-Type', 'application/json')
-            ->withBody((new StreamFactory())->createStream('{'));
+            ->withBody((new StreamFactory())->createStream('{"synthetic-private-request-detail":'));
 
         $response = $app->handle($request);
 
-        self::assertSame(500, $response->getStatusCode());
+        self::assertSame(400, $response->getStatusCode());
+        self::assertSame(['Content-Type' => ['application/json']], $response->getHeaders());
         self::assertSame(
-            ['status' => 'error', 'message' => 'Syntax error'],
+            ['status' => 'fail', 'data' => ['message' => 'Invalid input.']],
             json_decode((string) $response->getBody(), true, 512, JSON_THROW_ON_ERROR)
         );
     }
 
-    public function test_downstream_failures_are_returned_as_jsend_error_responses(): void
+    public function test_downstream_json_exceptions_are_safe_server_errors_not_bad_requests(): void
     {
         $app = require sprintf('%s/tests/Fixture/Http/boot.php', dirname(__DIR__, 3));
 
-        $response = $app->handle((new ServerRequestFactory())->createServerRequest('POST', '/api/fail'));
+        $request = (new ServerRequestFactory())
+            ->createServerRequest('POST', '/api/fail')
+            ->withHeader('Content-Type', 'application/json')
+            ->withBody((new StreamFactory())->createStream('{}'));
+
+        $response = $app->handle($request);
 
         self::assertSame(500, $response->getStatusCode());
+        self::assertSame(['Content-Type' => ['application/json']], $response->getHeaders());
         self::assertSame(
-            ['status' => 'error', 'message' => 'The HTTP journey failed.'],
+            ['status' => 'error', 'message' => 'Internal server error.'],
             json_decode((string) $response->getBody(), true, 512, JSON_THROW_ON_ERROR)
         );
     }

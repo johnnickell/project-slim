@@ -4,30 +4,21 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http;
 
-use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
-use Fight\Common\Application\Http\JSend\JSendEnvelope;
-use Fight\Common\Application\HttpFoundation\HttpStatus;
+use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Slim\Exception\HttpException;
+use Slim\Exception\HttpMethodNotAllowedException;
+use Slim\Exception\HttpNotFoundException;
 
 /**
  * Class SlimHttpExceptionMiddleware
  *
- * Maps Slim HTTP exceptions at the starter boundary
- * Safe error adoption is tracked separately in TASK-00010
+ * Translates native Slim routing failures for the safe HTTP boundary
  */
 final readonly class SlimHttpExceptionMiddleware implements MiddlewareInterface
 {
-    /**
-     * Constructs SlimHttpExceptionMiddleware
-     */
-    public function __construct(private JSendResponseFactory $responseFactory)
-    {
-    }
-
     /**
      * @inheritDoc
      */
@@ -35,13 +26,10 @@ final readonly class SlimHttpExceptionMiddleware implements MiddlewareInterface
     {
         try {
             return $handler->handle($request);
-        } catch (HttpException $exception) {
-            $statusCode = $exception->getCode();
-
-            return $this->responseFactory->fromEnvelope(
-                JSendEnvelope::error($exception->getMessage()),
-                $statusCode >= 400 && $statusCode <= 599 ? $statusCode : HttpStatus::INTERNAL_SERVER_ERROR
-            );
+        } catch (HttpNotFoundException) {
+            throw SafeHttpFailure::fromNative(404);
+        } catch (HttpMethodNotAllowedException $exception) {
+            throw SafeHttpFailure::methodNotAllowed(implode(', ', $exception->getAllowedMethods()));
         }
     }
 }
