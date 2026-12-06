@@ -1,5 +1,6 @@
 """Operate shared HTTPS for this framework's own registered worktree."""
 import argparse
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -19,13 +20,15 @@ def main():
     from .ingress_client import supplier as discover
     supplier = args.supplier or discover()
     require(supplier is not None, 'Select --supplier or install a local ingress supplier first')
+    entrypoint = supplier / 'bin/ingress'
     require(supplier.is_absolute() and supplier == supplier.resolve()
-            and (supplier / 'scripts/local_ingress.py').is_file(), 'Select an exact Fight Agent OS supplier checkout')
+            and entrypoint.is_file() and os.access(entrypoint, os.X_OK),
+            'Select an exact Fight Agent OS supplier checkout with executable bin/ingress')
     root = Path.cwd().resolve()
     canonical = resolve(root)[0]
     selector = args.worktree or (str(root) if args.action != 'herd-config' and root != canonical else None)
     safe, checkout, _, _ = resolve(root, selector)
-    command = [supplier / 'bin/ingress', args.action, '--consumer-root', str(safe)]
+    command = [entrypoint, args.action, '--consumer-root', str(safe)]
     if args.action == 'herd-config':
         require(not args.worktree, 'Herd config includes all registered previews for this framework')
     else:
