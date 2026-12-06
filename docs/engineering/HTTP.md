@@ -11,6 +11,23 @@
 
 These errors carry `Content-Type: application/json`. The application translates only the two native routing types above; it does not infer status or headers from exception text or numeric codes. Common's released safe error policy handles presentation, including any explicitly classified Common failures. No authentication challenge, application retry hints or additional business mappings are introduced. This starter does not send exception details to a diagnostic sink.
 
-Request JSON parsing retains the starter's existing trigger: POST, PUT, PATCH and DELETE with a `Content-Type` beginning with `application/json`. Parsing happens before routing; a malformed matching body takes precedence over a routing error. As before, decoded arrays/objects populate the parsed body and valid JSON scalars or `null` become an empty parsed array. Only decoding errors at this request seam become 400. A JSON exception thrown later in a handler is an unexpected 500.
+Common's released `JsonRequestMiddleware` parses POST, PUT, PATCH and DELETE requests with a `Content-Type` beginning with `application/json`. Decoded arrays and objects populate the parsed body; valid JSON scalars and `null` produce an empty parsed array. Parsing happens before routing, so a malformed matching body takes precedence over a routing error. Slim classifies a JSON exception from the parser as 400 only if the next handler has not yet started. A JSON exception from downstream is an unexpected 500.
+
+### Request failure flow
+
+The arrows show request order through the existing middleware, not class dependencies.
+
+```text
+1. Common: safe JSend renderer wraps the request pipeline
+   -> 2. Slim adapter calls the Common JSON parser
+         JSON exception before the next handler starts -> safe 400 via step 1
+      -> 3. Slim translates the router's 404 and 405 (with Allow)
+         -> 4. Slim router and route handler
+               Downstream JSON exception -> safe 500 via step 1
+```
+
+[Middleware registration](../../config/middleware.php) defines the order. The [JSON adapter](../../src/Adapter/Http/JsonRequestBodyMiddleware.php) marks entry to the next handler; the [routing adapter](../../src/Adapter/Http/SlimHttpExceptionMiddleware.php) supplies the two routing translations. This is a source trace, not a deployment or a general framework-error matrix.
+
+### Compatibility
 
 This deliberately replaces the previous public parser detail/500 and exception-message envelopes. Routing 404 retains its status but changes from a top-level `error` message to a fixed `fail` body, and 405 now carries `Allow` instead of embedding a method list in the body. Unexpected 500 keeps its status but uses the fixed generic message. This bounded contract informs [WF-003](../../planning/wayfinder/tickets/WF-003-slim-adr-and-openapi-contract.md); it does not settle the future versioned API, negotiation, authentication or OpenAPI contract.

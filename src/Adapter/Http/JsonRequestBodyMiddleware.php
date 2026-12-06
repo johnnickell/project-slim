@@ -14,30 +14,51 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * Class JsonRequestBodyMiddleware
  *
- * Parses the starter's JSON request bodies and classifies decoding failures
+ * Classifies request JSON decoding failures from the shared parser
  */
 final readonly class JsonRequestBodyMiddleware implements MiddlewareInterface
 {
+    /**
+     * Constructs JsonRequestBodyMiddleware
+     */
+    public function __construct(private MiddlewareInterface $parser)
+    {
+    }
+
     /**
      * @inheritDoc
      */
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        if (
-            !in_array($request->getMethod(), ['POST', 'PUT', 'PATCH', 'DELETE'], true)
-            || !str_starts_with($request->getHeaderLine('Content-Type'), 'application/json')
-        ) {
-            return $handler->handle($request);
-        }
+        $next = new class ($handler) implements RequestHandlerInterface {
+            public private(set) bool $entered = false;
 
-        $body = (string) $request->getBody();
+            /**
+             * Constructs the request-local handler boundary
+             */
+            public function __construct(private readonly RequestHandlerInterface $handler)
+            {
+            }
+
+            /**
+             * @inheritDoc
+             */
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                $this->entered = true;
+
+                return $this->handler->handle($request);
+            }
+        };
 
         try {
-            $decoded = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
+            return $this->parser->process($request, $next);
+        } catch (JsonException $failure) {
+            if ($next->entered) {
+                throw $failure;
+            }
+
             throw SafeHttpFailure::badRequest();
         }
-
-        return $handler->handle($request->withParsedBody(is_array($decoded) ? $decoded : []));
     }
 }
