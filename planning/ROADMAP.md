@@ -13,7 +13,7 @@ The [current planning handoff](tickets/BOARD.md#current-planning-handoff) owns d
 | Route | TASK | Status | Unfinished blockers |
 | --- | --- | --- | --- |
 | Needs Info / Human Action | [TASK-00013 — Prepare Fight Common 2.0 Migration](tasks/00013-TASK.md) | needs-info | — |
-| Ready Frontier | [TASK-00010 — Sanitize HTTP Failures](tasks/00010-TASK.md) | ready-for-agent | — |
+| Ready Frontier | [TASK-00029 — Build the branded Project Slim application shell](tasks/00029-TASK.md) | ready-for-agent | — |
 <!-- planning:execution:end -->
 
 [TASK-00009's canonical gate](tasks/00009-TASK.md#post-merge-reconciliation--pr-20) is integrated through PR #20.
@@ -75,7 +75,6 @@ is open for human review and merge. The [TASK Board](tickets/BOARD.md) owns the 
 <!-- planning:active-epics:start -->
 | Epic | Target | Status | Location |
 | --- | --- | --- | --- |
-| [EPIC-00001 — Align Engineering and Delivery](epics/00001-EPIC.md) | unversioned | in-progress | live |
 | [EPIC-00003 — Fight Common Adoption Continuity](epics/00003-EPIC.md) | Existing adoption evidence; Common 2.0 authority unresolved | in-progress | live |
 | [EPIC-00004 — Adopt the shared React account and administration frontend](epics/00004-EPIC.md) | Slim-local human accounts and administration | ready-for-agent | live |
 <!-- planning:active-epics:end -->
@@ -94,8 +93,9 @@ is open for human review and merge. The [TASK Board](tickets/BOARD.md) owns the 
 3. Transition to the accepted architecture, HTTP, testing, gate, planning, and review model.
    [TASK-00005](tasks/00005-TASK.md) has retired framework certification, its readers and tests; the single-lock
    build passes. Continue the remaining alignment without restoring that machinery.
-4. Retain the qualified Common v1.4.0 / AccessControl v0.8.0 lock and explicit maintenance. TASK-00010 will integrate
-   released safe HTTP middleware with actual Slim/parser/header regressions; installing it is not activation.
+4. Retain the qualified Common v1.4.0 / AccessControl v0.8.0 lock and explicit maintenance. The starter's
+   [safe HTTP contract](../docs/engineering/HTTP.md) uses the released middleware; future versioned API decisions
+   remain with [WF-003](wayfinder/tickets/WF-003-slim-adr-and-openapi-contract.md).
    [EPIC-00004](epics/00004-EPIC.md) adopts the published React account frontend for the bounded human-account slice,
    not a copied SPA or Agent OS domain. WF-002's broader shared-resource and ingress decision remains paused.
 5. Revisit 2.0 only after Fight Common publishes its migration authority. This roadmap does not authorize a release.
@@ -108,6 +108,7 @@ Status projections are not release assertions. Refresh explicitly with `./bin/pl
 <!-- planning:closed-epics:start -->
 | Epic | Target | Status | Location |
 | --- | --- | --- | --- |
+| [EPIC-00001 — Align Engineering and Delivery](epics/00001-EPIC.md) | unversioned | done | live |
 | [EPIC-00002 — Governed Slim Starter Foundation](epics/00002-EPIC.md) | Historical foundation; no release target | done | live |
 <!-- planning:closed-epics:end -->
 

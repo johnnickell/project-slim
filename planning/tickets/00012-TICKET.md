@@ -2,7 +2,7 @@
 id: TICKET-00012
 epic: EPIC-00001
 title: Safe and Predictable HTTP Failures
-status: ready-for-agent
+status: done
 order: 6
 blocked_by: TICKET-00008, TICKET-00010, TICKET-00011
 ---
@@ -45,15 +45,15 @@ before repair, not guessed from arbitrary exception messages or undisclosed pack
 
 ## Acceptance Criteria
 
-- [ ] **AC-01:** Malformed JSON is classified as a documented client error, with safe status/body semantics and a
+- [x] **AC-01:** Malformed JSON is classified as a documented client error, with safe status/body semantics and a
   regression that fails against the old behavior before repair when technically possible.
-- [ ] **AC-02:** Unexpected downstream exceptions produce a documented generic server error, with regression evidence
+- [x] **AC-02:** Unexpected downstream exceptions produce a documented generic server error, with regression evidence
   that sensitive-looking sentinel text does not enter the public response. No arbitrary exception passthrough remains.
-- [ ] **AC-03:** Intended root, not-found, and method-not-allowed behavior, including relevant headers, remains explicit
+- [x] **AC-03:** Intended root, not-found, and method-not-allowed behavior, including relevant headers, remains explicit
   and tested. Fixture-only routes stay outside production bootstrap.
-- [ ] **AC-04:** JSend scope, safe mappings, and intentional wire-compatibility changes are documented. HTTP handling
+- [x] **AC-04:** JSend scope, safe mappings, and intentional wire-compatibility changes are documented. HTTP handling
   owns transport representation without recreating Domain policy or treating an arbitrary lookup as a public 404.
-- [ ] **AC-05:** Tests prove the actual owned boundary and important integration behavior without manufacturing product
+- [x] **AC-05:** Tests prove the actual owned boundary and important integration behavior without manufacturing product
   endpoints solely for tests. Focused regression and final canonical-gate evidence are recorded on the released lock.
 
 ## Verification
@@ -73,10 +73,11 @@ before repair, with root/routing compatibility evidence.
 <!-- planning:children:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
-| 10 | [TASK-00010 — Sanitize HTTP Failures](../tasks/00010-TASK.md) | [TICKET-00012](00012-TICKET.md) | ready-for-agent | [TASK-00009](../tasks/00009-TASK.md) | — | live |
+| 10 | [TASK-00010 — Sanitize HTTP Failures](../tasks/00010-TASK.md) | [TICKET-00012](00012-TICKET.md) | done | [TASK-00009](../tasks/00009-TASK.md) | — | live |
 <!-- planning:children:end -->
 
 ## Progress
 
-Requirement and TASK split approved; TASK-00010 is authored but not implemented. The earlier comparison demonstrated
-message passthrough, not disclosure of a real secret. No exploit, successful regression, or repaired boundary is claimed.
+[TASK-00010](../tasks/00010-TASK.md#independent-acceptance-and-delivery-checkpoint) completes the bounded starter
+HTTP contract. Its evidence covers safe error bodies, the unchanged root, routing and the released lock. The amended
+regression does not claim a pre-fix runtime result or disclosure of a real secret. WF-003's broader API work remains open.

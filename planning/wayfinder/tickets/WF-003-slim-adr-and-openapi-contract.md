@@ -39,5 +39,7 @@ schemas remain owned by WF-008.
 
 Open. The 2026-10-24 direction adopts the reusable Agent OS foundation instead of the earlier Symfony parity
 assumption. [ADR 0001](../../adr/0001-application-ownership-and-orchestration.md) now settles bounded ownership and
-composition. TASK-00010 still owns the starter safe-error correction; this broader API/OpenAPI contract remains
-open and must qualify source/package capabilities before adopting endpoints, schemas or authentication behavior.
+composition. [TASK-00010](../../tasks/00010-TASK.md) owns the starter's [bounded safe-error contract](../../../docs/engineering/HTTP.md).
+Those responses are existing starter behavior to account for, not decisions about the versioned API. This broader
+API/OpenAPI contract remains open and must qualify source/package capabilities before adopting endpoints, schemas or
+authentication behavior.

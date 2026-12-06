@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace Tests\Unit\Adapter\Http;
 
 use App\Adapter\Http\SlimHttpExceptionMiddleware;
-use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
-use PHPUnit\Framework\Attributes\DataProvider;
+use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Slim\Exception\HttpException;
+use Slim\Exception\HttpMethodNotAllowedException;
+use Slim\Exception\HttpNotFoundException;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
-use Slim\Psr7\Factory\StreamFactory;
 
 final class SlimHttpExceptionMiddlewareTest extends TestCase
 {
@@ -32,41 +32,41 @@ final class SlimHttpExceptionMiddlewareTest extends TestCase
             }
         };
 
-        self::assertSame($response, $this->middleware()->process($this->request(), $handler));
+        self::assertSame($response, (new SlimHttpExceptionMiddleware())->process($this->request(), $handler));
     }
 
-    #[DataProvider('httpStatuses')]
-    public function test_http_exception_status_is_bounded(int $code, int $expectedStatus): void
+    public function test_not_found_becomes_an_explicit_safe_failure(): void
     {
-        $handler = $this->throwingHandler(new HttpException($this->request(), 'Boundary failure', $code));
+        $failure = new HttpNotFoundException($this->request(), 'synthetic-private-routing-detail');
 
-        $response = $this->middleware()->process($this->request(), $handler);
-
-        self::assertSame($expectedStatus, $response->getStatusCode());
-        self::assertSame('application/json', $response->getHeaderLine('Content-Type'));
-        self::assertSame('error', json_decode((string) $response->getBody(), true, 512, JSON_THROW_ON_ERROR)['status']);
+        try {
+            (new SlimHttpExceptionMiddleware())->process($this->request(), $this->throwingHandler($failure));
+            self::fail('Expected a safe routing failure');
+        } catch (SafeHttpFailure $safe) {
+            self::assertSame(404, $safe->status);
+            self::assertSame('', $safe->getMessage());
+        }
     }
 
-    public static function httpStatuses(): iterable
+    public function test_method_rejection_uses_the_routing_method_list(): void
     {
-        yield 'below HTTP error range' => [399, 500];
-        yield 'first HTTP error' => [400, 400];
-        yield 'last HTTP error' => [599, 599];
-        yield 'above HTTP error range' => [600, 500];
+        $failure = (new HttpMethodNotAllowedException($this->request()))->setAllowedMethods(['GET', 'PATCH']);
+
+        try {
+            (new SlimHttpExceptionMiddleware())->process($this->request(), $this->throwingHandler($failure));
+            self::fail('Expected a safe routing failure');
+        } catch (SafeHttpFailure $safe) {
+            self::assertSame(405, $safe->status);
+            self::assertSame('GET, PATCH', $safe->metadata?->allow);
+        }
     }
 
-    public function test_unrelated_failure_is_left_to_the_outer_error_boundary(): void
+    public function test_unrecognized_native_exception_is_left_to_the_outer_boundary_even_with_a_routing_code(): void
     {
-        $failure = new \RuntimeException('Outer boundary owns this failure');
-
+        $failure = new HttpException($this->request(), 'Not a routing decision', 404);
         $this->expectExceptionObject($failure);
 
-        $this->middleware()->process($this->request(), $this->throwingHandler($failure));
-    }
-
-    private function middleware(): SlimHttpExceptionMiddleware
-    {
-        return new SlimHttpExceptionMiddleware(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()));
+        (new SlimHttpExceptionMiddleware())->process($this->request(), $this->throwingHandler($failure));
     }
 
     private function request(): ServerRequestInterface

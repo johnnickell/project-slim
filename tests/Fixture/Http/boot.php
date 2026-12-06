@@ -29,7 +29,7 @@ $app->post(
 )->setName('api.echo');
 
 $app->post('/api/fail', function (): never {
-    throw new RuntimeException('The HTTP journey failed.');
+    throw new JsonException('synthetic-private-handler-detail');
 });
 
 return $app;

@@ -71,7 +71,9 @@ Integration's single line is middleware construction during application boot, no
 Functional hits do not prove every branch: the unit status-boundary cases additionally protect the middleware's
 range guard. No absent business layer, upstream package implementation or composition line is counted as owned
 unit behavior. Full line coverage is neither protocol, security, real-provider delivery nor correctness proof.
-Current error-message disclosure and malformed-JSON status remain unchanged and belong to TASK-00010.
+This table and the inventory below describe the TASK-00008 snapshot before error hardening. See the current
+[HTTP contract](HTTP.md) and [TASK-00010 verification](../../planning/tasks/00010-TASK.md#completion-notes)
+for the changed errors and test evidence.
 
 ## Test disposition inventory
 
