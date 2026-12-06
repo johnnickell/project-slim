@@ -16,7 +16,13 @@ RUN apt-get update \
         NO_RUST=YesPlease NO_GETTEXT=YesPlease NO_TCLTK=YesPlease USE_LIBPCRE2=YesPlease \
         DESTDIR=/opt/git install
 
+FROM node:22.23.1-bookworm-slim AS frontend-tools
+
 FROM php:8.5.12-cli-bookworm
+
+COPY --from=frontend-tools /usr/local/bin/node /usr/local/bin/node
+COPY --from=frontend-tools /usr/local/lib/node_modules/npm/ /usr/local/lib/node_modules/npm/
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm
 
 COPY --from=git-build /opt/git/usr/local/ /usr/local/
 

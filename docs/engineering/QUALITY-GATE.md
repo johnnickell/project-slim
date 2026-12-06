@@ -10,10 +10,11 @@ Use a feature checkout and the [checkout-owned runtime](../../README.md#developm
 ./bin/composer validate --strict
 ./bin/composer check-platform-reqs
 ./bin/up
+./bin/exec npm --prefix client ci --no-audit --no-fund
 ./bin/build
 ```
 
-`./bin/build` accepts no arguments. It never builds an image, starts services, installs/updates/audits dependencies,
+`./bin/build` accepts `--force` to bypass application reuse. It never builds an image, starts services, installs/updates/audits dependencies,
 refreshes planning, applies Rector fixes or formats source. Setup and maintenance are separate operations. Missing
 Python, Docker, service, development tools, runtime or PCOV fail with prerequisite guidance; fix setup explicitly
 and retry. Do not replace a failed coverage run with a non-coverage pass.
@@ -24,8 +25,10 @@ The shell entrypoint resolves its own checkout and runs named **Planning** first
 `./bin/planning-check`. This intentionally preserves TASK-00008's planning-before-Docker boundary. Neither Git
 metadata nor the planning validator needs to be relocated into the container. Planning failure stops before Docker.
 
-The wrapper then checks checkout/project ownership and requires the running `web` service. It delegates through
-Compose exec to `php scripts/build.php`; no container-side `bin/*` wrapper is invoked. The PHP orchestrator runs:
+The wrapper then checks checkout/project ownership and requires the running `web` service. On a cache miss it
+runs `npm --prefix client run build` inside `web` to type-check and bundle the workspace. The generated
+`public/build/` directory is part of the gate's verified output. It then delegates through Compose exec to
+`php scripts/build.php`; no container-side `bin/*` wrapper is invoked. The PHP orchestrator runs:
 
 1. **PHP runtime** — the existing executable/runtime-security guard, followed by development-tool/PCOV prerequisites.
 2. **PHP syntax** — all root PHP files and PHP under `bootstrap/`, `config/`, `public/`, `scripts/`, `src/`, `tests/`.
@@ -96,7 +99,8 @@ Future tool/lock upgrades require explicit maintenance and fresh qualification, 
 ```
 
 `.github/workflows/build.yml` explicitly prepares Python and the development lock, validates Composer/platform,
-starts `web`, then invokes the same `./bin/build`. It uploads available non-executable coverage/test reports and
+starts `web`, installs the committed npm lock inside it, then invokes the same `./bin/build`. It uploads available
+non-executable coverage/test reports and
 stops only the checkout-owned runtime, including on failure. Setup failures are not gate passes.
 
 A local pass does **not** satisfy TASK-00009 AC-05, TICKET-00011 or EPIC-00001's required hosted proof. Actual hosted

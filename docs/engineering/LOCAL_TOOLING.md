@@ -30,6 +30,7 @@ From the selected isolated checkout prepare dependencies/runtime with:
 ```sh
 ./bin/composer install --no-interaction --prefer-dist --no-progress
 ./bin/up --worktree "$PWD"
+./bin/exec npm --prefix client ci --no-audit --no-fund
 ./bin/build
 ./bin/build --force                           # Deliberate fresh application gate
 ./bin/exec php --version
@@ -37,7 +38,9 @@ From the selected isolated checkout prepare dependencies/runtime with:
 ```
 
 `bin/up --worktree PATH --build-only` builds images without starting the stack. This repository's tooling
-service is `web`. Composer/quality commands retain the local project's dependency and coverage policy.
+service is `web`. Use its bundled npm to install the frontend lock on first setup or after lock changes. The
+application gate builds the browser workspace into the checkout's ignored `public/build/` directory. Run it
+before opening the loopback URL. Composer/quality commands retain the project's dependency and coverage policy.
 Main and worktrees have separate images, networks, source mounts and generated output. The native Git common
 directory is mounted read-only so linked-worktree locators function without a metadata copy.
 

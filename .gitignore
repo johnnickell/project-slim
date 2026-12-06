@@ -1,4 +1,6 @@
 /vendor/
+/client/node_modules/
+/public/build/
 /.idea/
 /.phpunit.cache/
 /.phpunit.result.cache

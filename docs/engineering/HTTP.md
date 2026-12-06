@@ -1,6 +1,11 @@
 # Starter HTTP contract
 
-`GET /` keeps its HTTP 200 response and exact body `Fight Slim starter is ready.`. The starter has no production API routes. The global error boundary returns JSend JSON for failures surfaced by the request middleware, routing and handlers; it does not wrap successful responses or set a general API success schema.
+After the frontend build, `GET /` returns HTTP 200 and the Project Slim workspace as `text/html`. The browser
+loads the built assets from `/build/assets/`. Before the bundle exists, `GET /` keeps the uncached plain-text
+`Fight Slim starter is ready.` response so runtime probes can check that Slim is running. That response does not
+confirm frontend readiness. The starter has no production API routes or browser catch-all.
+The global error boundary returns JSend JSON for failures surfaced by the request middleware, routing and handlers;
+it does not wrap successful responses or set a general API success schema.
 
 | Outcome | HTTP status | JSON body | Additional response headers |
 | --- | --- | --- | --- |

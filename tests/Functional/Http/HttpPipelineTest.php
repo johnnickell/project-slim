@@ -10,14 +10,15 @@ use Slim\Psr7\Factory\StreamFactory;
 
 final class HttpPipelineTest extends TestCase
 {
-    public function test_the_native_slim_root_route_remains_available(): void
+    public function test_the_native_slim_root_route_serves_the_project_workspace(): void
     {
         $app = require sprintf('%s/bootstrap/app.php', dirname(__DIR__, 3));
 
         $response = $app->handle((new ServerRequestFactory())->createServerRequest('GET', '/'));
 
         self::assertSame(200, $response->getStatusCode());
-        self::assertSame('Fight Slim starter is ready.', (string) $response->getBody());
+        self::assertSame('text/html; charset=UTF-8', $response->getHeaderLine('Content-Type'));
+        self::assertStringContainsString('<title>Project Slim</title>', (string) $response->getBody());
     }
 
     public function test_a_state_changing_json_request_is_parsed_before_the_route_handles_it(): void
