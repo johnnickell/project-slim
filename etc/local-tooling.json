@@ -4,7 +4,8 @@
     "./bin/.build-full"
   ],
   "outputs": [
-    "var/coverage/full"
+    "var/coverage/full",
+    "public/build"
   ],
   "directories": [
     "var/cache"

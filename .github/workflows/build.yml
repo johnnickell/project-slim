@@ -24,6 +24,8 @@ jobs:
           ./bin/composer check-platform-reqs
       - name: Start the checkout-owned development service
         run: ./bin/up
+      - name: Install the committed frontend lock
+        run: ./bin/exec npm --prefix client ci --no-audit --no-fund
       - name: Run the canonical quality gate
         run: ./bin/build
       - name: Preserve available test and coverage reports

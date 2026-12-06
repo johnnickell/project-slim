@@ -8,6 +8,16 @@ Adopt the reusable Fight Agent OS foundation one-to-one by default, excluding it
 Every sorted `config/{parameters,common,application}/*.php` module returns one registration callable; command/query/
 event modules own their shared pipelines. New application services extend this graph rather than replacing buses.
 
-The bootstrap exposes only a public hello-world HTTP seam. Authentication, authorization, persistence, browser journeys,
-and production integrations require separate local tickets and evidence. The completed Agent OS frontend/login flow
-and applicable tests are the intended later adoption source, not permission to copy unfinished product behavior now.
+The bootstrap exposes a public browser workspace. Slim owns the React shell in `client/` and consumes the released
+React Foundation controls and styles. Authentication, authorization, persistence and production integrations require
+separate local tickets and evidence.
+
+```text
+Build: web image's npm -> client/ (Slim source + public package lock) -> public/build/ (generated)
+1. Browser GET / -> Slim router -> IndexAction reads public/build/index.html and returns HTML
+2. Browser GET /build/assets/... -> web serves the generated assets -> React renders the workspace
+```
+
+The arrows show build and request order. [The Slim route](config/routes/02-web.php),
+[the HTTP Action](src/Adapter/Http/IndexAction.php) and [Vite's output settings](client/vite.config.ts) define this
+flow. There is no frontend service, catch-all route or account call.

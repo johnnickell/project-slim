@@ -1,10 +1,11 @@
 # Fight Slim Starter
 
-Public Slim application composition for Fight libraries. With Docker running and Docker Compose with native `!override` support installed,
-run `./bin/composer install --no-interaction --prefer-dist --no-progress`, then `./bin/up`. Inspect `./bin/runtime docker compose ps` for the current loopback port and open that URL to receive `Fight Slim starter is ready.` `./bin/build` remains the canonical
-verification gate. See [development runtime](#development-runtime) for setup, isolation and lifecycle semantics.
+Project Slim is a starter for Fight libraries with a public React workspace. The workspace has responsive
+navigation, a theme switcher and local development commands. No account setup is needed. Follow the
+[development runtime steps](#development-runtime) to build it and find its loopback URL.
 
-This is a foundation only. Login, persistence, browser journeys, releases, tags, Packagist publication, template enablement, and create-project distribution are intentionally excluded.
+Login, persistence, administration, releases, tags, Packagist publication, template enablement, and
+create-project distribution are intentionally excluded.
 
 Verification uses the committed `composer.lock` and retained application/integration tests. Framework-support
 receipts, lowest/latest certification lanes, upstream receipt readers and separate no-dev certification are
@@ -15,7 +16,7 @@ v1.4.0, AccessControl v0.8.0, their public-contract qualification and the bounde
 The [ownership ADR](planning/adr/0001-application-ownership-and-orchestration.md),
 [engineering standards](docs/engineering/STANDARDS.md) and [shared Pi workflow binding](docs/engineering/WORKFLOWS.md)
 adopt the reusable Agent OS foundation without copying its domain. Container modules now follow its sorted callable
-contract. The later frontend/login adoption remains planned, not implemented. Planning views now refresh explicitly
+contract. Account journeys remain planned. Planning views refresh explicitly
 with `./bin/planning-check --write`; default `./bin/planning-check` and the build reject drift without writing or
 hosted access. [Land closeout](planning/CONVENTIONS.md#publication-closeout) owns accepted TASK/current-doc
 closure, exact live PR validation and eligible owned local Git/Docker/storage retirement. Human merge remains
@@ -35,22 +36,24 @@ The starter uses Common's safe error presentation with Slim's input and routing 
 Use [local tooling](docs/engineering/LOCAL_TOOLING.md) for the owning command contract, explicit main/worktree
 selection, dynamic loopback ports, build caching and guarded teardown. The runtime remains the single existing
 `web` service; full WF-002 topology stays open/paused. No ingress enrollment, TLS or production-readiness claim
-is introduced. Each checkout owns its dependencies and generated coverage.
+is introduced. Each checkout owns its PHP and npm dependencies, generated frontend and coverage. Node and npm
+are supplied by the `web` image; the host needs no npm installation.
 
 ```sh
 ./bin/composer install --no-interaction --prefer-dist --no-progress
 ./bin/up --worktree "$PWD"       # Inside the selected registered isolated worktree
-./bin/runtime docker compose ps  # Inspect the current published port
-./bin/exec php scripts/check-php-runtime.php
-./bin/phpunit --filter HttpPipelineTest
-./bin/build
+./bin/exec npm --prefix client ci --no-audit --no-fund
+./bin/build                     # Type-checks and builds the frontend, then verifies PHP
+./bin/runtime docker compose ps  # Open the displayed loopback address in a browser
+# When finished:
 ./bin/down --worktree "$PWD"
 ```
 
 Without `--worktree`, up/down select main. Focused tooling inside a linked checkout automatically selects its
 project. `bin/build` checks planning freshly, reuses only qualifying original application evidence, and accepts
-`--force` for deliberate fresh execution. On a miss the existing quality phases and one PHPUnit/coverage run
-remain unchanged; no dependency update or source fix is implicit. See the
+`--force` for deliberate fresh execution. On a miss the gate builds the frontend from `client/`, then runs the
+PHP phases and one PHPUnit/coverage execution. No dependency installation, update or source fix is implicit.
+Install the npm lock on first setup or after it changes; rerun `./bin/build` after editing frontend source. See the
 [quality-gate contract](docs/engineering/QUALITY-GATE.md) and
 [reports, denominator and test dispositions](docs/engineering/TESTING.md).
 

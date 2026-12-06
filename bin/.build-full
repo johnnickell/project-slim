@@ -12,4 +12,10 @@ printf 'PASS: Planning\n'
 . "$build_root/scripts/development-runtime.sh"
 runtime_require_service
 runtime_require_dependencies
+printf '\n==> Frontend (TypeScript and production bundle)\n'
+if [ ! -d "$build_root/client/node_modules" ]; then
+    runtime_error 'Run ./bin/exec npm --prefix client ci --no-audit --no-fund first'
+fi
+runtime_compose exec -T web npm --prefix client run build
+printf 'PASS: Frontend\n'
 runtime_compose exec -T web php scripts/build.php
