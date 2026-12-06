@@ -108,9 +108,8 @@ None.
 
 ## Current Planning Handoff
 
-The approved alignment decomposition is complete; use its existing TASKs. The full AccessControl map remains at
-paused WF-002. Revisit frontend/authentication adoption through WF-005/WF-009 once the source flow is complete;
-no new EPIC/TICKET/TASK decomposition is currently approved or inferred from this bounded adoption.
+The approved alignment decomposition and the separate [shared React EPIC](../epics/00004-EPIC.md)'s requirement and
+TASK decomposition are complete. The full AccessControl map remains paused at WF-002 and is not part of this slice.
 TASK selection and blockers belong to the generated sections, not this decomposition handoff. Completed dependency
 edges remain history. [TASK-00009](../tasks/00009-TASK.md#post-merge-reconciliation--pr-20) records verified delivery
 and integration; its pre-publication checkpoints below are history, not current Land or human-merge requests.
@@ -145,7 +144,18 @@ Completed edges remain history, not blockers. Readiness never grants execution a
 Unfinished TASK dependencies derive waiting state.
 
 <!-- planning:waiting:start -->
-None.
+| Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
+| --- | --- | --- | --- | --- | --- | --- |
+| — | [TASK-00019 — Activate the first administrator and sign in](../tasks/00019-TASK.md) | [TICKET-00016](00016-TICKET.md) | ready-for-agent | [TASK-00010](../tasks/00010-TASK.md) | [TASK-00010](../tasks/00010-TASK.md) | live |
+| — | [TASK-00020 — Reset and change a password](../tasks/00020-TASK.md) | [TICKET-00016](00016-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | [TASK-00019](../tasks/00019-TASK.md) | live |
+| — | [TASK-00021 — Review and revoke your own sessions](../tasks/00021-TASK.md) | [TICKET-00016](00016-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | [TASK-00019](../tasks/00019-TASK.md) | live |
+| — | [TASK-00022 — Publish authorized catalog reads and the Permissions page](../tasks/00022-TASK.md) | [TICKET-00017](00017-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | [TASK-00019](../tasks/00019-TASK.md) | live |
+| — | [TASK-00023 — Manage custom Roles and their Permissions](../tasks/00023-TASK.md) | [TICKET-00017](00017-TICKET.md) | ready-for-agent | [TASK-00022](../tasks/00022-TASK.md) | [TASK-00022](../tasks/00022-TASK.md) | live |
+| — | [TASK-00024 — Browse the Users directory](../tasks/00024-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | [TASK-00019](../tasks/00019-TASK.md) | live |
+| — | [TASK-00025 — Invite users and recover pending invitations](../tasks/00025-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | [TASK-00024](../tasks/00024-TASK.md) | live |
+| — | [TASK-00026 — Enable, disable, and restore users](../tasks/00026-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | [TASK-00024](../tasks/00024-TASK.md) | live |
+| — | [TASK-00027 — Assign and remove user roles](../tasks/00027-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md), [TASK-00022](../tasks/00022-TASK.md) | [TASK-00024](../tasks/00024-TASK.md), [TASK-00022](../tasks/00022-TASK.md) | live |
+| — | [TASK-00028 — Revoke another user's session with audit](../tasks/00028-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | [TASK-00024](../tasks/00024-TASK.md) | live |
 <!-- planning:waiting:end -->
 
 Requirement-level dependencies are not automatically blockers on every child TASK. Completed TASK edges stay in

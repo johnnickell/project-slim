@@ -20,6 +20,9 @@ Dependency history is distinct from unfinished blockers; requirement blockers ar
 | — | [TICKET-00013 — Slim Starter Product and Walking-Slice Acceptance](00013-TICKET.md) | [EPIC-00002](../epics/00002-EPIC.md) | done | — | — | live |
 | — | [TICKET-00014 — Fight Common Version Adoption and Support Evidence](00014-TICKET.md) | [EPIC-00003](../epics/00003-EPIC.md) | in-progress | — | — | live |
 | — | [TICKET-00015 — Planning and Review Transition for Engineering Alignment](00015-TICKET.md) | [EPIC-00001](../epics/00001-EPIC.md) | wontfix | — | — | live |
+| — | [TICKET-00016 — Activate and use a local account](00016-TICKET.md) | [EPIC-00004](../epics/00004-EPIC.md) | ready-for-agent | [TICKET-00012](00012-TICKET.md) | [TICKET-00012](00012-TICKET.md) | live |
+| — | [TICKET-00017 — Manage Roles and inspect Permissions](00017-TICKET.md) | [EPIC-00004](../epics/00004-EPIC.md) | ready-for-agent | [TICKET-00016](00016-TICKET.md) | [TICKET-00016](00016-TICKET.md) | live |
+| — | [TICKET-00018 — Invite and administer users](00018-TICKET.md) | [EPIC-00004](../epics/00004-EPIC.md) | ready-for-agent | [TICKET-00016](00016-TICKET.md), [TICKET-00017](00017-TICKET.md) | [TICKET-00016](00016-TICKET.md), [TICKET-00017](00017-TICKET.md) | live |
 <!-- planning:index:end -->
 
 ## Delivery and provenance

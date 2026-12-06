@@ -77,6 +77,7 @@ is open for human review and merge. The [TASK Board](tickets/BOARD.md) owns the 
 | --- | --- | --- | --- |
 | [EPIC-00001 — Align Engineering and Delivery](epics/00001-EPIC.md) | unversioned | in-progress | live |
 | [EPIC-00003 — Fight Common Adoption Continuity](epics/00003-EPIC.md) | Existing adoption evidence; Common 2.0 authority unresolved | in-progress | live |
+| [EPIC-00004 — Adopt the shared React account and administration frontend](epics/00004-EPIC.md) | Slim-local human accounts and administration | ready-for-agent | live |
 <!-- planning:active-epics:end -->
 
 ## Route to 1.0
@@ -95,8 +96,8 @@ is open for human review and merge. The [TASK Board](tickets/BOARD.md) owns the 
    build passes. Continue the remaining alignment without restoring that machinery.
 4. Retain the qualified Common v1.4.0 / AccessControl v0.8.0 lock and explicit maintenance. TASK-00010 will integrate
    released safe HTTP middleware with actual Slim/parser/header regressions; installing it is not activation.
-   Revisit the completed source frontend/login flow and applicable tests through WF-005/WF-009; no unfinished flow
-   or Agent OS domain is adopted. WF-002's shared-resource/ingress decision remains paused.
+   [EPIC-00004](epics/00004-EPIC.md) adopts the published React account frontend for the bounded human-account slice,
+   not a copied SPA or Agent OS domain. WF-002's broader shared-resource and ingress decision remains paused.
 5. Revisit 2.0 only after Fight Common publishes its migration authority. This roadmap does not authorize a release.
 
 ## Completed / Released
