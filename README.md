@@ -27,7 +27,8 @@ and single-run, separately attributed line coverage; see [testing](docs/engineer
 [running-service quality gate](docs/engineering/QUALITY-GATE.md); implementation A is independently accepted and
 QA-passed with hosted evidence. Its metadata-only closeout B passed final delivery CI and PR #20 is merged;
 [TASK-00009](planning/tasks/00009-TASK.md#post-merge-reconciliation--pr-20) retains the distinct acceptance and delivery provenance.
-Opt-in safe HTTP errors remain TASK-00010; their acceptance is not implied by newer packages.
+The starter uses Common's safe error presentation with Slim's input and routing classification. See the
+[HTTP contract](docs/engineering/HTTP.md) for the public responses and compatibility changes.
 
 ## Development runtime
 

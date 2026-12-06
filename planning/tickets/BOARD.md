@@ -25,7 +25,7 @@ Requirements are not executable work; see the [requirement index](README.md). [M
 | Route | TASK | Status | Unfinished blockers |
 | --- | --- | --- | --- |
 | Needs Info / Human Action | [TASK-00013 — Prepare Fight Common 2.0 Migration](../tasks/00013-TASK.md) | needs-info | — |
-| Ready Frontier | [TASK-00010 — Sanitize HTTP Failures](../tasks/00010-TASK.md) | ready-for-agent | — |
+| Ready Frontier | [TASK-00029 — Build the branded Project Slim application shell](../tasks/00029-TASK.md) | ready-for-agent | — |
 <!-- planning:next:end -->
 
 ## Now
@@ -136,7 +136,6 @@ Completed edges remain history, not blockers. Readiness never grants execution a
 <!-- planning:ready:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
-| 10 | [TASK-00010 — Sanitize HTTP Failures](../tasks/00010-TASK.md) | [TICKET-00012](00012-TICKET.md) | ready-for-agent | [TASK-00009](../tasks/00009-TASK.md) | — | live |
 | — | [TASK-00029 — Build the branded Project Slim application shell](../tasks/00029-TASK.md) | [TICKET-00016](00016-TICKET.md) | ready-for-agent | — | — | live |
 <!-- planning:ready:end -->
 
@@ -147,7 +146,7 @@ Unfinished TASK dependencies derive waiting state.
 <!-- planning:waiting:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
-| — | [TASK-00019 — Activate the first administrator and sign in](../tasks/00019-TASK.md) | [TICKET-00016](00016-TICKET.md) | ready-for-agent | [TASK-00010](../tasks/00010-TASK.md), [TASK-00029](../tasks/00029-TASK.md) | [TASK-00010](../tasks/00010-TASK.md), [TASK-00029](../tasks/00029-TASK.md) | live |
+| — | [TASK-00019 — Activate the first administrator and sign in](../tasks/00019-TASK.md) | [TICKET-00016](00016-TICKET.md) | ready-for-agent | [TASK-00010](../tasks/00010-TASK.md), [TASK-00029](../tasks/00029-TASK.md) | [TASK-00029](../tasks/00029-TASK.md) | live |
 | — | [TASK-00020 — Reset and change a password](../tasks/00020-TASK.md) | [TICKET-00016](00016-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | [TASK-00019](../tasks/00019-TASK.md) | live |
 | — | [TASK-00021 — Review and revoke your own sessions](../tasks/00021-TASK.md) | [TICKET-00016](00016-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | [TASK-00019](../tasks/00019-TASK.md) | live |
 | — | [TASK-00022 — Publish authorized catalog reads and the Permissions page](../tasks/00022-TASK.md) | [TICKET-00017](00017-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | [TASK-00019](../tasks/00019-TASK.md) | live |
@@ -192,6 +191,7 @@ preserved as historical narrative, not a second status authority.
 | 7 | [TASK-00007 — Make Development Runtime Worktree-Safe](../tasks/00007-TASK.md) | [TICKET-00011](00011-TICKET.md) | done | [TASK-00001](../tasks/00001-TASK.md) | — | live |
 | 8 | [TASK-00008 — Align Behavior Suites and Coverage](../tasks/00008-TASK.md) | [TICKET-00011](00011-TICKET.md) | done | [TASK-00006](../tasks/00006-TASK.md), [TASK-00007](../tasks/00007-TASK.md) | — | live |
 | 9 | [TASK-00009 — Deliver the Canonical Quality Gate](../tasks/00009-TASK.md) | [TICKET-00011](00011-TICKET.md) | done | [TASK-00002](../tasks/00002-TASK.md), [TASK-00003](../tasks/00003-TASK.md), [TASK-00004](../tasks/00004-TASK.md), [TASK-00008](../tasks/00008-TASK.md) | — | live |
+| 10 | [TASK-00010 — Sanitize HTTP Failures](../tasks/00010-TASK.md) | [TICKET-00012](00012-TICKET.md) | done | [TASK-00009](../tasks/00009-TASK.md) | — | live |
 | — | [TASK-00011 — Establish the Governed Slim Starter Foundation](../tasks/00011-TASK.md) | [TICKET-00013](00013-TICKET.md) | done | — | — | live |
 | — | [TASK-00012 — Adopt Fight Common 1.2](../tasks/00012-TASK.md) | [TICKET-00014](00014-TICKET.md) | done | — | — | live |
 | — | [TASK-00014 — Re-certify Rewritten Fight Common Candidate](../tasks/00014-TASK.md) | [TICKET-00014](00014-TICKET.md) | done | — | — | live |

@@ -6,7 +6,7 @@ Only the [TASK Board](../tickets/BOARD.md) routes executable work.
 <!-- planning:index:start -->
 | Epic | Target | Status | Location |
 | --- | --- | --- | --- |
-| [EPIC-00001 — Align Engineering and Delivery](00001-EPIC.md) | unversioned | in-progress | live |
+| [EPIC-00001 — Align Engineering and Delivery](00001-EPIC.md) | unversioned | done | live |
 | [EPIC-00002 — Governed Slim Starter Foundation](00002-EPIC.md) | Historical foundation; no release target | done | live |
 | [EPIC-00003 — Fight Common Adoption Continuity](00003-EPIC.md) | Existing adoption evidence; Common 2.0 authority unresolved | in-progress | live |
 | [EPIC-00004 — Adopt the shared React account and administration frontend](00004-EPIC.md) | Slim-local human accounts and administration | ready-for-agent | live |
