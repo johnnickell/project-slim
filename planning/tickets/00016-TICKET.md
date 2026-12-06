@@ -21,7 +21,8 @@ access and manage their own sessions through the released shared frontend, backe
 - Sign in, read a safe current principal, restore or refresh a session, and sign out. Request and complete a
   password reset, change the signed-in account's password, list own sessions and revoke another owned session.
 - Install public npm `@fight-systems/react-foundation@0.1.0` exactly in the lock and compose its public account,
-  controls and CSS exports. Provide Slim-owned branding, accessible navigation and a useful landing page.
+  controls and CSS exports. Build the Slim-owned shell in `client/`, with Project Slim branding, accessible
+  navigation and a useful landing page that follows the Symfony visual reference in the EPIC.
 - Use released Common/AccessControl contracts and the Agent OS Slim conventions identified in
   [EPIC-00004](../epics/00004-EPIC.md). Commands change credentials or session state; principal, allowed form
   metadata and session reads return safe no-store data. Use canonical package outcomes and events as applicable;
@@ -36,8 +37,9 @@ registration, active-account email change, external mail, shared ingress, and th
 
 Final acceptance reuses the starter's safe-error correction under [TICKET-00012](00012-TICKET.md) and
 [TASK-00010](../tasks/00010-TASK.md); do not duplicate that repair. Qualify the actual public Composer signatures and
-lock for this integration. This ticket establishes the authenticated host for the other EPIC requirements. Later
-TASK decomposition should distinguish specific prerequisites from final requirement acceptance.
+lock for this integration. This ticket establishes the authenticated host for the other EPIC requirements. Build the shell in
+[TASK-00029](../tasks/00029-TASK.md) before integrating activation and sign-in in [TASK-00019](../tasks/00019-TASK.md).
+Shell acceptance alone does not establish authenticated behavior.
 
 ## Acceptance Criteria
 
@@ -60,17 +62,18 @@ compatibility findings, and unverified production limits. Another host's result 
 
 ## Implementation Handoff
 
-The maintainer approved the three TASK slices in the projection below. When a local TASK is ready and Build is
-invoked, use a registered isolated worktree. This TICKET does not authorize implementation.
+The maintainer approved the TASK slices in the projection below, including the shell prerequisite. When a local
+TASK is ready and Build is invoked, use a registered isolated worktree. This TICKET does not authorize implementation.
 
 ## Child TASK status projection
 
 <!-- planning:children:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
-| — | [TASK-00019 — Activate the first administrator and sign in](../tasks/00019-TASK.md) | [TICKET-00016](00016-TICKET.md) | ready-for-agent | [TASK-00010](../tasks/00010-TASK.md) | [TASK-00010](../tasks/00010-TASK.md) | live |
+| — | [TASK-00019 — Activate the first administrator and sign in](../tasks/00019-TASK.md) | [TICKET-00016](00016-TICKET.md) | ready-for-agent | [TASK-00010](../tasks/00010-TASK.md), [TASK-00029](../tasks/00029-TASK.md) | [TASK-00010](../tasks/00010-TASK.md), [TASK-00029](../tasks/00029-TASK.md) | live |
 | — | [TASK-00020 — Reset and change a password](../tasks/00020-TASK.md) | [TICKET-00016](00016-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | [TASK-00019](../tasks/00019-TASK.md) | live |
 | — | [TASK-00021 — Review and revoke your own sessions](../tasks/00021-TASK.md) | [TICKET-00016](00016-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | [TASK-00019](../tasks/00019-TASK.md) | live |
+| — | [TASK-00029 — Build the branded Project Slim application shell](../tasks/00029-TASK.md) | [TICKET-00016](00016-TICKET.md) | ready-for-agent | — | — | live |
 <!-- planning:children:end -->
 
 ## Progress
