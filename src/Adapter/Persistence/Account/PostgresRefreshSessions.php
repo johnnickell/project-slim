@@ -18,18 +18,18 @@ use LogicException;
 use UnexpectedValueException;
 
 /**
- * Class SqliteRefreshSessions
+ * Class PostgresRefreshSessions
  *
  * Stores refresh authority and digest history together on the account connection.
  */
-final readonly class SqliteRefreshSessions implements RefreshSessionRepository
+final readonly class PostgresRefreshSessions implements RefreshSessionRepository
 {
     private const string READ_SESSION = 'SELECT session.*,
-        (SELECT json_group_array(digest) FROM (SELECT digest FROM account_refresh_history
-        WHERE session_id = session.id ORDER BY revision)) AS history FROM account_refresh_session session ';
+        (SELECT COALESCE(json_agg(digest ORDER BY revision), \'[]\') FROM account_refresh_history
+        WHERE session_id = session.id) AS history FROM account_refresh_session session ';
 
     /**
-     * Constructs SqliteRefreshSessions
+     * Constructs PostgresRefreshSessions
      */
     public function __construct(private Connection $connection)
     {

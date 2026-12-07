@@ -20,7 +20,5 @@ $container['app.tests_dir'] = sprintf('%s/tests', $rootDir);
     $container['app.storage_dir'] = sprintf('%s/var/storage', $rootDir);
     $privateDirectory = getenv('ACCOUNT_PRIVATE_DIR');
     $container['account.private_dir'] = $privateDirectory === false ? $rootDir.'/var/account' : $privateDirectory;
-    $databaseUrl = getenv('DATABASE_URL');
-    $container['account.database_url'] = $databaseUrl;
-    $container['app.database_url'] = $databaseUrl ?: 'sqlite:///:memory:';
+    $container['app.database_url'] = getenv('DATABASE_URL');
 };

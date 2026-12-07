@@ -7,169 +7,120 @@ namespace App\Adapter\Persistence\Account;
 use Closure;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception\MalformedDsnException;
+use Doctrine\DBAL\Tools\DsnParser;
 use PDO;
 use RuntimeException;
 use SensitiveParameter;
+use Throwable;
 
 /**
  * Class AccountDatabase
  *
- * Opens the configured durable SQLite account database.
+ * Opens the configured PostgreSQL store, including a separate connection for admission.
  */
 final readonly class AccountDatabase
 {
-    private const int SCHEMA = 3;
+    private const int SCHEMA = 1;
 
     /**
      * Constructs AccountDatabase
      *
-     * @phpstan-param Closure(array{driver: 'pdo_sqlite', path: string}): Connection $connectSqlite
+     * @phpstan-param Closure(): Connection $connect
+     * @phpstan-param Closure(string): (string|false) $readSql
      */
-    public function __construct(
-        private string $path,
-        private Closure $connectSqlite = DriverManager::getConnection(...)
-    ) {
-    }
-
-    /**
-     * Creates a database for one unambiguous on-disk target, distinct from admission storage
-     *
-     * @phpstan-param Closure(string): (array<string, int>|false) $inspectFile
-     * @phpstan-param Closure(string): (string|false) $resolvePath
-     */
-    public static function configured(
-        #[SensitiveParameter] string|false $url,
-        string $privateDirectory,
-        Closure $inspectFile = lstat(...),
-        Closure $resolvePath = realpath(...),
-        bool $requirePrepared = false
-    ): self {
-        if (
-            $url === false
-            || preg_match('~\Asqlite:///((?:/[a-zA-Z0-9_.-]+)+)\z~', $url, $matches) !== 1
-            || preg_match('~/(?:\.|\.\.)(?:/|$)~', $matches[1]) === 1
-        ) {
-            throw new RuntimeException('Set DATABASE_URL to an absolute on-disk SQLite URL.');
-        }
-
-        $path = $matches[1];
-        $privateDirectory = AccountSettings::privateDirectory($privateDirectory);
-        $admission = $privateDirectory.'/admission.sqlite';
-        $parent = $resolvePath(dirname($path));
-        if (
-            $path === $admission
-            || (basename($path) === 'admission.sqlite'
-                && $parent !== false && $parent === $resolvePath($privateDirectory))
-        ) {
-            throw new RuntimeException('Account and admission storage must be separate.');
-        }
-
-        $accountFile = @$inspectFile($path);
-        if ($accountFile !== false && ($accountFile['mode'] & 0170000) !== 0100000) {
-            throw new RuntimeException('Account storage must be a regular SQLite file.');
-        }
-
-        // Inspect the directory entry itself; a dangling link is not an absent file.
-        $admissionFile = @$inspectFile($admission);
-        if ($admissionFile !== false && ($admissionFile['mode'] & 0170000) !== 0100000) {
-            throw new RuntimeException('Admission storage must be a regular SQLite file.');
-        }
-
-        if ($requirePrepared && ($accountFile === false || $admissionFile === false)) {
-            throw new RuntimeException('Both SQLite files must exist after preparation.');
-        }
-
-        if (
-            $accountFile !== false && $admissionFile !== false
-            && $accountFile['dev'] === $admissionFile['dev'] && $accountFile['ino'] === $admissionFile['ino']
-        ) {
-            throw new RuntimeException('Account and admission storage must be separate.');
-        }
-
-        return new self($path);
-    }
-
-    /**
-     * Reports whether the selected file is present without opening it
-     */
-    public function exists(): bool
+    public function __construct(private Closure $connect, private Closure $readSql = file_get_contents(...))
     {
-        return is_file($this->path);
     }
 
     /**
-     * Opens prepared storage without accidentally creating an empty database
+     * Creates a store for an explicit PostgreSQL endpoint without accepting driver overrides
+     */
+    public static function configured(#[SensitiveParameter] string|false $url): self
+    {
+        $pattern = '~\Apostgres(?:ql)?:// [A-Za-z0-9_.%-]+ : [A-Za-z0-9_.\~%+-]+ @
+            [A-Za-z0-9.-]+ (?: :[1-9][0-9]{0,4} )? /[A-Za-z_][A-Za-z0-9_-]*
+            (?: \?sslmode=(?:disable|require|verify-ca|verify-full) )? \z~x';
+        if ($url === false || preg_match($pattern, $url) !== 1 || preg_match('/%(?![0-9a-fA-F]{2})|%00/', $url) === 1) {
+            throw new RuntimeException('Set DATABASE_URL to an explicit PostgreSQL URL with credentials and database.');
+        }
+
+        try {
+            $params = new DsnParser(['postgres' => 'pdo_pgsql', 'postgresql' => 'pdo_pgsql'])->parse($url);
+        } catch (MalformedDsnException) {
+            throw new RuntimeException('Set DATABASE_URL to an explicit PostgreSQL URL with credentials and database.');
+        }
+
+        return new self(static fn (): Connection => DriverManager::getConnection($params));
+    }
+
+    /**
+     * Opens only prepared storage
      */
     public function open(): Connection
     {
-        if (!$this->exists()) {
-            throw new RuntimeException('Account storage has not been prepared.');
+        $connection = null;
+        try {
+            $connection = ($this->connect)();
+            if ($connection->fetchOne('SELECT version FROM account_schema') === self::SCHEMA) {
+                return $connection;
+            }
+        } catch (Throwable) {
+            // Connection exceptions may carry configuration values or SQL details.
         }
 
-        $connection = $this->connect();
-        if ($connection->fetchOne('PRAGMA user_version') !== self::SCHEMA) {
-            $connection->close();
-            throw new RuntimeException('Account storage schema does not match this checkout.');
-        }
-
-        return $connection;
+        $connection?->close();
+        throw new RuntimeException(
+            'PostgreSQL account storage is unavailable or not prepared; check DATABASE_URL and run account setup.'
+        );
     }
 
     /**
-     * Applies the initial account schema and any pending password reset migration
+     * Creates schema and imports optional legacy data in one transaction
+     *
+     * @param (Closure(Connection): void)|null $import
      */
-    public function prepare(string $migration): void
+    public function prepare(?Closure $import = null): void
     {
-        $sql = @file_get_contents($migration);
-        if ($sql === false) {
-            throw new RuntimeException('Account migration could not be read.');
-        }
-
-        $connection = $this->connect();
+        $migration = dirname(__DIR__, 4).'/migrations/postgresql-account.sql';
+        $sql = ($this->readSql)($migration);
+        $connection = null;
         try {
-            $connection->transactional(static function (Connection $connection) use ($sql): void {
-                // Reserve SQLite's writer slot before reading the version, including on a concurrent setup.
-                $connection->executeStatement(
-                    'CREATE TABLE IF NOT EXISTS account_write_fence (id INTEGER PRIMARY KEY)'
-                );
-                $version = $connection->fetchOne('PRAGMA user_version');
-                if ($version === self::SCHEMA) {
+            $connection = ($this->connect)();
+            $connection->transactional(static function (Connection $connection) use ($sql, $import): void {
+                // Serialize setup even before any application table exists.
+                $connection->executeQuery('SELECT pg_advisory_xact_lock(739121, 1)');
+                if ($connection->fetchOne("SELECT to_regclass('account_schema')") !== null) {
+                    if (
+                        $import !== null
+                        || $connection->fetchOne('SELECT version FROM account_schema') !== self::SCHEMA
+                    ) {
+                        throw new RuntimeException('Import requires a new store; setup requires a supported schema.');
+                    }
+
                     return;
                 }
 
-                if ($version !== 0 && $version !== 1 && $version !== 2) {
-                    throw new RuntimeException('Account storage schema does not match this checkout.');
-                }
-
-                // PDO::exec applies each whole migration script on the same fenced connection.
                 $native = $connection->getNativeConnection();
-                $migrations = dirname(__DIR__, 4).'/migrations/';
-                $reset = file_get_contents($migrations.'002-password-reset.sql');
-                $sessions = file_get_contents($migrations.'003-owned-session-permissions.sql');
-                if (
-                    !$native instanceof PDO || $reset === false || $sessions === false
-                    || ($version === 0 && $native->exec($sql) === false)
-                    || ($version < 2 && $native->exec($reset) === false) || $native->exec($sessions) === false
-                ) {
-                    throw new RuntimeException('Account migration failed.');
+                if ($sql === false || !$native instanceof PDO || $native->exec($sql) === false) {
+                    throw new RuntimeException('Account schema setup failed.');
                 }
 
-                $connection->executeStatement('PRAGMA user_version = '.self::SCHEMA);
+                if ($import !== null) {
+                    $import($connection);
+                }
+
+                // Import copies actual grants; only later first-admin claims should create new grants.
+                $connection->executeStatement('CREATE TRIGGER account_first_admin_owned_session_permissions
+                    AFTER INSERT ON account_first_admin FOR EACH ROW EXECUTE FUNCTION grant_first_admin_sessions()');
+                $connection->insert('account_schema', ['version' => self::SCHEMA]);
             });
+        } catch (Throwable) {
+            throw new RuntimeException(
+                'PostgreSQL account setup failed. For import, use an empty destination and check the SQLite snapshots.'
+            );
         } finally {
-            $connection->close();
+            $connection?->close();
         }
-    }
-
-    /**
-     * Applies the connection-local SQLite safety settings
-     */
-    private function connect(): Connection
-    {
-        $connection = ($this->connectSqlite)(['driver' => 'pdo_sqlite', 'path' => $this->path]);
-        $connection->executeStatement('PRAGMA busy_timeout = 5000');
-        $connection->executeStatement('PRAGMA foreign_keys = ON');
-
-        return $connection;
     }
 }

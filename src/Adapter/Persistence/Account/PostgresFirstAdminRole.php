@@ -13,14 +13,14 @@ use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
 use LogicException;
 
 /**
- * Class SqliteFirstAdminRole
+ * Class PostgresFirstAdminRole
  *
  * Persists the installation's managed administrator definition without exposing Role administration.
  */
-final readonly class SqliteFirstAdminRole implements FirstAdminRole
+final readonly class PostgresFirstAdminRole implements FirstAdminRole
 {
     /**
-     * Constructs SqliteFirstAdminRole
+     * Constructs PostgresFirstAdminRole
      */
     public function __construct(private Connection $connection)
     {

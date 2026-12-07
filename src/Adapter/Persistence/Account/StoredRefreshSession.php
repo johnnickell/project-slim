@@ -60,7 +60,7 @@ final class StoredRefreshSession extends RefreshSession
     }
 
     /**
-     * Reads a persisted SQLite integer without coercing non-integer values
+     * Reads a persisted integer without coercing non-integer values
      *
      * @param array<string, mixed> $row
      */

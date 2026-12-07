@@ -16,10 +16,10 @@ use App\Adapter\Http\Account\RevokeOwnedSessionAction;
 use App\Adapter\Http\Attribute\RequiresPermission;
 use App\Adapter\Persistence\Account\AccountPrincipal;
 use App\Adapter\Persistence\Account\CurrentAccountPrincipal;
-use App\Adapter\Persistence\Account\SqliteAccountUnitOfWork;
-use App\Adapter\Persistence\Account\SqliteFirstAdminRole;
-use App\Adapter\Persistence\Account\SqliteRefreshSessions;
-use App\Adapter\Persistence\Account\SqliteUsers;
+use App\Adapter\Persistence\Account\PostgresAccountUnitOfWork;
+use App\Adapter\Persistence\Account\PostgresFirstAdminRole;
+use App\Adapter\Persistence\Account\PostgresRefreshSessions;
+use App\Adapter\Persistence\Account\PostgresUsers;
 use Closure;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
@@ -200,7 +200,7 @@ final class CurrentAccountPrincipalTest extends TestCase
         $decoder->method('decode')->willReturn($claims, $state === 'stale' ? [...$claims, 'auth_version' => 2] : $claims);
         $principal = $this->principal($this->snapshot(), $decoder);
         $connection = $this->createMock(Connection::class);
-        $connection->expects(self::once())->method('executeStatement')->with('DELETE FROM account_write_fence WHERE id = 0');
+        $connection->method('executeStatement')->willReturn(0);
         $connection->method('transactional')->willReturnCallback(static fn (Closure $work): mixed => $work($connection));
         $users = $this->createMock(UserRepository::class);
         $hash = PasswordHash::fromString(password_hash('fixture-only', PASSWORD_BCRYPT, ['cost' => 4]));
@@ -222,7 +222,7 @@ final class CurrentAccountPrincipalTest extends TestCase
         $action = new ChangePasswordAction(
             $principal,
             static fn (Closure $admit): PasswordManagement => new PasswordManagement(
-                $users, $grants, $sessions, new SqliteAccountUnitOfWork($connection, $admit),
+                $users, $grants, $sessions, new PostgresAccountUnitOfWork($connection, $admit),
                 $clock, $hasher, $validator, $hash, $events
             ),
             new AccountResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()))
@@ -470,10 +470,10 @@ final class CurrentAccountPrincipalTest extends TestCase
         $connection->method('fetchAssociative')->willReturnCallback(
             static fn (string $query, array $parameters): array|false => $snapshot[$parameters[0]] ?? false
         );
-        $sessions = new SqliteRefreshSessions($connection);
-        $roles = new SqliteFirstAdminRole($connection);
+        $sessions = new PostgresRefreshSessions($connection);
+        $roles = new PostgresFirstAdminRole($connection);
 
-        return new CurrentAccountPrincipal($decoder, $clock, $connection, new SqliteUsers($connection, $roles, $sessions), $sessions, $roles);
+        return new CurrentAccountPrincipal($decoder, $clock, $connection, new PostgresUsers($connection, $roles, $sessions), $sessions, $roles);
     }
 
     /**

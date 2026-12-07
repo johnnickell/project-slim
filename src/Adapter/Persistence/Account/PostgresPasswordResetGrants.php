@@ -21,9 +21,9 @@ use InvalidArgumentException;
 use LogicException;
 
 /**
- * Class SqlitePasswordResetGrants
+ * Class PostgresPasswordResetGrants
  */
-final readonly class SqlitePasswordResetGrants implements PasswordResetGrantRepository
+final readonly class PostgresPasswordResetGrants implements PasswordResetGrantRepository
 {
     private const string WORK = 'SELECT g.* FROM account_password_reset g JOIN account_user u ON u.id = g.user_id
         WHERE g.sequence = (SELECT MAX(sequence) FROM account_password_reset WHERE user_id = g.user_id)
@@ -33,7 +33,7 @@ final readonly class SqlitePasswordResetGrants implements PasswordResetGrantRepo
         AND u.canonical_email_revision = g.canonical_email_revision';
 
     /**
-     * Constructs SqlitePasswordResetGrants
+     * Constructs PostgresPasswordResetGrants
      */
     public function __construct(private Connection $connection)
     {

@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace Tests\Integration;
 
+use App\Adapter\Persistence\Account\AccountDatabase;
 use Doctrine\DBAL\Connection;
 use Fight\Common\Adapter\Cache\PsrCache;
 use Fight\Common\Application\FileStorage\FileStorage;
 use Fight\Common\Application\FileTransfer\FileTransferService;
 use Fight\Common\Application\Filesystem\Filesystem;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
-use PHPUnit\Framework\TestCase;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\SimpleCache\CacheInterface;
 
-final class PersistenceAndStorageJourneyTest extends TestCase
+final class PersistenceAndStorageJourneyTest extends PostgresTestCase
 {
     public function test_booted_cache_contracts_store_read_and_clear_values(): void
     {
@@ -50,6 +50,8 @@ final class PersistenceAndStorageJourneyTest extends TestCase
     public function test_booted_dbal_unit_of_work_commits_and_rolls_back_transactions(): void
     {
         $container = (require sprintf('%s/bootstrap/app.php', dirname(__DIR__, 2)))->getContainer();
+        $database = $this->postgres();
+        $container->set(AccountDatabase::class, static fn (): AccountDatabase => $database);
         $connection = $container->get(Connection::class);
         $table = 'capability_journey_transactions';
         $connection->executeStatement(sprintf('CREATE TABLE %s (value TEXT NOT NULL)', $table));

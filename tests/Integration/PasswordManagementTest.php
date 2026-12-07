@@ -9,10 +9,9 @@ use App\Adapter\Mail\Account\PasswordResetMail;
 use App\Adapter\Persistence\Account\AccountDatabase;
 use App\Adapter\Persistence\Account\AccountSettings;
 use App\Adapter\Persistence\Account\SodiumInvitationCipher;
-use App\Adapter\Persistence\Account\SqliteActivationGrants;
-use App\Adapter\Persistence\Account\SqliteLoginThrottle;
-use App\Adapter\Persistence\Account\SqlitePasswordResetGrants;
-use App\Adapter\Persistence\Account\SqliteUsers;
+use App\Adapter\Persistence\Account\PostgresActivationGrants;
+use App\Adapter\Persistence\Account\PostgresPasswordResetGrants;
+use App\Adapter\Persistence\Account\PostgresUsers;
 use App\Application\Account\InviteFirstAdmin;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
@@ -24,7 +23,6 @@ use Fight\Common\Application\Messaging\Command\CommandHandler;
 use Fight\Common\Application\Service\Container;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
 use RuntimeException;
 use Slim\App;
@@ -34,7 +32,7 @@ use Slim\Psr7\Factory\StreamFactory;
 /**
  * Class PasswordManagementTest
  */
-final class PasswordManagementTest extends TestCase
+final class PasswordManagementTest extends PostgresTestCase
 {
     private const string ORIGIN = 'https://passwords.example.test';
     private string $directory;
@@ -58,10 +56,11 @@ final class PasswordManagementTest extends TestCase
         }
 
         rmdir($this->directory);
+        parent::tearDown();
     }
 
     /**
-     * Exercises real HTTP admission, committed mail, one-time recovery and session retirement on SQLite
+     * Exercises real HTTP admission, committed mail, one-time recovery and session retirement on PostgreSQL
      */
     public function testPasswordOperationsRetireAuthorityOnlyOnSuccess(): void
     {
@@ -71,10 +70,10 @@ final class PasswordManagementTest extends TestCase
         $new = bin2hex(random_bytes(24));
         $changed = bin2hex(random_bytes(24));
         $container->get(InviteFirstAdmin::class)->invite($email);
-        $user = $container->get(SqliteUsers::class)->getByEmail($email);
+        $user = $container->get(PostgresUsers::class)->getByEmail($email);
         self::assertNotNull($user);
         $userId = $user->getId();
-        $grant = $container->get(SqliteActivationGrants::class)->getLatestByUserId($userId);
+        $grant = $container->get(PostgresActivationGrants::class)->getLatestByUserId($userId);
         $material = $grant?->getDelivery()->getEncryptedMaterial();
         self::assertNotNull($material);
         $authentication = $container->get(UserAuthentication::class);
@@ -82,11 +81,11 @@ final class PasswordManagementTest extends TestCase
         $second = $authentication->login($email->canonical(), $old);
         $bearer = 'Bearer '.$second->getAccessToken()->toString();
         /** @var Connection $connection */
-        $connection = $container->get('account.connection');
+        $connection = $container->get(Connection::class);
         $link = '';
         $container->set(PasswordResetMail::class, static function (Container $c) use ($connection, &$link): PasswordResetMail {
             return new PasswordResetMail(
-                $c->get(SqlitePasswordResetGrants::class),
+                $c->get(PostgresPasswordResetGrants::class),
                 self::ORIGIN,
                 static function (PasswordResetDeliveryId $id, string $recipient, string $url) use ($connection, &$link): bool {
                     if ($connection->isTransactionActive()) {
@@ -140,7 +139,7 @@ final class PasswordManagementTest extends TestCase
         self::assertSame(200, $pending->getStatusCode());
         self::assertSame(200, $app->handle($change)->getStatusCode());
         self::assertSame(3, $connection->fetchOne('SELECT count(*) FROM account_refresh_session WHERE revoked = 1'));
-        self::assertTrue($container->get(SqlitePasswordResetGrants::class)->getLatestByUserId($userId)?->isRevoked());
+        self::assertTrue($container->get(PostgresPasswordResetGrants::class)->getLatestByUserId($userId)?->isRevoked());
         self::assertNotNull($authentication->login($email->canonical(), $changed)->getRefreshSessionId());
     }
 
@@ -153,10 +152,10 @@ final class PasswordManagementTest extends TestCase
         [$app, $container] = $this->application();
         $email = EmailAddress::fromString('reset-failure-fixture@example.test');
         $container->get(InviteFirstAdmin::class)->invite($email);
-        $user = $container->get(SqliteUsers::class)->getByEmail($email);
+        $user = $container->get(PostgresUsers::class)->getByEmail($email);
         self::assertNotNull($user);
         $userId = $user->getId();
-        $activation = $container->get(SqliteActivationGrants::class)->getLatestByUserId($userId);
+        $activation = $container->get(PostgresActivationGrants::class)->getLatestByUserId($userId);
         $material = $activation?->getDelivery()->getEncryptedMaterial();
         self::assertNotNull($material);
         $container->get(UserAuthentication::class)->activate(
@@ -169,19 +168,18 @@ final class PasswordManagementTest extends TestCase
         $container->set(DeliverPasswordResetHandler::class, static fn (): CommandHandler => $delivery);
         if ($storageFailure) {
             /** @var Connection $connection */
-            $connection = $container->get('account.connection');
+            $connection = $container->get(Connection::class);
             $connection->executeStatement(
-                "CREATE TEMP TRIGGER fail_grant_write BEFORE INSERT ON account_password_reset "
-                ."BEGIN SELECT RAISE(ABORT, 'Synthetic grant storage failure'); END"
+                'ALTER TABLE account_password_reset ADD CHECK (FALSE)'
             );
         }
 
         $unknown = $app->handle($this->mutation($app, 'password-reset', ['email' => 'not-enrolled@example.test']));
         self::assertSame(200, $unknown->getStatusCode());
         $accepted = $app->handle($this->mutation($app, 'password-reset', ['email' => $email->canonical()]));
-        $readBack = new AccountDatabase($this->directory.'/account.sqlite')->open();
+        $readBack = $container->get(AccountDatabase::class)->open();
         try {
-            $grant = new SqlitePasswordResetGrants($readBack)->getLatestByUserId($userId);
+            $grant = new PostgresPasswordResetGrants($readBack)->getLatestByUserId($userId);
         } finally {
             $readBack->close();
         }
@@ -219,15 +217,13 @@ final class PasswordManagementTest extends TestCase
      */
     private function application(): array
     {
-        $path = $this->directory.'/account.sqlite';
-        new AccountDatabase($path)->prepare(dirname(__DIR__, 2).'/migrations/001-account-sessions.sql');
+        $database = $this->postgres();
         AccountSettings::prepare($this->directory, self::ORIGIN);
-        SqliteLoginThrottle::prepare($this->directory.'/admission.sqlite');
         $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
         $container = $app->getContainer();
         self::assertInstanceOf(Container::class, $container);
         $container['account.private_dir'] = $this->directory;
-        $container['account.database_url'] = 'sqlite:///'.$path;
+        $container->set(AccountDatabase::class, static fn (): AccountDatabase => $database);
         $invitation = $this->createStub(CredentialDeliveryProvider::class);
         $invitation->method('deliver')->willReturn(CredentialDeliveryOutcome::RETRYABLE_FAILURE);
         $container->set(CredentialDeliveryProvider::class, static fn (): CredentialDeliveryProvider => $invitation);

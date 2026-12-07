@@ -21,20 +21,20 @@ use Fight\Common\Domain\Value\Internet\EmailAddress;
 use LogicException;
 
 /**
- * Class SqliteUsers
+ * Class PostgresUsers
  *
  * Implements the User authority needed for first access, not account administration.
  */
-final readonly class SqliteUsers implements UserRepository
+final readonly class PostgresUsers implements UserRepository
 {
     /**
-     * Constructs SqliteUsers
+     * Constructs PostgresUsers
      */
     public function __construct(
         private Connection $connection,
-        private SqliteFirstAdminRole $roles,
-        private SqliteRefreshSessions $sessions,
-        private ?SqlitePasswordResetGrants $resetGrants = null
+        private PostgresFirstAdminRole $roles,
+        private PostgresRefreshSessions $sessions,
+        private ?PostgresPasswordResetGrants $resetGrants = null
     ) {
     }
 
@@ -221,7 +221,7 @@ final readonly class SqliteUsers implements UserRepository
                 return false;
             }
 
-            $grants = $this->resetGrants ?? new SqlitePasswordResetGrants($this->connection);
+            $grants = $this->resetGrants ?? new PostgresPasswordResetGrants($this->connection);
             new PasswordResetRevocationService($grants)->revokeFor($expected->getId(), $replacement->getUpdatedAt());
 
             return true;

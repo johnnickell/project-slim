@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Account;
 
-use App\Adapter\Persistence\Account\SqliteLoginThrottle;
+use App\Adapter\Persistence\Account\PostgresLoginThrottle;
 use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -22,7 +22,7 @@ final readonly class AccountMutationGuard implements MiddlewareInterface
      */
     public function __construct(
         private BrowserCsrf $csrf,
-        private SqliteLoginThrottle $throttle,
+        private PostgresLoginThrottle $throttle,
         private string $operation,
         private bool $requiresCsrf = true
     ) {

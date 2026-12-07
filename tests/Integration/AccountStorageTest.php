@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Integration;
 
-use App\Adapter\Persistence\Account\AccountDatabase;
 use App\Adapter\Persistence\Account\AccountSettings;
-use App\Adapter\Persistence\Account\SqliteAccountUnitOfWork;
-use App\Adapter\Persistence\Account\SqliteActivationGrants;
-use App\Adapter\Persistence\Account\SqliteLoginThrottle;
+use App\Adapter\Persistence\Account\PostgresAccountUnitOfWork;
+use App\Adapter\Persistence\Account\PostgresActivationGrants;
+use App\Adapter\Persistence\Account\PostgresLoginThrottle;
 use DateTimeImmutable;
-use Doctrine\DBAL\Exception\LockWaitTimeoutException;
+use Doctrine\DBAL\Exception\DriverException;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationCredential;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
@@ -18,13 +17,12 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
-use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 /**
  * Class AccountStorageTest
  */
-final class AccountStorageTest extends TestCase
+final class AccountStorageTest extends PostgresTestCase
 {
     private string $directory;
 
@@ -47,29 +45,7 @@ final class AccountStorageTest extends TestCase
         }
 
         rmdir($this->directory);
-    }
-
-    /**
-     * Rejects a nonregular admission entry during preflight without creating or opening storage
-     */
-    public function testStoragePreflightRefusesDanglingAdmissionLink(): void
-    {
-        $selected = $this->directory.'/selected.sqlite';
-        $admission = $this->directory.'/admission.sqlite';
-        $unrelated = $this->directory.'/unrelated';
-        symlink($unrelated, $admission);
-
-        try {
-            AccountDatabase::configured('sqlite:///'.$selected, $this->directory);
-            self::fail('Expected preflight to refuse the admission entry.');
-        } catch (RuntimeException $failure) {
-            self::assertSame('Admission storage must be a regular SQLite file.', $failure->getMessage());
-        }
-
-        self::assertSame($unrelated, readlink($admission));
-        self::assertFileDoesNotExist($unrelated);
-        self::assertFileDoesNotExist($selected);
-        self::assertFileDoesNotExist($this->directory.'/settings.json');
+        parent::tearDown();
     }
 
     /**
@@ -119,11 +95,10 @@ final class AccountStorageTest extends TestCase
      */
     public function testExpiredInvitationLosesRecoverableMaterial(): void
     {
-        $database = new AccountDatabase($this->directory.'/account.sqlite');
-        $database->prepare(dirname(__DIR__, 2).'/migrations/001-account-sessions.sql');
+        $database = $this->postgres();
         $connection = $database->open();
-        $unit = new SqliteAccountUnitOfWork($connection);
-        $grants = new SqliteActivationGrants($connection);
+        $unit = new PostgresAccountUnitOfWork($connection);
+        $grants = new PostgresActivationGrants($connection);
         $now = new DateTimeImmutable('2030-01-01T00:00:00Z');
         $expires = $now->modify('+1 day');
         $grant = ActivationGrant::issue(
@@ -140,7 +115,7 @@ final class AccountStorageTest extends TestCase
             $grant,
             $grant->expireDeliveryAt($expires)
         )));
-        $stored = new SqliteActivationGrants($database->open())->getById($grant->getId());
+        $stored = new PostgresActivationGrants($database->open())->getById($grant->getId());
 
         self::assertNotNull($stored);
         self::assertSame(CredentialDeliveryStatus::EXPIRED, $stored->getDelivery()->getStatus());
@@ -152,14 +127,13 @@ final class AccountStorageTest extends TestCase
      */
     public function testLoginBudgetRenewsAfterFifteenMinutes(): void
     {
-        $path = $this->directory.'/admission.sqlite';
-        SqliteLoginThrottle::prepare($path);
+        $database = $this->postgres();
         $clock = $this->createStub(Clock::class);
         $now = new DateTimeImmutable('@2000');
         $clock->method('now')->willReturnOnConsecutiveCalls(
             $now, $now, $now, $now, $now, new DateTimeImmutable('@2899'), new DateTimeImmutable('@2900')
         );
-        $throttle = SqliteLoginThrottle::forPreparedFile($path, str_repeat('k', 32), $clock);
+        $throttle = new PostgresLoginThrottle($database->open(...), str_repeat('k', 32), $clock);
         $email = EmailAddress::fromString('Applicant@Example.test');
         for ($attempt = 0; $attempt < 5; $attempt++) {
             self::assertTrue($throttle->allows($email));
@@ -170,28 +144,52 @@ final class AccountStorageTest extends TestCase
         self::assertTrue($throttle->allows($canonical));
     }
 
+    public function testAdmissionCommitsEvenWhenTheAccountTransactionRollsBack(): void
+    {
+        $database = $this->postgres();
+        $account = $database->open();
+        $clock = $this->createStub(Clock::class);
+        $clock->method('now')->willReturn(new DateTimeImmutable('@2000'));
+        $throttle = new PostgresLoginThrottle($database->open(...), str_repeat('k', 32), $clock);
+        $abort = new RuntimeException('Refuse the account operation.');
+
+        try {
+            new PostgresAccountUnitOfWork($account)->commitTransactional(static function () use ($account, $throttle, $abort): never {
+                $account->insert('account_write_fence', ['id' => 1]);
+                self::assertTrue($throttle->allows(EmailAddress::fromString('fixture@example.test')));
+                throw $abort;
+            });
+        } catch (RuntimeException $exception) {
+            self::assertSame($abort, $exception);
+        }
+
+        $observer = $database->open();
+        self::assertSame(0, $observer->fetchOne('SELECT COUNT(*) FROM account_write_fence'));
+        self::assertSame(1, $observer->fetchOne('SELECT COUNT(*) FROM attempt'));
+    }
+
     /**
-     * Checks the serialized writer boundary against a competing SQLite connection
+     * Checks the serialized writer boundary against a competing PostgreSQL connection
      */
     public function testWriterFenceIsHeldUntilRollback(): void
     {
-        $database = new AccountDatabase($this->directory.'/account.sqlite');
-        $migration = dirname(__DIR__, 2).'/migrations/001-account-sessions.sql';
-        $database->prepare($migration);
-        $database->prepare($migration);
+        $database = $this->postgres();
+        $database->prepare();
         $first = $database->open();
         $second = $database->open();
-        $second->executeStatement('PRAGMA busy_timeout = 1');
-        $owner = new SqliteAccountUnitOfWork($first);
-        $competitor = new SqliteAccountUnitOfWork($second);
+        $owner = new PostgresAccountUnitOfWork($first);
+        $competitor = new PostgresAccountUnitOfWork($second);
 
         $abort = new RuntimeException('Abort the first write.');
         try {
-            $owner->commitTransactional(static function () use ($abort, $competitor, $first): never {
+            $owner->commitTransactional(static function () use ($abort, $second, $first): never {
                 try {
-                    $competitor->commitTransactional(static fn (): never => throw new RuntimeException('Entered'));
+                    $second->transactional(static fn (): int|string => $second->executeStatement(
+                        'LOCK TABLE account_write_fence IN EXCLUSIVE MODE NOWAIT'
+                    ));
                     self::fail('The second writer entered before the first released its fence.');
-                } catch (LockWaitTimeoutException) {
+                } catch (DriverException $failure) {
+                    self::assertSame('55P03', $failure->getSQLState());
                     $first->executeStatement('INSERT INTO account_write_fence VALUES (1)');
                     throw $abort;
                 }

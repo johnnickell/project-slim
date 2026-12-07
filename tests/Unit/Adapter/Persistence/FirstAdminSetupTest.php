@@ -7,12 +7,12 @@ namespace Tests\Unit\Adapter\Persistence;
 use App\Adapter\Persistence\Account\AccountRow;
 use App\Adapter\Persistence\Account\RandomActivationCredential;
 use App\Adapter\Persistence\Account\SodiumInvitationCipher;
-use App\Adapter\Persistence\Account\SqliteAccountUnitOfWork;
-use App\Adapter\Persistence\Account\SqliteActivationGrants;
-use App\Adapter\Persistence\Account\SqliteFirstAdminClaim;
-use App\Adapter\Persistence\Account\SqliteFirstAdminRole;
-use App\Adapter\Persistence\Account\SqliteRefreshSessions;
-use App\Adapter\Persistence\Account\SqliteUsers;
+use App\Adapter\Persistence\Account\PostgresAccountUnitOfWork;
+use App\Adapter\Persistence\Account\PostgresActivationGrants;
+use App\Adapter\Persistence\Account\PostgresFirstAdminClaim;
+use App\Adapter\Persistence\Account\PostgresFirstAdminRole;
+use App\Adapter\Persistence\Account\PostgresRefreshSessions;
+use App\Adapter\Persistence\Account\PostgresUsers;
 use App\Adapter\Persistence\Account\StoredActivationGrant;
 use App\Application\Account\InviteFirstAdmin;
 use ArrayIterator;
@@ -70,9 +70,11 @@ final class FirstAdminSetupTest extends TestCase
                 }
             }
         );
-        $connection->expects(self::once())->method('executeStatement')->with(self::stringContains('account_write_fence'))
-            ->willReturnCallback(static function () use (&$active, &$fenced): int {
-                $fenced = $active;
+        $connection->method('executeStatement')
+            ->willReturnCallback(static function (string $sql) use (&$active, &$fenced): int {
+                if (str_starts_with($sql, 'LOCK TABLE account_write_fence')) {
+                    $fenced = $active;
+                }
 
                 return 0;
             });
@@ -251,14 +253,14 @@ final class FirstAdminSetupTest extends TestCase
     {
         $clock = $this->createStub(Clock::class);
         $clock->method('now')->willReturn(new DateTimeImmutable(self::NOW));
-        $roles = new SqliteFirstAdminRole($connection);
+        $roles = new PostgresFirstAdminRole($connection);
 
         return new InviteFirstAdmin(
-            new SqliteFirstAdminClaim($connection),
-            new SqliteAccountUnitOfWork($connection),
-            new SqliteUsers($connection, $roles, new SqliteRefreshSessions($connection)),
+            new PostgresFirstAdminClaim($connection),
+            new PostgresAccountUnitOfWork($connection),
+            new PostgresUsers($connection, $roles, new PostgresRefreshSessions($connection)),
             $roles,
-            new SqliteActivationGrants($connection),
+            new PostgresActivationGrants($connection),
             new RandomActivationCredential(),
             new SodiumInvitationCipher(str_repeat('k', 32)),
             $clock,
