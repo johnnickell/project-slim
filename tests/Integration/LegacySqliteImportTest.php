@@ -5,19 +5,57 @@ declare(strict_types=1);
 namespace Tests\Integration;
 
 use App\Adapter\Persistence\Account\AccountDatabase;
+use App\Adapter\Persistence\Account\AccountRow;
+use App\Adapter\Persistence\Account\AccountSettings;
 use App\Adapter\Persistence\Account\LegacySqliteImport;
+use App\Adapter\Persistence\Account\PostgresLoginThrottle;
+use App\Adapter\Persistence\Account\SodiumInvitationCipher;
+use DateTimeImmutable;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Tools\DsnParser;
+use Fight\AccessControl\Application\AccessControl\RefreshSession\SessionLifecycle;
+use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantId;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
+use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetDeliveryId;
+use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrantId;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Application\Service\Container;
+use Fight\Common\Domain\Value\Internet\EmailAddress;
 use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Slim\Psr7\Factory\ServerRequestFactory;
+use Slim\Psr7\Factory\StreamFactory;
+use Symfony\Component\Process\Process;
 
 final class LegacySqliteImportTest extends PostgresTestCase
 {
+    private const string ORIGIN = 'https://legacy.example.test';
+    private const string EMAIL = 'fixture@example.test';
     private string $directory;
+    private string $user;
+    private string $session;
+    private string $otherSession;
+    private RefreshCredential $refresh;
+    private AccountSettings $settings;
+    private DateTimeImmutable $now;
 
     protected function setUp(): void
     {
         $this->directory = sys_get_temp_dir().'/slim-import-'.bin2hex(random_bytes(8));
-        mkdir($this->directory, 0700);
+        $this->settings = AccountSettings::prepare($this->directory, self::ORIGIN);
+        $this->user = UserId::generate()->toString();
+        $this->session = RefreshSessionId::generate()->toString();
+        $this->otherSession = RefreshSessionId::generate()->toString();
+        $this->refresh = RefreshCredential::fromString(bin2hex(random_bytes(32)));
+        $this->now = new DateTimeImmutable('now');
     }
 
     protected function tearDown(): void
@@ -29,29 +67,96 @@ final class LegacySqliteImportTest extends PostgresTestCase
         parent::tearDown();
     }
 
-    public function testImportsShippedRowsAndSequenceWithoutRecreatingRevokedAuthority(): void
+    public function testCliImportPreservesShippedRowsAndUsableAuthority(): void
     {
         [$account, $admission] = $this->snapshots();
-        $before = [hash_file('sha256', $account), hash_file('sha256', $admission)];
-        $database = $this->postgres(false);
-
-        LegacySqliteImport::run($database, $account, $admission);
-
-        $target = $database->open();
-        $source = new PDO('sqlite:'.$account);
-        foreach ([
-            'account_role', 'account_user', 'account_first_admin', 'account_owned_session_permission',
-            'account_refresh_session', 'account_refresh_history', 'account_activation_grant', 'account_password_reset'
-        ] as $table) {
-            $sql = 'SELECT * FROM '.$table;
-            self::assertSame($source->query($sql)->fetchAll(PDO::FETCH_ASSOC), $target->fetchAllAssociative($sql));
+        $paths = [$account, $admission, $this->directory.'/settings.json'];
+        $before = array_map(static fn (string $path): string|false => hash_file('sha256', $path), $paths);
+        $name = 'slim_import_'.bin2hex(random_bytes(8));
+        // The Compose test alias has an underscore, which the public DATABASE_URL contract does not accept.
+        $host = gethostbyname('postgres_test');
+        self::assertNotFalse(filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4));
+        $prefix = 'postgresql://slim_test:fixture-only@'.$host.':5432/';
+        $parse = new DsnParser(['postgresql' => 'pdo_pgsql']);
+        $admin = DriverManager::getConnection($parse->parse($prefix.'slim_test'));
+        $admin->executeStatement('CREATE DATABASE '.$name);
+        $url = $prefix.$name.'?sslmode=disable';
+        $target = DriverManager::getConnection($parse->parse($url));
+        try {
+            self::assertSame(1, $this->import('https://other.example.test', $account, $admission, $url));
+            self::assertSame(0, $target->fetchOne("SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"));
+            self::assertSame(0, $this->import(self::ORIGIN, $account, $admission, $url));
+            $source = new PDO('sqlite:'.$account);
+            foreach ([
+                'account_role' => 'id', 'account_user' => 'id', 'account_first_admin' => 'singleton',
+                'account_owned_session_permission' => 'user_id, permission', 'account_refresh_session' => 'id',
+                'account_refresh_history' => 'session_id, revision', 'account_activation_grant' => 'sequence',
+                'account_password_reset' => 'sequence'
+            ] as $table => $order) {
+                $sql = 'SELECT * FROM '.$table.' ORDER BY '.$order;
+                self::assertTrue($source->query($sql)->fetchAll(PDO::FETCH_ASSOC) === $target->fetchAllAssociative($sql), $table);
+            }
+            $attempts = 'SELECT * FROM attempt ORDER BY bucket, at';
+            self::assertTrue(new PDO('sqlite:'.$admission)->query($attempts)->fetchAll(PDO::FETCH_ASSOC)
+                === $target->fetchAllAssociative($attempts), 'Admission attempts must match the snapshot exactly.');
+            self::assertSame(8, $target->fetchOne("SELECT nextval(pg_get_serial_sequence('account_activation_grant', 'sequence'))"));
+            self::assertSame(10, $target->fetchOne("SELECT nextval(pg_get_serial_sequence('account_password_reset', 'sequence'))"));
+            self::assertSame(1, $this->import(self::ORIGIN, $account, $admission, $url));
+            self::assertSame($before, array_map(static fn (string $path): string|false => hash_file('sha256', $path), $paths));
+            $this->assertImportedAuthority($url);
+            self::assertSame(5, $target->fetchOne('SELECT count(*) FROM attempt'));
+            self::assertSame(0, $target->fetchOne('SELECT revoked FROM account_refresh_session WHERE id = ?', [$this->otherSession]));
+        } finally {
+            $target->close();
+            $admin->executeStatement('DROP DATABASE '.$name);
+            $admin->close();
         }
-        self::assertSame(1, $target->fetchOne('SELECT COUNT(*) FROM attempt'));
-        self::assertSame(8, $target->fetchOne("SELECT nextval(pg_get_serial_sequence('account_activation_grant', 'sequence'))"));
-        self::assertSame(10, $target->fetchOne("SELECT nextval(pg_get_serial_sequence('account_password_reset', 'sequence'))"));
-        self::assertSame($before, [hash_file('sha256', $account), hash_file('sha256', $admission)]);
-        $this->expectExceptionMessage('PostgreSQL account setup failed');
-        LegacySqliteImport::run($database, $account, $admission);
+    }
+
+    private function import(string $origin, string $account, string $admission, #[\SensitiveParameter] string $url): int
+    {
+        return new Process([
+            PHP_BINARY, 'scripts/prepare-account.php', $origin, '--import-sqlite', $account, $admission
+        ], dirname(__DIR__, 2), ['ACCOUNT_PRIVATE_DIR' => $this->directory, 'DATABASE_URL' => $url], timeout: 15)->run();
+    }
+
+    private function assertImportedAuthority(#[\SensitiveParameter] string $url): void
+    {
+        $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
+        $container = $app->getContainer();
+        self::assertInstanceOf(Container::class, $container);
+        $container['account.private_dir'] = $this->directory;
+        $container['app.database_url'] = $url;
+        $clock = $this->createStub(Clock::class);
+        $clock->method('now')->willReturn($this->now);
+        $container->set(Clock::class, static fn (): Clock => $clock);
+
+        $connection = $container->get(Connection::class);
+        try {
+            $tokens = $container->get(SessionLifecycle::class)->refresh($this->refresh->toString())->getTokenSet();
+            self::assertNotNull($tokens);
+            self::assertSame($this->session, $tokens->getRefreshSessionId()->toString());
+            $request = new ServerRequestFactory()->createServerRequest('GET', self::ORIGIN.'/api/v1/me', ['HTTPS' => 'on'])
+                ->withHeader('Authorization', 'Bearer '.$tokens->getAccessToken()->toString());
+            $principal = $app->handle($request);
+            self::assertSame(200, $principal->getStatusCode());
+            $data = json_decode((string) $principal->getBody(), true, 8, JSON_THROW_ON_ERROR)['data'];
+            self::assertSame($this->user, $data['user_id']);
+            self::assertContains('READ_OWN_SESSIONS', $data['permissions']);
+            self::assertNotContains('DELETE_OWN_SESSIONS', $data['permissions']);
+
+            $read = $request->withUri($request->getUri()->withPath('/api/v1/me/sessions'));
+            self::assertSame(200, $app->handle($read)->getStatusCode());
+            $revoke = $request->withMethod('DELETE')
+                ->withUri($request->getUri()->withPath('/api/v1/me/sessions/'.$this->otherSession))
+                ->withHeader('Origin', self::ORIGIN)->withHeader('Content-Type', 'application/json')
+                ->withBody(new StreamFactory()->createStream('{}'));
+            self::assertSame(403, $app->handle($revoke)->getStatusCode());
+
+            self::assertFalse($container->get(PostgresLoginThrottle::class)->allows(EmailAddress::fromString(self::EMAIL)));
+        } finally {
+            $connection->close();
+        }
     }
 
     public function testFailedImportPublishesNothingAndCanBeRetried(): void
@@ -76,7 +181,7 @@ final class LegacySqliteImportTest extends PostgresTestCase
         new PDO('sqlite:'.$admission)->exec('CREATE TABLE attempt (bucket TEXT NOT NULL, at INTEGER NOT NULL) STRICT');
 
         LegacySqliteImport::run($database, $account, $admission);
-        self::assertSame('fixture-user', $database->open()->fetchOne('SELECT user_id FROM account_first_admin'));
+        self::assertSame($this->user, $database->open()->fetchOne('SELECT user_id FROM account_first_admin'));
     }
 
     #[DataProvider('unsafeSnapshots')]
@@ -125,28 +230,56 @@ final class LegacySqliteImportTest extends PostgresTestCase
         foreach (['001-account-sessions', '002-password-reset', '003-owned-session-permissions'] as $migration) {
             $source->exec((string) file_get_contents(dirname(__DIR__, 2).'/migrations/'.$migration.'.sql'));
         }
-        $source->exec(<<<'SQL'
-            PRAGMA user_version = 3;
-            INSERT INTO account_role VALUES ('fixture-role', 'ROLE_SUPER_ADMIN', 'fixture-revision', '2030-01-01', '2030-01-01');
-            INSERT INTO account_user VALUES ('fixture-user', 'fixture@example.test', 'fixture@example.test', 'ACTIVE',
-                '2030-01-01', '2030-01-01', 'synthetic-hash', 2, 3, 4, 5, 'fixture-role');
-            INSERT INTO account_first_admin VALUES (1, 'fixture-user');
-            DELETE FROM account_owned_session_permission WHERE permission = 'DELETE_OWN_SESSIONS';
-            INSERT INTO account_refresh_session VALUES ('fixture-session', 'fixture-user', 'fixture-current',
-                '2030-01-01', '2030-01-01', '2030-01-02', '2030-01-03', 2, 1, 1, 0);
-            INSERT INTO account_refresh_history VALUES ('fixture-session', 1, 'fixture-used');
-            INSERT INTO account_activation_grant VALUES (7, 'fixture-invite', 'fixture-user', 'PRIVATE_INVITATION',
-                lower(hex(zeroblob(32))), '2030-01-09', NULL, NULL, 2, 'fixture-delivery', 'fixture@example.test',
-                'synthetic-invite-ciphertext', 'PENDING', '2030-01-01', NULL, NULL, NULL, 0, NULL, NULL, NULL);
-            INSERT INTO account_password_reset VALUES (9, 'fixture-reset', 'fixture-user', 2, 5, lower(hex(zeroblob(32))),
-                '2030-01-09', NULL, NULL, 2, 'fixture-recovery', 'fixture@example.test', 'synthetic-reset-ciphertext',
-                'PENDING', '2030-01-01', NULL, NULL, NULL, 0, NULL, NULL, NULL);
-            SQL);
-        new PDO('sqlite:'.$admission)->exec(<<<'SQL'
-            CREATE TABLE attempt (bucket TEXT NOT NULL, at INTEGER NOT NULL) STRICT;
-            INSERT INTO attempt VALUES ('synthetic-bucket', 12345);
-            SQL);
+        $source->exec('PRAGMA user_version = 3');
+        $role = RoleId::generate()->toString();
+        $created = AccountRow::encodeTime($this->now->modify('-1 hour'));
+        // Version 3 stored session timestamps with a numeric offset, unlike User and grant timestamps.
+        $sessionFormat = 'Y-m-d\TH:i:s.uP';
+        $signedIn = $this->now->modify('-30 minutes')->format($sessionFormat);
+        $rotated = $this->now->modify('-2 minutes')->format($sessionFormat);
+        $idle = $this->now->modify('+23 hours')->format($sessionFormat);
+        $absolute = $this->now->modify('+47 hours')->format($sessionFormat);
+        $source->prepare("INSERT INTO account_role VALUES (?, 'ROLE_SUPER_ADMIN', ?, ?, ?)")
+            ->execute([$role, RoleRevision::initial()->toString(), $created, $created]);
+        $source->prepare("INSERT INTO account_user VALUES (?, ?, ?, 'active', ?, ?, ?, 2, 3, 4, 5, ?)")
+            ->execute([$this->user, self::EMAIL, self::EMAIL, $created, $created, password_hash(bin2hex(random_bytes(24)), PASSWORD_BCRYPT), $role]);
+        $source->prepare('INSERT INTO account_first_admin VALUES (1, ?)')->execute([$this->user]);
+        $source->exec("DELETE FROM account_owned_session_permission WHERE permission = 'DELETE_OWN_SESSIONS'");
+        $session = $source->prepare('INSERT INTO account_refresh_session VALUES (?, ?, ?, ?, ?, ?, ?, 2, 0, ?, 0)');
+        $session->execute([$this->session, $this->user, $this->refresh->digest(), $signedIn, $rotated, $idle, $absolute, 1]);
+        $session->execute([
+            $this->otherSession, $this->user, hash('sha256', bin2hex(random_bytes(32))), $signedIn, $signedIn, $idle, $absolute, 0
+        ]);
+        $source->prepare('INSERT INTO account_refresh_history VALUES (?, 1, ?)')
+            ->execute([$this->session, hash('sha256', bin2hex(random_bytes(32)))]);
+        $this->seedGrants($source, $created, AccountRow::encodeTime($this->now->modify('+30 minutes')));
+
+        $attempts = new PDO('sqlite:'.$admission);
+        $attempts->exec('CREATE TABLE attempt (bucket TEXT NOT NULL, at INTEGER NOT NULL) STRICT');
+        $key = hash_hkdf('sha256', $this->settings->tokenKey, 32, 'slim/account/admission/v1');
+        $bucket = hash_hmac('sha256', 'email:'.self::EMAIL, $key);
+        $insert = $attempts->prepare('INSERT INTO attempt VALUES (?, ?)');
+        for ($i = 1; $i <= 5; ++$i) {
+            $insert->execute([$bucket, $this->now->getTimestamp() - $i]);
+        }
 
         return [$account, $admission];
+    }
+
+    private function seedGrants(PDO $source, string $created, string $expires): void
+    {
+        $source->prepare("INSERT INTO account_activation_grant VALUES (7, ?, ?, ?, ?, ?, ?, NULL, 3, ?, ?,
+            NULL, 'delivered', ?, NULL, NULL, NULL, 1, ?, ?, NULL)")->execute([
+                ActivationGrantId::generate()->toString(), $this->user, ActivationOrigin::PRIVATE_INVITATION->value,
+                hash('sha256', bin2hex(random_bytes(32))), $expires, $created,
+                ActivationDeliveryId::generate()->toString(), self::EMAIL, $created, $created, $created
+            ]);
+        $reset = bin2hex(random_bytes(32));
+        $key = hash_hkdf('sha256', $this->settings->deliveryKey, 32, 'slim/account/password-reset/v1');
+        $source->prepare("INSERT INTO account_password_reset VALUES (9, ?, ?, 2, 5, ?, ?, NULL, NULL, 0, ?, ?, ?,
+            'pending', ?, NULL, NULL, NULL, 0, NULL, NULL, NULL)")->execute([
+                PasswordResetGrantId::generate()->toString(), $this->user, hash('sha256', $reset), $expires,
+                PasswordResetDeliveryId::generate()->toString(), self::EMAIL, new SodiumInvitationCipher($key)->encrypt($reset), $created
+            ]);
     }
 }

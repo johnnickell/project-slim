@@ -37,17 +37,24 @@ final class PostgresRefreshSessionsTest extends PostgresTestCase
         $after = $before->rotate($newCredential, $at->modify('+1 minute'), $at->modify('+31 minutes'));
 
         $second = $this->database->open();
-        $second->executeStatement("SET lock_timeout = '100ms'");
+        self::assertSame('0', $second->fetchOne('SHOW lock_timeout'));
+        self::assertSame('0', $second->fetchOne('SHOW statement_timeout'));
         $otherWriter = new PostgresAccountUnitOfWork($second);
         $otherSessions = new PostgresRefreshSessions($second);
         $writer = new PostgresAccountUnitOfWork($this->connection);
-        $writer->commitTransactional(function () use ($before, $after, $otherWriter, $otherSessions): void {
+        $writer->commitTransactional(function () use ($before, $after, $otherWriter, $otherSessions, $second): void {
+            // Watchdog on the holder only: without a writer deadline the regression still terminates.
+            $this->connection->executeStatement("SET LOCAL idle_in_transaction_session_timeout = '10s'");
             self::assertTrue($this->sessions->replace($before, $after));
+            $started = hrtime(true);
             try {
                 $otherWriter->commitTransactional(static fn (): bool => $otherSessions->replace($before, $before->revoke()));
                 self::fail('Competing revocation must not enter during rotation.');
             } catch (DriverException $exception) {
                 self::assertSame('55P03', $exception->getSQLState());
+                self::assertEqualsWithDelta(5.0, (hrtime(true) - $started) / 1e9, 2.0);
+                self::assertFalse($second->isTransactionActive());
+                self::assertSame('0', $second->fetchOne('SHOW lock_timeout'));
             }
         });
 

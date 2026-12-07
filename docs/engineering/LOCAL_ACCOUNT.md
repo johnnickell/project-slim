@@ -119,6 +119,9 @@ browser or device hints in this slice, so those labels read Unknown.
 
 ## Request and persistence boundaries
 
+Account writes allow up to five seconds to acquire a database lock. A timeout rolls back the account transaction;
+no account write is reported as successful. Admission uses a separate connection and keeps its one-second lock wait.
+
 ```text
 Preparation -> PostgreSQL transaction -> create schema and optionally import SQLite snapshots -> commit
 DATABASE_URL -> configured PostgreSQL database <- preparation, CLI and HTTP

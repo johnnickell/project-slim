@@ -18,6 +18,18 @@ use RuntimeException;
 
 final class LegacySqliteImportTest extends TestCase
 {
+    public function testRefusesARelativePathBeforePreparingTheDestination(): void
+    {
+        $database = new AccountDatabase(
+            static fn (): never => self::fail('A relative path must not reach the destination.'),
+            static fn (): never => self::fail('A relative path must not start setup.')
+        );
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Supply absolute paths to regular SQLite snapshots.');
+
+        LegacySqliteImport::run($database, 'relative.sqlite', '/old/admission');
+    }
+
     #[DataProvider('unreadableVersions')]
     public function testRefusesAnUnusableAccountVersionBeforePreparingTheDestination(int|false $version): void
     {

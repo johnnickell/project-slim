@@ -177,15 +177,16 @@ final class AccountStorageTest extends PostgresTestCase
         $database->prepare();
         $first = $database->open();
         $second = $database->open();
-        $second->executeStatement("SET lock_timeout = '100ms'");
         $owner = new PostgresAccountUnitOfWork($first);
         $competitor = new PostgresAccountUnitOfWork($second);
 
         $abort = new RuntimeException('Abort the first write.');
         try {
-            $owner->commitTransactional(static function () use ($abort, $competitor, $first): never {
+            $owner->commitTransactional(static function () use ($abort, $second, $first): never {
                 try {
-                    $competitor->commitTransactional(static fn (): never => throw new RuntimeException('Entered'));
+                    $second->transactional(static fn (): int|string => $second->executeStatement(
+                        'LOCK TABLE account_write_fence IN EXCLUSIVE MODE NOWAIT'
+                    ));
                     self::fail('The second writer entered before the first released its fence.');
                 } catch (DriverException $failure) {
                     self::assertSame('55P03', $failure->getSQLState());
