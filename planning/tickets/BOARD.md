@@ -25,7 +25,7 @@ Requirements are not executable work; see the [requirement index](README.md). [M
 | Route | TASK | Status | Unfinished blockers |
 | --- | --- | --- | --- |
 | Needs Info / Human Action | [TASK-00013 — Prepare Fight Common 2.0 Migration](../tasks/00013-TASK.md) | needs-info | — |
-| Active Work | [TASK-00019 — Activate the first administrator and sign in](../tasks/00019-TASK.md) | in-progress | — |
+| Ready Frontier | [TASK-00020 — Reset and change a password](../tasks/00020-TASK.md) | ready-for-agent | — |
 <!-- planning:next:end -->
 
 ## Now
@@ -103,9 +103,7 @@ archive apply/link repair has not been dynamically exercised. No actual archive 
 ## Active Work
 
 <!-- planning:active:start -->
-| Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
-| --- | --- | --- | --- | --- | --- | --- |
-| — | [TASK-00019 — Activate the first administrator and sign in](../tasks/00019-TASK.md) | [TICKET-00016](00016-TICKET.md) | in-progress | [TASK-00010](../tasks/00010-TASK.md), [TASK-00029](../tasks/00029-TASK.md) | — | live |
+None.
 <!-- planning:active:end -->
 
 ## Current Planning Handoff
@@ -136,7 +134,12 @@ This planning pause does not change TASK scopes or the implementation frontier.
 Completed edges remain history, not blockers. Readiness never grants execution authority automatically.
 
 <!-- planning:ready:start -->
-None.
+| Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
+| --- | --- | --- | --- | --- | --- | --- |
+| — | [TASK-00020 — Reset and change a password](../tasks/00020-TASK.md) | [TICKET-00016](00016-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | — | live |
+| — | [TASK-00021 — Review and revoke your own sessions](../tasks/00021-TASK.md) | [TICKET-00016](00016-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | — | live |
+| — | [TASK-00022 — Publish authorized catalog reads and the Permissions page](../tasks/00022-TASK.md) | [TICKET-00017](00017-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | — | live |
+| — | [TASK-00024 — Browse the Users directory](../tasks/00024-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | — | live |
 <!-- planning:ready:end -->
 
 ## Waiting
@@ -146,11 +149,7 @@ Unfinished TASK dependencies derive waiting state.
 <!-- planning:waiting:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
-| — | [TASK-00020 — Reset and change a password](../tasks/00020-TASK.md) | [TICKET-00016](00016-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | [TASK-00019](../tasks/00019-TASK.md) | live |
-| — | [TASK-00021 — Review and revoke your own sessions](../tasks/00021-TASK.md) | [TICKET-00016](00016-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | [TASK-00019](../tasks/00019-TASK.md) | live |
-| — | [TASK-00022 — Publish authorized catalog reads and the Permissions page](../tasks/00022-TASK.md) | [TICKET-00017](00017-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | [TASK-00019](../tasks/00019-TASK.md) | live |
 | — | [TASK-00023 — Manage custom Roles and their Permissions](../tasks/00023-TASK.md) | [TICKET-00017](00017-TICKET.md) | ready-for-agent | [TASK-00022](../tasks/00022-TASK.md) | [TASK-00022](../tasks/00022-TASK.md) | live |
-| — | [TASK-00024 — Browse the Users directory](../tasks/00024-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | [TASK-00019](../tasks/00019-TASK.md) | live |
 | — | [TASK-00025 — Invite users and recover pending invitations](../tasks/00025-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | [TASK-00024](../tasks/00024-TASK.md) | live |
 | — | [TASK-00026 — Enable, disable, and restore users](../tasks/00026-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | [TASK-00024](../tasks/00024-TASK.md) | live |
 | — | [TASK-00027 — Assign and remove user roles](../tasks/00027-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md), [TASK-00022](../tasks/00022-TASK.md) | [TASK-00024](../tasks/00024-TASK.md), [TASK-00022](../tasks/00022-TASK.md) | live |
@@ -197,6 +196,7 @@ preserved as historical narrative, not a second status authority.
 | — | [TASK-00015 — Establish the Requirement, Task, and Review Planning Surface](../tasks/00015-TASK.md) | [TICKET-00015](00015-TICKET.md) | wontfix | — | — | live |
 | — | [TASK-00016 — Establish the Lean Slim Pre-Submit Quality Gate](../tasks/00016-TASK.md) | [TICKET-00014](00014-TICKET.md) | wontfix | — | — | live |
 | — | [TASK-00018 — Keep Delivery Handoffs Fresh After Merge](../tasks/00018-TASK.md) | Standalone bug | done | — | — | live |
+| — | [TASK-00019 — Activate the first administrator and sign in](../tasks/00019-TASK.md) | [TICKET-00016](00016-TICKET.md) | done | [TASK-00010](../tasks/00010-TASK.md), [TASK-00029](../tasks/00029-TASK.md) | — | live |
 | — | [TASK-00029 — Build the branded Project Slim application shell](../tasks/00029-TASK.md) | [TICKET-00016](00016-TICKET.md) | done | — | — | live |
 <!-- planning:closed:end -->
 
