@@ -139,7 +139,7 @@ Completed edges remain history, not blockers. Readiness never grants execution a
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [TASK-00031 — Migrate Slim account persistence to PostgreSQL](../tasks/00031-TASK.md) | Standalone chore | ready-for-agent | [TASK-00021](../tasks/00021-TASK.md) | — | live |
 | — | [TASK-00022 — Publish authorized catalog reads and the Permissions page](../tasks/00022-TASK.md) | [TICKET-00017](00017-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | — | live |
-| — | [TASK-00024 — Browse the Users directory](../tasks/00024-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | — | live |
+| — | [TASK-00032 — Keep Slim account navigation in one React document](../tasks/00032-TASK.md) | Standalone bug | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | — | live |
 <!-- planning:ready:end -->
 
 ## Waiting
@@ -150,6 +150,7 @@ Unfinished TASK dependencies derive waiting state.
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
 | — | [TASK-00023 — Manage custom Roles and their Permissions](../tasks/00023-TASK.md) | [TICKET-00017](00017-TICKET.md) | ready-for-agent | [TASK-00022](../tasks/00022-TASK.md) | [TASK-00022](../tasks/00022-TASK.md) | live |
+| — | [TASK-00024 — Browse the Users directory](../tasks/00024-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md), [TASK-00032](../tasks/00032-TASK.md) | [TASK-00032](../tasks/00032-TASK.md) | live |
 | — | [TASK-00025 — Invite users and recover pending invitations](../tasks/00025-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | [TASK-00024](../tasks/00024-TASK.md) | live |
 | — | [TASK-00026 — Enable, disable, and restore users](../tasks/00026-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | [TASK-00024](../tasks/00024-TASK.md) | live |
 | — | [TASK-00027 — Assign and remove user roles](../tasks/00027-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md), [TASK-00022](../tasks/00022-TASK.md) | [TASK-00024](../tasks/00024-TASK.md), [TASK-00022](../tasks/00022-TASK.md) | live |
