@@ -14,6 +14,7 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [TASK-00001 — Migrate Planning to the New Schema](00001-TASK.md) | [TICKET-00007](../tickets/00007-TICKET.md) | done | — | — | live |
 | 1 | [TASK-00017 — Require and Verify the Patched PHP Runtime](00017-TASK.md) | Standalone bug | done | — | — | live |
+| 1 | [TASK-00031 — Migrate Slim account persistence to PostgreSQL](00031-TASK.md) | Standalone chore | ready-for-agent | [TASK-00021](00021-TASK.md) | — | live |
 | 2 | [TASK-00002 — Generate Planning Views Safely](00002-TASK.md) | [TICKET-00007](../tickets/00007-TICKET.md) | done | [TASK-00001](00001-TASK.md) | — | live |
 | 3 | [TASK-00003 — Establish Independent Review Handoffs](00003-TASK.md) | [TICKET-00007](../tickets/00007-TICKET.md) | done | [TASK-00001](00001-TASK.md) | — | live |
 | 4 | [TASK-00004 — Establish Ownership and PHP Conventions](00004-TASK.md) | [TICKET-00008](../tickets/00008-TICKET.md) | done | [TASK-00001](00001-TASK.md) | — | live |
@@ -32,7 +33,7 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | — | [TASK-00018 — Keep Delivery Handoffs Fresh After Merge](00018-TASK.md) | Standalone bug | done | — | — | live |
 | — | [TASK-00019 — Activate the first administrator and sign in](00019-TASK.md) | [TICKET-00016](../tickets/00016-TICKET.md) | done | [TASK-00010](00010-TASK.md), [TASK-00029](00029-TASK.md) | — | live |
 | — | [TASK-00020 — Reset and change a password](00020-TASK.md) | [TICKET-00016](../tickets/00016-TICKET.md) | done | [TASK-00019](00019-TASK.md) | — | live |
-| — | [TASK-00021 — Review and revoke your own sessions](00021-TASK.md) | [TICKET-00016](../tickets/00016-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — | live |
+| — | [TASK-00021 — Review and revoke your own sessions](00021-TASK.md) | [TICKET-00016](../tickets/00016-TICKET.md) | done | [TASK-00019](00019-TASK.md) | — | live |
 | — | [TASK-00022 — Publish authorized catalog reads and the Permissions page](00022-TASK.md) | [TICKET-00017](../tickets/00017-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — | live |
 | — | [TASK-00023 — Manage custom Roles and their Permissions](00023-TASK.md) | [TICKET-00017](../tickets/00017-TICKET.md) | ready-for-agent | [TASK-00022](00022-TASK.md) | [TASK-00022](00022-TASK.md) | live |
 | — | [TASK-00024 — Browse the Users directory](00024-TASK.md) | [TICKET-00018](../tickets/00018-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — | live |

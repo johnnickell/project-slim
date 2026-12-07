@@ -28,14 +28,17 @@ final class SameOriginAccount implements MiddlewareInterface
         $origin = $request->getHeader('Origin');
         $site = $request->getHeader('Sec-Fetch-Site');
         if (
-            ($origin !== [] || $request->getMethod() === 'POST')
+            ($origin !== [] || in_array($request->getMethod(), ['POST', 'DELETE'], true))
             && $origin !== [$request->getAttribute(AccountTransport::class)]
             || ($site !== [] && $site !== ['same-origin'])
             || ($request->hasHeader('Sec-Fetch-Mode')
                 && !in_array($request->getHeader('Sec-Fetch-Mode'), [['cors'], ['same-origin']], true))
             || ($request->hasHeader('Sec-Fetch-Dest') && $request->getHeader('Sec-Fetch-Dest') !== ['empty'])
             || $request->hasHeader('Sec-Fetch-User') || $request->hasHeader('X-HTTP-Method-Override')
-            || $request->hasHeader('X-Method-Override') || $request->getUri()->getQuery() !== ''
+            || $request->hasHeader('X-Method-Override')
+            || ($request->getUri()->getQuery() !== '' && !(
+                $request->getMethod() === 'GET' && $request->getUri()->getPath() === '/api/v1/me/sessions'
+            ))
         ) {
             throw SafeHttpFailure::fromNative(403);
         }

@@ -44,6 +44,14 @@ final readonly class CurrentAccountPrincipal
      */
     public function read(#[SensitiveParameter] string $access): array
     {
+        return $this->resolve($access)->view;
+    }
+
+    /**
+     * Resolves identity, live session and current permissions in one persisted snapshot
+     */
+    public function resolve(#[SensitiveParameter] string $access): AccountPrincipal
+    {
         $now = $this->clock->now();
         try {
             $claims = $this->decoder->decode($access);
@@ -66,7 +74,12 @@ final readonly class CurrentAccountPrincipal
             throw new AuthenticationRequired();
         }
 
-        return $this->connection->transactional(function () use ($userId, $sessionId, $version, $now): array {
+        return $this->connection->transactional(function () use (
+            $userId,
+            $sessionId,
+            $version,
+            $now
+        ): AccountPrincipal {
             $user = $this->users->getById($userId);
             $session = $this->sessions->getById($sessionId);
             if (
@@ -83,12 +96,15 @@ final readonly class CurrentAccountPrincipal
                 throw new UnexpectedValueException('Persisted principal Role is missing.');
             }
 
-            return [
+            return new AccountPrincipal($userId, $sessionId, [
                 'user_id'     => $user->getId()->toString(),
                 'email'       => $user->getEmail()->canonical(),
                 'roles'       => [$role->getName()->toString()],
-                'permissions' => []
-            ];
+                'permissions' => array_values(array_filter($this->connection->fetchFirstColumn(
+                    'SELECT permission FROM account_owned_session_permission WHERE user_id = ? ORDER BY permission',
+                    [$userId->toString()]
+                ), is_string(...)))
+            ]);
         });
     }
 }

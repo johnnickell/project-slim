@@ -1,6 +1,6 @@
-# Configure local accounts and manage passwords
+# Configure local accounts and manage passwords and sessions
 
-First-admin setup, activation, sign-in, password reset and password change are normal Slim capabilities. The application reads process settings;
+First-admin setup, activation, sign-in, password management and own-session management are normal Slim capabilities. The application reads process settings;
 there is no environment-name switch for the CLI or routes. Use the same values for preparation, the invitation
 CLI and HTTP. Account transport requires the exact configured HTTPS origin. Operations that use the account
 database require a working, migrated database. Seeing the account shell or receiving a CSRF proof does not
@@ -67,11 +67,19 @@ arguments. The link expires after one hour and only the latest eligible generati
 reset does not sign you in. Use the new password on `/sign-in`. From the signed-in workspace choose **Change
 password** to change your own password. Either success retires all active sessions for that account.
 
-Rerun `scripts/prepare-account.php` for an existing version-1 account database. It adds reset storage in place,
-without changing existing users or sessions. Only file capture handles reset mail; SMTP remains invitation-only.
+Rerun `scripts/prepare-account.php` before using an existing version-1 or version-2 account database. The in-place
+migration adds any missing password-reset storage and the own-session permissions for the original first-admin
+claim. It does not replace existing users or sessions. New first-admin claims receive these grants in the same
+transaction as setup. Other users do not inherit them from a role name. Only file capture handles reset mail; SMTP remains invitation-only.
 A reset acknowledgment does not mean mail arrived. The delivery worker records capture outcomes on the committed
 record. If delivery dispatch fails after issuance commits, the acknowledgment stays the same and does not mark mail
 as sent. If no mail appears, correct local setup and request a fresh link. This starter does not run a retry worker.
+
+Choose **Active sessions** in the signed-in workspace to review usable sign-ins and identify the current session.
+Confirm **Revoke session** on another row to end just that sign-in. Reloading the list shows committed state;
+a stale target or an unconfirmed write never implies success. Use **Sign out** for the current session. Another
+browser is refused on its next protected request or refresh; there is no cross-device push. Slim does not collect
+browser or device hints in this slice, so those labels read Unknown.
 
 ## Request and persistence boundaries
 
@@ -98,7 +106,11 @@ Reset request: fenced grant issuance or replacement -> commit -> delivery worker
                Delivery dispatch failure does not change the acknowledgment or set a delivery outcome
 Reset completion: consumes the current grant, changes account authority and revokes active sessions -> commit
 Self change: live Bearer authority rechecked inside writer fence -> password change, reset cancellation and revocation -> commit
-GET /me: signed claims + live SQLite snapshot of User, session and Role -> safe view or 401
+GET /me: signed claims + live SQLite snapshot of User, session, Role and explicit grants -> safe view or 401
+Own sessions: matched Action's declared permission + live SQLite principal snapshot -> input -> Action
+  GET /me/sessions: QueryBus -> safe page from AccessControl views
+  DELETE /me/sessions/{sessionId}: CommandBus -> SQLite writer fence
+    -> AccessControl checks target usability, ownership and current-session exclusion -> commit -> safe response
 ```
 
 This view describes [preparation](../../scripts/prepare-account.php), the [invitation CLI](../../scripts/invite-first-admin.php), [Application use case](../../src/Application/Account/InviteFirstAdmin.php),
@@ -107,8 +119,10 @@ This view describes [preparation](../../scripts/prepare-account.php), the [invit
 [refresh Action](../../src/Adapter/Http/Account/RefreshAction.php),
 [change Action](../../src/Adapter/Http/Account/ChangePasswordAction.php),
 [password composition](../../config/application/account-passwords.php),
-[recovery storage](../../src/Adapter/Persistence/Account/SqlitePasswordResetGrants.php), and
-[live principal reader](../../src/Adapter/Persistence/Account/CurrentAccountPrincipal.php) at this document's revision.
+[recovery storage](../../src/Adapter/Persistence/Account/SqlitePasswordResetGrants.php),
+[live principal reader](../../src/Adapter/Persistence/Account/CurrentAccountPrincipal.php),
+[own-session Action admission](../../src/Adapter/Http/Account/OwnSessionActionSecurity.php), and
+[shared-bus session registration](../../config/application/account-owned-sessions.php) at this document's revision.
 
 The existing private Compose TLS gateway validates Host and SNI and connects to a Unix socket; its checkout relay
 is the network peer seen by the local PHP service. Slim accepts that single named relay's address on this isolated
@@ -127,7 +141,7 @@ browser history. Reset completion uses the corresponding public `captureReset`/`
 `/reset-password/complete` and also removes later fragments without reactivating the form. The server never
 receives the mail fragment in a navigation request. Loopback HTTP readiness does
 not load account settings. If account transport admission rejects the configured settings or storage paths, the HTTPS
-root stays public; `/activate`, `/sign-in` and the password pages return `404`. The account API returns a safe,
+root stays public; `/activate`, `/sign-in`, `/sessions` and the password pages return `404`. The account API returns a safe,
 no-store `403`.
 
 The transport checks can accept a selected file that later fails to open or does not have the required schema.
@@ -154,12 +168,19 @@ same-origin browsing and resource access. This local policy does not set HSTS.
 | `POST /api/v1/auth/password-reset` | `{email}`, valid account email syntax | `{accepted: true}` for both known and unknown addresses; issues only for an eligible active account, with local post-commit capture. |
 | `POST /api/v1/auth/password-reset/complete` | `{user_id, credential, password, password_confirmation}` from the reset journey; matching new password fields | `{completed: true}`; consumes the one-time grant, revokes active sessions and creates none. Malformed identifiers or credentials return `400`; well-formed but refused credentials, including consumed ones, return a generic `401`. |
 | `POST /api/v1/auth/password/change` | Live `Authorization: Bearer <access JWT>` and `{current_password, password, password_confirmation}`; no target field | `{changed: true}`; changes the caller's password, cancels any outstanding reset, revokes active sessions and clears this browser's account cookies. A wrong current password returns a safe `400`; stale access returns `401`. |
-| `GET /api/v1/me` | `Authorization: Bearer <access JWT>` | `{user_id, email, roles, permissions}` from live persisted authority. The first Role has no permission catalog in this slice. |
+| `GET /api/v1/me` | `Authorization: Bearer <access JWT>` | `{user_id, email, roles, permissions}` from live persisted authority. Only explicit own-session grants are included; the role label is not authority. |
+| `GET /api/v1/me/sessions` | Live Bearer with `READ_OWN_SESSIONS`; optional `page` (1–1000, default 1), `per_page` (1–100, default 25). No other or duplicate parameters. | `{page, per_page, total_pages, total_records, records}`; usable owned sessions ordered by creation time and ID ascending. Each row has `session_id`, `browser_family`, `device_class`, `created_at`, `last_activity_at`, `idle_expires_at`, `absolute_expires_at`, `remembered`, `current`. Timestamps use UTC and second precision. No owner, secret, digest, or internal revision is returned. |
+| `DELETE /api/v1/me/sessions/{sessionId}` | Live Bearer with `DELETE_OWN_SESSIONS`, exact Origin, canonical UUID and `{}` JSON. | `null` after commit. A current target returns `409` with `data.intent` set to `use_logout`; absent, foreign or no longer usable targets return the same generic `409`. No cookies or credentials are returned. |
 
-All POSTs require an exact same-origin `Origin` and JSON containing only the declared fields and scalar types.
+POSTs and the session DELETE require an exact same-origin `Origin` and JSON containing only the declared fields and scalar types.
 Cookie and public-credential flows require the current nonce cookie and a matching `X-CSRF-Proof`, including
 both reset endpoints. The locked client's change flow sends a Bearer token from browser memory; this route
-requires that token and never uses a cookie as write authority. It does not need a cookie-derived CSRF proof.
+requires that token and never uses a cookie as write authority. The own-session DELETE also uses only a live Bearer.
+Neither operation needs a cookie-derived CSRF proof. For own-session routes, Slim checks the matched Action's
+class-level permission against the current persisted principal before parsing inputs. A missing or stale Bearer
+returns `401`; a live caller without the declared grant returns `403` without changing state. The Action uses
+that request's admitted identity. The revocation transaction checks the target rather than repeating permission
+admission: AccessControl refuses foreign, unusable and current sessions before writing.
 The password change verifies the caller's current password and rechecks live session authority under the same
 SQLite writer fence as the mutation. Invalid admission has no access to the mutation. Invalid shape, unsupported
 media and oversized bodies use safe `400`, `415` and `413`; Origin/CSRF denial uses `403`. Endpoint budgets use

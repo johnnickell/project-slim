@@ -12,3 +12,4 @@ $app->get('/sign-in', IndexAction::class.':handle')->setName('app.sign-in');
 $app->get('/reset-password', IndexAction::class.':handle')->setName('app.reset-password');
 $app->get('/reset-password/complete', IndexAction::class.':handle')->setName('app.reset-password.complete');
 $app->get('/change-password', IndexAction::class.':handle')->setName('app.change-password');
+$app->get('/sessions', IndexAction::class.':handle')->setName('app.sessions');

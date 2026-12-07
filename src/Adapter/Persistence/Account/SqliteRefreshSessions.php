@@ -88,7 +88,7 @@ final readonly class SqliteRefreshSessions implements RefreshSessionRepository
     {
         $rows = $this->connection->fetchAllAssociative(
             self::READ_SESSION.'WHERE session.user_id = ? AND session.revoked = 0
-                ORDER BY session.created_at DESC, session.id',
+                ORDER BY session.created_at, session.id',
             [$userId->toString()]
         );
         $active = [];
