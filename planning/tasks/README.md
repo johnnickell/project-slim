@@ -41,6 +41,7 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | — | [TASK-00027 — Assign and remove user roles](00027-TASK.md) | [TICKET-00018](../tickets/00018-TICKET.md) | ready-for-agent | [TASK-00024](00024-TASK.md), [TASK-00022](00022-TASK.md) | [TASK-00024](00024-TASK.md), [TASK-00022](00022-TASK.md) | live |
 | — | [TASK-00028 — Revoke another user's session with audit](00028-TASK.md) | [TICKET-00018](../tickets/00018-TICKET.md) | ready-for-agent | [TASK-00024](00024-TASK.md) | [TASK-00024](00024-TASK.md) | live |
 | — | [TASK-00029 — Build the branded Project Slim application shell](00029-TASK.md) | [TICKET-00016](../tickets/00016-TICKET.md) | done | — | — | live |
+| — | [TASK-00030 — Make Slim account storage and delivery configurable across environments](00030-TASK.md) | Standalone chore | needs-triage | — | — | live |
 <!-- planning:index:end -->
 
 ## Delivery and migrated history

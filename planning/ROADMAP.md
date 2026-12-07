@@ -13,6 +13,7 @@ The [current planning handoff](tickets/BOARD.md#current-planning-handoff) owns d
 | Route | TASK | Status | Unfinished blockers |
 | --- | --- | --- | --- |
 | Needs Info / Human Action | [TASK-00013 — Prepare Fight Common 2.0 Migration](tasks/00013-TASK.md) | needs-info | — |
+| Needs Info / Human Action | [TASK-00030 — Make Slim account storage and delivery configurable across environments](tasks/00030-TASK.md) | needs-triage | — |
 | Ready Frontier | [TASK-00020 — Reset and change a password](tasks/00020-TASK.md) | ready-for-agent | — |
 <!-- planning:execution:end -->
 
