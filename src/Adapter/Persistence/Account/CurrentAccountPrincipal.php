@@ -44,6 +44,24 @@ final readonly class CurrentAccountPrincipal
      */
     public function read(#[SensitiveParameter] string $access): array
     {
+        return $this->withAuthority(
+            $access,
+            static fn (UserId $user, RefreshSessionId $session, array $view): array => $view
+        );
+    }
+
+    /**
+     * Runs a protected read in the same snapshot as its live session and permissions
+     *
+     * @template T
+     *
+     * @phpstan-param callable(UserId, RefreshSessionId, array{user_id: string, email: string, roles: list<string>,
+     *     permissions: list<string>}): T $operation
+     *
+     * @return T
+     */
+    public function withAuthority(#[SensitiveParameter] string $access, callable $operation): mixed
+    {
         $now = $this->clock->now();
         try {
             $claims = $this->decoder->decode($access);
@@ -66,7 +84,13 @@ final readonly class CurrentAccountPrincipal
             throw new AuthenticationRequired();
         }
 
-        return $this->connection->transactional(function () use ($userId, $sessionId, $version, $now): array {
+        return $this->connection->transactional(function () use (
+            $userId,
+            $sessionId,
+            $version,
+            $now,
+            $operation
+        ): mixed {
             $user = $this->users->getById($userId);
             $session = $this->sessions->getById($sessionId);
             if (
@@ -83,12 +107,15 @@ final readonly class CurrentAccountPrincipal
                 throw new UnexpectedValueException('Persisted principal Role is missing.');
             }
 
-            return [
+            return $operation($userId, $sessionId, [
                 'user_id'     => $user->getId()->toString(),
                 'email'       => $user->getEmail()->canonical(),
                 'roles'       => [$role->getName()->toString()],
-                'permissions' => []
-            ];
+                'permissions' => array_values(array_filter($this->connection->fetchFirstColumn(
+                    'SELECT permission FROM account_owned_session_permission WHERE user_id = ? ORDER BY permission',
+                    [$userId->toString()]
+                ), is_string(...)))
+            ]);
         });
     }
 }

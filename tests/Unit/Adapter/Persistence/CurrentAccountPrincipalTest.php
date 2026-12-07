@@ -8,7 +8,11 @@ use App\Adapter\Http\Account\AccountInput;
 use App\Adapter\Http\Account\AccountResponder;
 use App\Adapter\Http\Account\ChangePasswordAction;
 use App\Adapter\Http\Account\CurrentPrincipalAction;
+use App\Adapter\Http\Account\ListOwnedSessionsAction;
+use App\Adapter\Http\Account\OwnedSessionsResponder;
+use App\Adapter\Http\Account\RevokeOwnedSessionAction;
 use App\Adapter\Persistence\Account\CurrentAccountPrincipal;
+use App\Adapter\Persistence\Account\SessionRevocationAdmission;
 use App\Adapter\Persistence\Account\SqliteAccountUnitOfWork;
 use App\Adapter\Persistence\Account\SqliteFirstAdminRole;
 use App\Adapter\Persistence\Account\SqliteRefreshSessions;
@@ -20,6 +24,10 @@ use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\Session
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Application\AccessControl\User\PasswordManagement;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrantRepository;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\Command\RevokeSession;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\ListActiveSessions;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\SessionView;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionRepository;
 use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\AccessControl\Domain\AccessControl\User\User;
@@ -31,10 +39,20 @@ use Fight\Common\Application\Auth\Security\PasswordHasher;
 use Fight\Common\Application\Auth\Security\PasswordValidator;
 use Fight\Common\Application\Auth\Security\TokenDecoder;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
+use Fight\Common\Application\Error\Exception\PermissionDenied;
+use Fight\Common\Application\Error\Exception\ResourceNotFound;
+use Fight\Common\Application\Error\Exception\RuleViolation;
+use Fight\Common\Application\Error\Exception\StateConflict;
+use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
+use Fight\Common\Application\Messaging\Query\QueryBus;
+use Fight\Common\Domain\Collection\ArrayList;
+use Fight\Common\Domain\Repository\ResultSet;
+use LogicException;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
@@ -231,11 +249,162 @@ final class CurrentAccountPrincipalTest extends TestCase
     }
 
     /**
+     * Maps a bounded page to the sole live actor and produces only the contracted public projection
+     */
+    public function testSessionPageUsesLiveOwnerAndCurrentSession(): void
+    {
+        $principal = $this->principal($this->snapshot(), permissions: static fn (): array => ['READ_OWN_SESSIONS']);
+        $query = $this->createMock(QueryBus::class);
+        $query->expects(self::once())->method('fetch')->willReturnCallback(static function (ListActiveSessions $request): ResultSet {
+            self::assertSame(self::USER, $request->getActorId()->toString());
+            self::assertSame(self::USER, $request->getUserId()->toString());
+            self::assertSame(self::SESSION, $request->getCurrentSessionId()->toString());
+            self::assertSame(1, $request->getPagination()->page());
+            self::assertSame(2, $request->getPagination()->perPage());
+            $records = ArrayList::of(SessionView::class);
+            $created = new DateTimeImmutable('2030-01-01T02:00:00.123456+02:00');
+            $records->add(new SessionView(
+                RefreshSessionId::fromString(self::SESSION), UserId::fromString(self::USER), $created, $created,
+                $created->modify('+1 hour'), $created->modify('+1 day'), true, true
+            ));
+
+            return ResultSet::strict(1, 2, 1, $records);
+        });
+        $action = new ListOwnedSessionsAction($principal, $query, new OwnedSessionsResponder($this->responder()));
+        $request = new ServerRequestFactory()->createServerRequest('GET', '/api/v1/me/sessions?per_page=2')
+            ->withHeader('Authorization', 'Bearer fixture.only.signature');
+
+        $response = $action->handle($request);
+
+        self::assertSame([
+            'page'          => 1,
+            'per_page'      => 2,
+            'total_pages'   => 1,
+            'total_records' => 1,
+            'records'       => [[
+                'session_id'          => self::SESSION,
+                'browser_family'      => 'Unknown',
+                'device_class'        => 'unknown',
+                'created_at'          => '2030-01-01T00:00:00+00:00',
+                'last_activity_at'    => '2030-01-01T00:00:00+00:00',
+                'idle_expires_at'     => '2030-01-01T01:00:00+00:00',
+                'absolute_expires_at' => '2030-01-02T00:00:00+00:00',
+                'remembered'          => true,
+                'current'             => true
+            ]]
+        ], json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR)['data']);
+    }
+
+    /**
+     * Rejects untrusted paging and missing read grants before query dispatch
+     */
+    #[DataProvider('deniedSessionReads')]
+    public function testRejectedSessionReadNeverQueries(string $queryString, string $failure): void
+    {
+        $query = $this->createMock(QueryBus::class);
+        $query->expects(self::never())->method('fetch');
+        $action = new ListOwnedSessionsAction(
+            $this->principal($this->snapshot()), $query, new OwnedSessionsResponder($this->responder())
+        );
+        $request = new ServerRequestFactory()->createServerRequest('GET', '/api/v1/me/sessions'.$queryString)
+            ->withHeader('Authorization', 'Bearer fixture.only.signature');
+        $this->expectException($failure);
+
+        $action->handle($request);
+    }
+
+    /** @return iterable<array{string, class-string<\Throwable>}> */
+    public static function deniedSessionReads(): iterable
+    {
+        yield ['?page=1&page=2', SafeHttpFailure::class];
+        yield ['?per_page=101', SafeHttpFailure::class];
+        yield ['?owner=other', SafeHttpFailure::class];
+        yield ['', PermissionDenied::class];
+    }
+
+    /**
+     * Binds live authority to a single synchronous mutation and clears it on every outcome
+     */
+    #[DataProvider('sessionRevocationOutcomes')]
+    public function testOwnedRevocationRefusesStalePermissionAndMapsTargetOutcome(?string $failure, int $status): void
+    {
+        $check = 0;
+        $principal = $this->principal($this->snapshot(), permissions: static function () use (&$check, $status): array {
+            return ++$check > 1 && $status === 403 ? [] : ['DELETE_OWN_SESSIONS'];
+        });
+        $scope = new SessionRevocationAdmission();
+        $bus = $this->createMock(CommandBus::class);
+        $bus->expects($status === 400 ? self::never() : self::once())->method('execute')->willReturnCallback(
+            static function (RevokeSession $command) use ($scope, $failure): void {
+                self::assertSame(self::USER, $command->getActorId()->toString());
+                self::assertSame(self::SESSION, $command->getCurrentSessionId()->toString());
+                self::assertSame(self::ROLE, $command->getTargetSessionId()->toString());
+                $scope->admit();
+                if ($failure !== null) {
+                    throw new $failure();
+                }
+            }
+        );
+        $action = new RevokeOwnedSessionAction($principal, $scope, $bus, $this->responder());
+        $app = AppFactory::create();
+        $app->delete('/me/sessions/{sessionId}', $action->handle(...));
+        $request = new ServerRequestFactory()->createServerRequest('DELETE', '/me/sessions/'.($status === 400 ? 'bad' : self::ROLE))
+            ->withHeader('Authorization', 'Bearer fixture.only.signature');
+
+        try {
+            $response = $app->handle($request);
+            self::assertSame($status, $response->getStatusCode());
+            self::assertSame($status === 200 ? ['status' => 'success', 'data' => null] : [
+                'status' => 'fail', 'data' => ['intent' => 'use_logout']
+            ], json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR));
+        } catch (SafeHttpFailure $error) {
+            self::assertSame($status, $error->status());
+        } catch (StateConflict) {
+            self::assertSame(409, $status);
+        }
+
+        $this->expectException(LogicException::class);
+        $scope->admit();
+    }
+
+    /** @return iterable<array{class-string<\Throwable>|null, int}> */
+    public static function sessionRevocationOutcomes(): iterable
+    {
+        yield 'committed' => [null, 200];
+        yield 'permission changed at write admission' => [null, 403];
+        yield 'absent target' => [ResourceNotFound::class, 409];
+        yield 'wrong owner' => [PermissionDenied::class, 409];
+        yield 'current target' => [RuleViolation::class, 409];
+        yield 'bad target' => [null, 400];
+    }
+
+    /**
+     * Rejects a nested dispatch without replacing or replaying the active admission
+     */
+    public function testRevocationAdmissionCannotBeReboundWhileDispatching(): void
+    {
+        $scope = new SessionRevocationAdmission();
+        $forbidden = static fn () => self::fail('A nested dispatch must not run.');
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Session revocation admission is already bound.');
+
+        $scope->dispatch($forbidden, static fn () => $scope->dispatch($forbidden, $forbidden));
+    }
+
+    /**
+     * Creates a responder without a server or network
+     */
+    private function responder(): AccountResponder
+    {
+        return new AccountResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()));
+    }
+
+    /**
      * Supplies decoded claims and rows at the public decoder and storage seams, without a database
      *
      * @param array<string, array<string, mixed>> $snapshot
      */
-    private function principal(array $snapshot, ?TokenDecoder $decoder = null): CurrentAccountPrincipal
+    private function principal(array $snapshot, ?TokenDecoder $decoder = null, ?Closure $permissions = null): CurrentAccountPrincipal
     {
         if ($decoder === null) {
             $decoder = $this->createStub(TokenDecoder::class);
@@ -248,6 +417,7 @@ final class CurrentAccountPrincipalTest extends TestCase
         $clock->method('now')->willReturn(new DateTimeImmutable(self::NOW));
         $connection = $this->createStub(Connection::class);
         $connection->method('transactional')->willReturnCallback(static fn (Closure $read): mixed => $read());
+        $connection->method('fetchFirstColumn')->willReturnCallback($permissions ?? static fn (): array => []);
         $connection->method('fetchAssociative')->willReturnCallback(
             static fn (string $query, array $parameters): array|false => $snapshot[$parameters[0]] ?? false
         );

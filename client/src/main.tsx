@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  AccountLinksProvider, ActivationJourney, LoginPage, PasswordChangePage, ResetCompletionJourney,
+  AccountLinksProvider, ActivationJourney, LoginPage, OwnedSessionsPage, PasswordChangePage, ResetCompletionJourney,
   ResetRequestJourney, captureActivation, captureReset, createAccountSession, discardActivationFragment,
-  discardResetFragment, takeActivation, takeReset, useAccountSession, useAuthority,
+  discardResetFragment, evaluateAccess, takeActivation, takeReset, useAccountSession, useAuthority,
   type AccountSession, type ApiConfiguration, type ResolveAccountLink,
 } from '@fight-systems/react-foundation/account';
 import {
@@ -78,7 +78,7 @@ function currentDestination() {
   return location.hash === '#local-workflow' ? 'local-workflow' : 'overview';
 }
 
-function Workspace({ onSignOut }: { onSignOut?: () => void }) {
+function Workspace({ onSignOut, canReadSessions }: { onSignOut?: () => void; canReadSessions?: boolean }) {
   const { effective } = useSyncExternalStore(theme.subscribe, theme.getSnapshot);
   const brand = {
     name: 'Project Slim',
@@ -144,6 +144,7 @@ function Workspace({ onSignOut }: { onSignOut?: () => void }) {
           </button>
           <BrandLink brand={brand} href="/" />
           <ThemeSelector theme={theme} />
+          {canReadSessions && <a className="btn btn-outline-secondary" href="/sessions">Active sessions</a>}
           {onSignOut && <>
             <a className="btn btn-outline-secondary" href="/change-password">Change password</a>
             <button type="button" className="btn btn-outline-secondary" onClick={onSignOut}>Sign out</button>
@@ -197,15 +198,22 @@ function SignedInWorkspace({ session }: { session: AccountSession }) {
   const state = useSyncExternalStore(session.coordinator.subscribe, session.coordinator.getSnapshot);
   const signedIn = authority.status === 'authenticated' && state.status === 'authenticated';
   const changing = location.pathname === '/change-password' && !session.passwordChange.completed();
+  const sessions = location.pathname === '/sessions';
+  const canReadSessions = evaluateAccess(authority, [{ kind: 'permissions', all: ['READ_OWN_SESSIONS'] }]) === 'allowed';
+  const signOut = () => { void session.coordinator.logout(); };
   useEffect(() => {
     if (session.passwordChange.completed()) history.replaceState(null, '', signedIn ? '/' : '/sign-in');
     if (signedIn && location.pathname === '/sign-in') history.replaceState(null, '', '/');
-    if (signedIn && !changing) document.getElementById('main-content')?.focus();
-  }, [changing, session, signedIn]);
+    if (signedIn && !changing) document.getElementById(sessions ? 'sessions-heading' : 'main-content')?.focus();
+  }, [changing, session, sessions, signedIn]);
 
-  if (signedIn) return changing
-    ? <AccountShell><PasswordChangePage service={session.passwordChange} schemas={session.schemas} /></AccountShell>
-    : <Workspace onSignOut={() => { void session.coordinator.logout(); }} />;
+  if (signedIn) {
+    if (changing) return <AccountShell><PasswordChangePage service={session.passwordChange} schemas={session.schemas} /></AccountShell>;
+    if (sessions) return (
+      <AccountShell><OwnedSessionsPage service={session.sessions} cache={session.authority} logout={signOut} /></AccountShell>
+    );
+    return <Workspace onSignOut={signOut} canReadSessions={canReadSessions} />;
+  }
 
   return (
     <AccountShell>

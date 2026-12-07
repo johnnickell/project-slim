@@ -55,6 +55,24 @@ final readonly class AccountResponder
     }
 
     /**
+     * Returns an instruction to sign out of the current session instead
+     */
+    public function useLogout(): ResponseInterface
+    {
+        $intent = new readonly class implements Arrayable {
+            /**
+             * @inheritDoc
+             */
+            public function toArray(): array
+            {
+                return ['intent' => 'use_logout'];
+            }
+        };
+
+        return $this->responses->fromEnvelope(JSendEnvelope::fail($intent), 409, ['Cache-Control' => 'no-store']);
+    }
+
+    /**
      * Returns only memory authority in the body; refresh authority stays in its HttpOnly cookie
      */
     public function session(#[SensitiveParameter] TokenSet $tokens, bool $established): ResponseInterface

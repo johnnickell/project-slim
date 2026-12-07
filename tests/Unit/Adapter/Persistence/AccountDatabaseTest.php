@@ -217,7 +217,7 @@ final class AccountDatabaseTest extends TestCase
      */
     public static function openVersions(): iterable
     {
-        yield 'expected version' => [2, true];
+        yield 'expected version' => [3, true];
         yield 'unexpected version' => [1, false];
     }
 
@@ -234,16 +234,15 @@ final class AccountDatabaseTest extends TestCase
             ->willReturnCallback(static fn (Closure $work): mixed => $work($connection));
         $connection->method('fetchOne')->with('PRAGMA user_version')->willReturn($version);
         $connection->expects(self::once())->method('close');
-        if ($version === 0 || $version === 1) {
+        if ($version < 3) {
             // A PHPUnit double (no PDO constructor or connection); only the native exec result is modeled here.
             $native = $driver === 'wrong type' ? new stdClass() : $this->createMock(PDO::class);
             if ($native instanceof PDO) {
-                $calls = $version === 0 && $driver === 'succeeds' ? 2 : 1;
+                $migrations = array_slice([$sql, 'CREATE TABLE account_password_reset', 'CREATE TABLE account_owned_session_permission'], $version);
+                $calls = $driver === 'succeeds' ? count($migrations) : 1;
                 $native->expects(self::exactly($calls))->method('exec')->willReturnCallback(
-                    static function (string $statement) use ($sql, $version, $driver): int|false {
-                        if ($version === 1 || $statement !== $sql) {
-                            self::assertStringContainsString('CREATE TABLE account_password_reset', $statement);
-                        }
+                    static function (string $statement) use (&$migrations, $driver): int|false {
+                        self::assertStringContainsString((string) array_shift($migrations), $statement);
 
                         return $driver === 'refuses' ? false : 0;
                     }
@@ -273,7 +272,7 @@ final class AccountDatabaseTest extends TestCase
             'PRAGMA busy_timeout = 5000',
             'PRAGMA foreign_keys = ON',
             'CREATE TABLE IF NOT EXISTS account_write_fence (id INTEGER PRIMARY KEY)',
-            ...($driver === 'succeeds' ? ['PRAGMA user_version = 2'] : [])
+            ...($driver === 'succeeds' ? ['PRAGMA user_version = 3'] : [])
         ], $statements);
     }
 
@@ -287,8 +286,10 @@ final class AccountDatabaseTest extends TestCase
         yield 'first setup' => [0, 'succeeds', null];
         yield 'upgrade' => [1, 'succeeds', null];
         yield 'upgrade execution refused' => [1, 'refuses', 'Account migration failed.'];
-        yield 'already prepared' => [2, 'unused', null];
-        yield 'unexpected version' => [3, 'unused', 'Account storage schema does not match this checkout.'];
+        yield 'version two upgrade' => [2, 'succeeds', null];
+        yield 'owned permissions execution refused' => [2, 'refuses', 'Account migration failed.'];
+        yield 'already prepared' => [3, 'unused', null];
+        yield 'unexpected version' => [4, 'unused', 'Account storage schema does not match this checkout.'];
         yield 'native execution refused' => [0, 'refuses', 'Account migration failed.'];
         yield 'wrong native connection' => [0, 'wrong type', 'Account migration failed.'];
     }

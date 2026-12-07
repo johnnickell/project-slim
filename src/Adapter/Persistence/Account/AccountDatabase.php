@@ -18,7 +18,7 @@ use SensitiveParameter;
  */
 final readonly class AccountDatabase
 {
-    private const int SCHEMA = 2;
+    private const int SCHEMA = 3;
 
     /**
      * Constructs AccountDatabase
@@ -137,16 +137,19 @@ final readonly class AccountDatabase
                     return;
                 }
 
-                if ($version !== 0 && $version !== 1) {
+                if ($version !== 0 && $version !== 1 && $version !== 2) {
                     throw new RuntimeException('Account storage schema does not match this checkout.');
                 }
 
                 // PDO::exec applies each whole migration script on the same fenced connection.
                 $native = $connection->getNativeConnection();
-                $reset = file_get_contents(dirname(__DIR__, 4).'/migrations/002-password-reset.sql');
+                $migrations = dirname(__DIR__, 4).'/migrations/';
+                $reset = file_get_contents($migrations.'002-password-reset.sql');
+                $sessions = file_get_contents($migrations.'003-owned-session-permissions.sql');
                 if (
-                    !$native instanceof PDO || $reset === false
-                    || ($version === 0 && $native->exec($sql) === false) || $native->exec($reset) === false
+                    !$native instanceof PDO || $reset === false || $sessions === false
+                    || ($version === 0 && $native->exec($sql) === false)
+                    || ($version < 2 && $native->exec($reset) === false) || $native->exec($sessions) === false
                 ) {
                     throw new RuntimeException('Account migration failed.');
                 }
