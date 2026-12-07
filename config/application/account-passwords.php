@@ -16,6 +16,7 @@ use App\Adapter\Persistence\Account\SqliteAccountUnitOfWork;
 use App\Adapter\Persistence\Account\SqlitePasswordResetGrants;
 use App\Adapter\Persistence\Account\SqliteRefreshSessions;
 use App\Adapter\Persistence\Account\SqliteUsers;
+use App\Application\Account\AttemptPasswordResetDelivery;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\DeliverPasswordResetHandler;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\RequestPasswordResetHandler;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\EventSubscriber\PasswordResetDeliverySubscriber;
@@ -70,8 +71,8 @@ return static function (Container $container): void {
             $c->get(EventDispatcher::class),
             $c->get(SqliteUsers::class)
         ));
-    $container->set(PasswordResetDeliverySubscriber::class, static fn (Container $c): PasswordResetDeliverySubscriber =>
-        new PasswordResetDeliverySubscriber($c->get(CommandBus::class)));
+    $container->set(AttemptPasswordResetDelivery::class, static fn (Container $c): AttemptPasswordResetDelivery =>
+        new AttemptPasswordResetDelivery(new PasswordResetDeliverySubscriber($c->get(CommandBus::class))));
     $container->set(RequestPasswordResetAction::class, static function (Container $c): RequestPasswordResetAction {
         /** @var ServiceAwareCommandRouter $router */
         $router = $c->get('messaging.command.router');
@@ -81,7 +82,7 @@ return static function (Container $container): void {
 
         /** @var ServiceAwareEventDispatcher $events */
         $events = $c->get('messaging.event.dispatcher');
-        $events->registerService(PasswordResetDeliverySubscriber::class, PasswordResetDeliverySubscriber::class);
+        $events->registerService(AttemptPasswordResetDelivery::class, AttemptPasswordResetDelivery::class);
 
         return new RequestPasswordResetAction($c->get(CommandBus::class), $c->get(AccountResponder::class));
     });

@@ -17,12 +17,16 @@ use App\Application\Account\InviteFirstAdmin;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryProvider;
+use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\DeliverPasswordResetHandler;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetDeliveryId;
+use Fight\Common\Application\Messaging\Command\CommandHandler;
 use Fight\Common\Application\Service\Container;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
+use RuntimeException;
 use Slim\App;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
@@ -138,6 +142,74 @@ final class PasswordManagementTest extends TestCase
         self::assertSame(3, $connection->fetchOne('SELECT count(*) FROM account_refresh_session WHERE revoked = 1'));
         self::assertTrue($container->get(SqlitePasswordResetGrants::class)->getLatestByUserId($userId)?->isRevoked());
         self::assertNotNull($authentication->login($email->canonical(), $changed)->getRefreshSessionId());
+    }
+
+    /**
+     * Acknowledges a delivery dispatch failure only after the grant has committed
+     */
+    #[DataProvider('resetFailureCases')]
+    public function testResetRequestSeparatesDeliveryFailureFromStorageFailure(bool $storageFailure): void
+    {
+        [$app, $container] = $this->application();
+        $email = EmailAddress::fromString('reset-failure-fixture@example.test');
+        $container->get(InviteFirstAdmin::class)->invite($email);
+        $user = $container->get(SqliteUsers::class)->getByEmail($email);
+        self::assertNotNull($user);
+        $userId = $user->getId();
+        $activation = $container->get(SqliteActivationGrants::class)->getLatestByUserId($userId);
+        $material = $activation?->getDelivery()->getEncryptedMaterial();
+        self::assertNotNull($material);
+        $container->get(UserAuthentication::class)->activate(
+            $userId, $container->get(SodiumInvitationCipher::class)->decrypt($material), bin2hex(random_bytes(24))
+        );
+
+        $delivery = $this->createMock(CommandHandler::class);
+        $delivery->expects($storageFailure ? self::never() : self::once())->method('handle')
+            ->willThrowException(new RuntimeException('Synthetic delivery dispatch failure'));
+        $container->set(DeliverPasswordResetHandler::class, static fn (): CommandHandler => $delivery);
+        if ($storageFailure) {
+            /** @var Connection $connection */
+            $connection = $container->get('account.connection');
+            $connection->executeStatement(
+                "CREATE TEMP TRIGGER fail_grant_write BEFORE INSERT ON account_password_reset "
+                ."BEGIN SELECT RAISE(ABORT, 'Synthetic grant storage failure'); END"
+            );
+        }
+
+        $unknown = $app->handle($this->mutation($app, 'password-reset', ['email' => 'not-enrolled@example.test']));
+        self::assertSame(200, $unknown->getStatusCode());
+        $accepted = $app->handle($this->mutation($app, 'password-reset', ['email' => $email->canonical()]));
+        $readBack = new AccountDatabase($this->directory.'/account.sqlite')->open();
+        try {
+            $grant = new SqlitePasswordResetGrants($readBack)->getLatestByUserId($userId);
+        } finally {
+            $readBack->close();
+        }
+        if ($storageFailure) {
+            self::assertSame(500, $accepted->getStatusCode());
+            self::assertNull($grant);
+
+            return;
+        }
+
+        self::assertTrue($grant?->isIssued());
+        self::assertTrue($grant->getDelivery()->isPristine());
+        self::assertSame(200, $accepted->getStatusCode());
+        self::assertSame((string) $unknown->getBody(), (string) $accepted->getBody());
+        self::assertSame(['status' => 'success', 'data' => ['accepted' => true]], json_decode(
+            (string) $accepted->getBody(), true, flags: JSON_THROW_ON_ERROR
+        ));
+    }
+
+    /**
+     * Supplies one failure on each side of the issuance commit
+     *
+     * @return iterable<string, array{bool}>
+     */
+    public static function resetFailureCases(): iterable
+    {
+        yield 'delivery dispatch' => [false];
+        yield 'grant storage' => [true];
     }
 
     /**

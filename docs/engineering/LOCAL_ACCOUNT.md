@@ -69,8 +69,9 @@ password** to change your own password. Either success retires all active sessio
 
 Rerun `scripts/prepare-account.php` for an existing version-1 account database. It adds reset storage in place,
 without changing existing users or sessions. Only file capture handles reset mail; SMTP remains invitation-only.
-A reset acknowledgment does not mean mail arrived. Capture failure is recorded on the committed delivery
-record; correct local setup and request a fresh link. This starter does not run a retry worker.
+A reset acknowledgment does not mean mail arrived. The delivery worker records capture outcomes on the committed
+record. If delivery dispatch fails after issuance commits, the acknowledgment stays the same and does not mark mail
+as sent. If no mail appears, correct local setup and request a fresh link. This starter does not run a retry worker.
 
 ## Request and persistence boundaries
 
@@ -94,6 +95,7 @@ Trusted HTTPS -> Slim browser policy and exact transport -> safe Common failure 
 Refresh: recent stale -> 409, no credential or session change
          terminal stale -> 401, cookie clearing and containment of only the affected family
 Reset request: fenced grant issuance or replacement -> commit -> delivery worker -> private capture
+               Delivery dispatch failure does not change the acknowledgment or set a delivery outcome
 Reset completion: consumes the current grant, changes account authority and revokes active sessions -> commit
 Self change: live Bearer authority rechecked inside writer fence -> password change, reset cancellation and revocation -> commit
 GET /me: signed claims + live SQLite snapshot of User, session and Role -> safe view or 401
@@ -150,7 +152,7 @@ same-origin browsing and resource access. This local policy does not set HSTS.
 | `POST /api/v1/auth/refresh` | `{}` and the current refresh cookie | Same access-token projection and rotated refresh cookie. A concurrent refresh can return `409` without new credentials. |
 | `POST /api/v1/auth/logout` | `{}` and the current refresh cookie | `null`; revokes that session and clears its cookies, without signing out other server sessions. |
 | `POST /api/v1/auth/password-reset` | `{email}`, valid account email syntax | `{accepted: true}` for both known and unknown addresses; issues only for an eligible active account, with local post-commit capture. |
-| `POST /api/v1/auth/password-reset/complete` | `{user_id, credential, password, password_confirmation}` from the reset journey; matching new password fields | `{completed: true}`; consumes the one-time grant, revokes active sessions and creates none. Rejected or consumed credentials return a generic `401`. |
+| `POST /api/v1/auth/password-reset/complete` | `{user_id, credential, password, password_confirmation}` from the reset journey; matching new password fields | `{completed: true}`; consumes the one-time grant, revokes active sessions and creates none. Malformed identifiers or credentials return `400`; well-formed but refused credentials, including consumed ones, return a generic `401`. |
 | `POST /api/v1/auth/password/change` | Live `Authorization: Bearer <access JWT>` and `{current_password, password, password_confirmation}`; no target field | `{changed: true}`; changes the caller's password, cancels any outstanding reset, revokes active sessions and clears this browser's account cookies. A wrong current password returns a safe `400`; stale access returns `401`. |
 | `GET /api/v1/me` | `Authorization: Bearer <access JWT>` | `{user_id, email, roles, permissions}` from live persisted authority. The first Role has no permission catalog in this slice. |
 
