@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Adapter\Persistence\Account;
+
+use DateTimeImmutable;
+use Doctrine\DBAL\Connection;
+use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\AccessControl\Domain\AccessControl\User\UserState;
+use Fight\Common\Application\Auth\Exception\TokenException;
+use Fight\Common\Application\Auth\Security\TokenDecoder;
+use Fight\Common\Application\Error\Exception\AuthenticationRequired;
+use Fight\Common\Domain\Exception\DomainException;
+use SensitiveParameter;
+use UnexpectedValueException;
+
+/**
+ * Class CurrentAccountPrincipal
+ *
+ * Resolves the first-access profile's live User, session and managed Role from one snapshot.
+ */
+final readonly class CurrentAccountPrincipal
+{
+    /**
+     * Constructs CurrentAccountPrincipal
+     */
+    public function __construct(
+        private TokenDecoder $decoder,
+        private Clock $clock,
+        private Connection $connection,
+        private SqliteUsers $users,
+        private SqliteRefreshSessions $sessions,
+        private SqliteFirstAdminRole $roles
+    ) {
+    }
+
+    /**
+     * Returns only public principal fields after checking the signed access claims against current authority
+     *
+     * @return array{user_id: string, email: string, roles: list<string>, permissions: list<string>}
+     */
+    public function read(#[SensitiveParameter] string $access): array
+    {
+        $now = $this->clock->now();
+        try {
+            $claims = $this->decoder->decode($access);
+            $version = $claims['auth_version'] ?? null;
+            $issued = $claims['iat'] ?? null;
+            $expires = $claims['exp'] ?? null;
+            if (
+                ($claims['type'] ?? null) !== 'access' || !is_int($version) || $version < 1
+                || !$issued instanceof DateTimeImmutable || !$expires instanceof DateTimeImmutable
+                || $issued->getTimestamp() > $now->getTimestamp() || $expires <= $now
+                || $expires->getTimestamp() - $issued->getTimestamp() !== 900
+                || !is_string($claims['sub'] ?? null) || !is_string($claims['sid'] ?? null)
+            ) {
+                throw new AuthenticationRequired();
+            }
+
+            $userId = UserId::fromString($claims['sub']);
+            $sessionId = RefreshSessionId::fromString($claims['sid']);
+        } catch (TokenException | DomainException) {
+            throw new AuthenticationRequired();
+        }
+
+        return $this->connection->transactional(function () use ($userId, $sessionId, $version, $now): array {
+            $user = $this->users->getById($userId);
+            $session = $this->sessions->getById($sessionId);
+            if (
+                $user === null || $session === null || !$session->getUserId()->equals($userId)
+                || $user->getState() !== UserState::ACTIVE || $user->getAuthenticationVersion() !== $version
+                || $session->getAuthenticationVersion() !== $version || !$session->isUsableAt($now)
+            ) {
+                throw new AuthenticationRequired();
+            }
+
+            $roleId = $user->getRoleIds()[0] ?? null;
+            $role = $roleId === null ? null : $this->roles->getById($roleId);
+            if ($role === null) {
+                throw new UnexpectedValueException('Persisted principal Role is missing.');
+            }
+
+            return [
+                'user_id'     => $user->getId()->toString(),
+                'email'       => $user->getEmail()->canonical(),
+                'roles'       => [$role->getName()->toString()],
+                'permissions' => []
+            ];
+        });
+    }
+}

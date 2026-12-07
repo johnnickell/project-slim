@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
+  AccountLinksProvider, ActivationJourney, LoginPage, captureActivation, createAccountSession,
+  discardActivationFragment, takeActivation, useAccountSession, useAuthority,
+  type AccountSession, type ApiConfiguration, type ResolveAccountLink,
+} from '@fight-systems/react-foundation/account';
+import {
   BrandLink,
+  BrandProvider,
   ContentPanel,
   PageHeading,
   PresentationIcon,
@@ -14,6 +20,22 @@ import '@fight-systems/react-foundation/styles.css';
 import fightMarkDark from './fight-mark-one-color-dark.svg?no-inline';
 import fightMarkLight from './fight-mark-one-color-light.svg?no-inline';
 import './workspace.css';
+
+const accountEnabled = document.getElementById('root')?.dataset.accountSchema === '2';
+const activation = accountEnabled && location.pathname === '/activate';
+if (activation) {
+  captureActivation(window, location, history);
+  window.addEventListener('hashchange', () => {
+    if (discardActivationFragment(window, location, history)) {
+      window.dispatchEvent(new Event('fight:activation-retired'));
+    }
+  });
+}
+const credential = activation ? takeActivation(window) : undefined;
+const runtime = { schemaVersion: 2, apiBasePath: '/api/v1' } satisfies ApiConfiguration;
+const accountLinks: ResolveAccountLink = (destination) =>
+  destination === 'home' ? { href: '/', requirements: [] }
+    : destination === 'signIn' ? { href: '/sign-in', requirements: [] } : null;
 const theme = new ThemePreferenceStore(browserThemeEnvironment());
 const compactViewport = '(max-width: 860px)';
 const destinations = [
@@ -44,7 +66,7 @@ function currentDestination() {
   return location.hash === '#local-workflow' ? 'local-workflow' : 'overview';
 }
 
-function Workspace() {
+function Workspace({ onSignOut }: { onSignOut?: () => void }) {
   const { effective } = useSyncExternalStore(theme.subscribe, theme.getSnapshot);
   const brand = {
     name: 'Project Slim',
@@ -110,6 +132,7 @@ function Workspace() {
           </button>
           <BrandLink brand={brand} href="/" />
           <ThemeSelector theme={theme} />
+          {onSignOut && <button type="button" className="btn btn-outline-secondary" onClick={onSignOut}>Sign out</button>}
         </header>
         <main className="workspace-content" id="main-content" tabIndex={-1}>
           <section id="overview" tabIndex={-1} aria-label="Overview">
@@ -135,4 +158,59 @@ function Workspace() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<Workspace />);
+function AccountShell({ children }: { children: React.ReactNode }) {
+  const { effective } = useSyncExternalStore(theme.subscribe, theme.getSnapshot);
+  const brand = {
+    name: 'Project Slim',
+    logo: { src: effective === 'dark' ? fightMarkDark : fightMarkLight, alt: 'Fight logo' },
+  };
+  return (
+    <BrandProvider brand={brand}>
+      <AccountLinksProvider resolve={accountLinks}>
+        <header className="workspace-toolbar">
+          <BrandLink brand={brand} href="/" />
+          <ThemeSelector theme={theme} />
+        </header>
+        <main>{children}</main>
+      </AccountLinksProvider>
+    </BrandProvider>
+  );
+}
+
+function SignedInWorkspace({ session }: { session: AccountSession }) {
+  const authority = useAuthority(session.authority);
+  const state = useSyncExternalStore(session.coordinator.subscribe, session.coordinator.getSnapshot);
+  const signedIn = authority.status === 'authenticated' && state.status === 'authenticated';
+  useEffect(() => {
+    if (signedIn && location.pathname === '/sign-in') history.replaceState(null, '', '/');
+    if (signedIn) document.getElementById('main-content')?.focus();
+  }, [signedIn]);
+
+  if (signedIn) return <Workspace onSignOut={() => { void session.coordinator.logout(); }} />;
+
+  return (
+    <AccountShell>
+      {state.signOutUnconfirmed && <p role="alert">Local access was cleared. Server sign-out could not be confirmed.</p>}
+      {state.status === 'unknown' || state.status === 'restoring' || state.status === 'conflict'
+        ? <p role="status">Checking this browser’s session…</p>
+        : state.status === 'authenticated'
+          ? <p role="status">Checking workspace access… <button type="button" onClick={() => { void session.authority.load(); }}>Retry</button></p>
+          : <LoginPage service={session.coordinator} schemas={session.schemas} />}
+    </AccountShell>
+  );
+}
+
+function AccountWorkspace() {
+  const { session, retired } = useAccountSession(() => createAccountSession(runtime, () => ({
+    clear() {},
+    dispose() {},
+  })));
+  if (session) return <SignedInWorkspace session={session} />;
+  return <AccountShell><p role="status">{retired ? 'Reload this page to sign in again.' : 'Preparing sign in…'}</p></AccountShell>;
+}
+
+createRoot(document.getElementById('root')!).render(!accountEnabled
+  ? <Workspace />
+  : activation
+    ? <AccountShell><ActivationJourney runtime={runtime} credential={credential} /></AccountShell>
+    : <AccountWorkspace />);

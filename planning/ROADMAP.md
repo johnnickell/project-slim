@@ -14,7 +14,7 @@ The [current planning handoff](tickets/BOARD.md#current-planning-handoff) owns d
 | --- | --- | --- | --- |
 | Needs Info / Human Action | [TASK-00013 — Prepare Fight Common 2.0 Migration](tasks/00013-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00030 — Make Slim account storage and delivery configurable across environments](tasks/00030-TASK.md) | needs-triage | — |
-| Ready Frontier | [TASK-00019 — Activate the first administrator and sign in](tasks/00019-TASK.md) | ready-for-agent | — |
+| Ready Frontier | [TASK-00020 — Reset and change a password](tasks/00020-TASK.md) | ready-for-agent | — |
 <!-- planning:execution:end -->
 
 [TASK-00009's canonical gate](tasks/00009-TASK.md#post-merge-reconciliation--pr-20) is integrated through PR #20.

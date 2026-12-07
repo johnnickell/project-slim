@@ -1,0 +1,323 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Adapter\Persistence;
+
+use App\Adapter\Persistence\Account\SqliteActivationGrants;
+use App\Adapter\Persistence\Account\StoredActivationGrant;
+use ArrayIterator;
+use DateTimeImmutable;
+use Doctrine\DBAL\Connection;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationCredential;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryClaimToken;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryFailure;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Domain\Value\Internet\EmailAddress;
+use LogicException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Class SqliteActivationGrantsTest
+ */
+final class SqliteActivationGrantsTest extends TestCase
+{
+    private const string NOW = '2030-01-01T00:00:00Z';
+
+    /**
+     * Loads activation work without exposing delivery material in the work references
+     */
+    public function testDeliveryWorkReferencesRetainIdentityAndRevision(): void
+    {
+        $now = new DateTimeImmutable(self::NOW);
+        $grant = $this->issue(UserId::generate());
+        $connection = $this->createStub(Connection::class);
+        $connection->method('iterateAssociative')->willReturnCallback(static fn (): ArrayIterator => new ArrayIterator([StoredActivationGrant::row($grant)]));
+        $repository = new SqliteActivationGrants($connection);
+
+        [$due] = $repository->findDue($now, 1);
+        [$expired] = $repository->findExpired($now->modify('+1 day'), 1);
+
+        self::assertSame('activation', $due->getPurpose());
+        self::assertTrue($grant->getDelivery()->getId()->equals($due->getDeliveryId()));
+        self::assertEquals($now, $due->getDueAt());
+        self::assertTrue($grant->getUserId()->equals($expired->getUserId()));
+        self::assertEquals($now->modify('+1 day'), $expired->getExpiresAt());
+        self::assertSame(0, $expired->getRevision());
+    }
+
+    /**
+     * Rejects an unbounded expiry scan before reading storage
+     */
+    public function testExpiryScanRejectsOversizedLimit(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects(self::never())->method('iterateAssociative');
+        $this->expectException(\InvalidArgumentException::class);
+
+        new SqliteActivationGrants($connection)->findExpired(new DateTimeImmutable(self::NOW), 101);
+    }
+
+    /**
+     * Rejects a zero due-work limit before reading storage
+     */
+    public function testDueScanRejectsZeroLimit(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects(self::never())->method('iterateAssociative');
+        $this->expectException(\InvalidArgumentException::class);
+
+        new SqliteActivationGrants($connection)->findDue(new DateTimeImmutable(self::NOW), 0);
+    }
+
+    /**
+     * Refuses to insert duplicate or non-pristine activation authority
+     */
+    public function testRegisteredIdentityCannotBeIssuedAgain(): void
+    {
+        $grant = $this->issue(UserId::generate());
+        $connection = $this->createMock(Connection::class);
+        $connection->method('isTransactionActive')->willReturn(true);
+        $connection->method('fetchAssociative')->willReturn(false);
+        $connection->method('fetchOne')->willReturn(1);
+        $connection->expects(self::never())->method('insert');
+
+        self::assertFalse(new SqliteActivationGrants($connection)->add($grant));
+    }
+
+    /**
+     * Refuses an activation write without the transaction fence
+     */
+    public function testGrantWriteRequiresTransaction(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->method('isTransactionActive')->willReturn(false);
+        $connection->expects(self::never())->method('fetchAssociative');
+        $this->expectException(LogicException::class);
+
+        new SqliteActivationGrants($connection)->add($this->issue(UserId::generate()));
+    }
+
+    /**
+     * Accepts a transition derived from the exact stored state and writes its durable outcome
+     */
+    #[DataProvider('outcomes')]
+    public function testTransitionProjectsExpectedDeliveryOutcome(string $transition, string $status): void
+    {
+        $now = new DateTimeImmutable(self::NOW);
+        $at = $now->modify('+1 second');
+        $token = CredentialDeliveryClaimToken::generate();
+        $grant = $this->issue(UserId::generate());
+        $claimed = $grant->claimDelivery($token, $now, $now->modify('+1 minute'));
+        $retry = $claimed->failDelivery($token, $at, CredentialDeliveryFailure::RETRYABLE_PROVIDER);
+        [$before, $after] = match ($transition) {
+            'claim' => [$grant, $claimed],
+            'confirm' => [$claimed, $claimed->confirmDelivery($token, $at)],
+            'permanent' => [$claimed, $claimed->failDeliveryPermanently($token, $at)],
+            'retryable' => [$claimed, $retry],
+            'retry' => [$retry, $retry->requestDeliveryRetry()],
+            'expire' => [$grant, $grant->expireDeliveryAt($now->modify('+1 day'))],
+            'expire retry' => [$retry, $retry->expireDeliveryAt($now->modify('+1 day'))],
+            'revoke' => [$grant, $grant->revoke($at)],
+            'consume' => [$grant, $grant->consume($at)]
+        };
+        $connection = $this->createMock(Connection::class);
+        $connection->method('isTransactionActive')->willReturn(true);
+        $connection->method('fetchAssociative')->willReturn(StoredActivationGrant::row($before));
+        $connection->expects(self::once())->method('update')->with(
+            'account_activation_grant',
+            self::callback(static fn (array $row): bool => $row['status'] === $status
+                && $row['revision'] === $before->getRevision() + 1
+                && ($row['ciphertext'] !== null) === in_array($status, ['claimed', 'retry_pending', 'pending'], true)),
+            ['id' => $grant->getId()->toString()]
+        )->willReturn(1);
+
+        self::assertTrue(new SqliteActivationGrants($connection)->replace($before, $after));
+    }
+
+    /**
+     * Supplies delivery outcomes with their storage status
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function outcomes(): iterable
+    {
+        yield 'claim' => ['claim', 'claimed'];
+        yield 'confirm and erase' => ['confirm', 'delivered'];
+        yield 'permanent failure and erase' => ['permanent', 'permanent_failure'];
+        yield 'retain for automatic retry' => ['retryable', 'retry_pending'];
+        yield 'request manual retry' => ['retry', 'pending'];
+        yield 'expire and erase' => ['expire', 'expired'];
+        yield 'expire after retryable provider outcome' => ['expire retry', 'expired'];
+        yield 'revoke and erase' => ['revoke', 'invalidated'];
+        yield 'consume and erase' => ['consume', 'invalidated'];
+    }
+
+    /**
+     * Refuses to overwrite a current claim from a stale pending snapshot
+     */
+    public function testStalePredecessorCannotEraseCurrentClaim(): void
+    {
+        $now = new DateTimeImmutable(self::NOW);
+        $grant = $this->issue(UserId::generate());
+        $claimed = $grant->claimDelivery(CredentialDeliveryClaimToken::generate(), $now, $now->modify('+1 minute'));
+        $connection = $this->createMock(Connection::class);
+        $connection->method('isTransactionActive')->willReturn(true);
+        $connection->method('fetchAssociative')->willReturn(StoredActivationGrant::row($claimed));
+        $connection->expects(self::never())->method('update');
+
+        self::assertFalse(new SqliteActivationGrants($connection)->replace($grant, $grant->revoke($now)));
+    }
+
+    /**
+     * Rejects proposed outcomes from a different history of the same invitation
+     */
+    #[DataProvider('divergentTransitions')]
+    public function testReplacementRequiresExactPredecessorAuthority(string $proposal): void
+    {
+        $now = new DateTimeImmutable(self::NOW);
+        $when = $now->modify('+1 second');
+        $grant = $this->issue(UserId::generate());
+        $token = CredentialDeliveryClaimToken::generate();
+        $claimed = $grant->claimDelivery($token, $now, $now->modify('+1 minute'));
+        $revoked = $grant->revoke($now);
+        [$stored, $replacement] = match ($proposal) {
+            'no change' => [$grant, $grant],
+            'terminal cannot claim' => [$revoked, $claimed->claimDelivery(
+                CredentialDeliveryClaimToken::generate(), $now->modify('+1 minute'), $now->modify('+2 minutes')
+            )],
+            'unrelated revocation' => [$revoked, $claimed->revoke($when)],
+            'no authoritative claim' => [$revoked, $claimed->confirmDelivery($token, $when)]
+        };
+        $connection = $this->createMock(Connection::class);
+        $connection->method('isTransactionActive')->willReturn(true);
+        $connection->method('fetchAssociative')->willReturn(StoredActivationGrant::row($stored));
+        $connection->expects(self::never())->method('update');
+
+        self::assertFalse(new SqliteActivationGrants($connection)->replace($stored, $replacement));
+    }
+
+    /**
+     * Supplies valid snapshots which cannot follow the stored predecessor
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function divergentTransitions(): iterable
+    {
+        yield 'same revision' => ['no change'];
+        yield 'claim after authority was revoked' => ['terminal cannot claim'];
+        yield 'terminal state cannot be rewritten by another history' => ['unrelated revocation'];
+        yield 'cannot confirm delivery without a current claim' => ['no authoritative claim'];
+    }
+
+    /**
+     * Adds a fresh generation only when its predecessor no longer holds authority or material
+     */
+    #[DataProvider('predecessors')]
+    public function testSuccessorRequiresTerminalPredecessor(bool $terminal): void
+    {
+        $user = UserId::generate();
+        $latest = $this->issue($user);
+        if ($terminal) {
+            $latest = $latest->consume(new DateTimeImmutable(self::NOW));
+        }
+
+        $successor = $this->issue($user, 'b');
+        $connection = $this->createMock(Connection::class);
+        $connection->method('isTransactionActive')->willReturn(true);
+        $connection->method('fetchAssociative')->willReturn(StoredActivationGrant::row($latest));
+        $connection->method('fetchOne')->willReturn(false);
+        $connection->expects($terminal ? self::once() : self::never())->method('insert')->with(
+            'account_activation_grant',
+            self::callback(static fn (array $row): bool => $row['user_id'] === $user->toString()
+                && $row['status'] === 'pending' && $row['revision'] === 0)
+        );
+
+        self::assertSame($terminal, new SqliteActivationGrants($connection)->addSuccessor($successor));
+    }
+
+    /**
+     * Persists a successor only if the current predecessor was successfully retired
+     */
+    #[DataProvider('retirements')]
+    public function testReplacementCannotLeaveTwoLiveGrants(int $affected): void
+    {
+        $predecessor = $this->issue(UserId::generate());
+        $retired = $predecessor->revoke(new DateTimeImmutable(self::NOW));
+        $next = $this->issue($predecessor->getUserId(), 'b');
+        $connection = $this->createMock(Connection::class);
+        $connection->method('isTransactionActive')->willReturn(true);
+        $connection->method('fetchAssociative')->willReturn(StoredActivationGrant::row($predecessor));
+        $connection->method('fetchOne')->willReturn(false);
+        $connection->expects(self::once())->method('update')->with(
+            'account_activation_grant',
+            self::callback(static fn (array $row): bool => $row['status'] === 'invalidated' && $row['ciphertext'] === null),
+            ['id' => $predecessor->getId()->toString()]
+        )->willReturn($affected);
+        $connection->expects($affected === 1 ? self::once() : self::never())->method('insert')->with(
+            'account_activation_grant',
+            self::callback(static fn (array $row): bool => $row['user_id'] === $predecessor->getUserId()->toString()
+                && $row['id'] === $next->getId()->toString() && $row['status'] === 'pending')
+        );
+
+        self::assertSame($affected === 1, new SqliteActivationGrants($connection)->replaceWithSuccessor($predecessor, $retired, $next));
+    }
+
+    /**
+     * Supplies optimistic replacement outcomes
+     *
+     * @return iterable<string, array{int}>
+     */
+    public static function retirements(): iterable
+    {
+        yield 'predecessor retired' => [1];
+        yield 'retirement did not affect predecessor' => [0];
+    }
+
+    /**
+     * Reads a grant by grant identity without falling back to the User or delivery identity
+     */
+    public function testReadsExactGrantIdentity(): void
+    {
+        $grant = $this->issue(UserId::generate());
+        $connection = $this->createMock(Connection::class);
+        $connection->expects(self::once())->method('fetchAssociative')->with(
+            self::stringContains('WHERE id = ?'),
+            [$grant->getId()->toString()]
+        )->willReturn(StoredActivationGrant::row($grant));
+
+        self::assertEquals($grant->getId(), new SqliteActivationGrants($connection)->getById($grant->getId())?->getId());
+    }
+
+    /**
+     * Supplies live and terminal predecessor cases
+     *
+     * @return iterable<string, array{bool}>
+     */
+    public static function predecessors(): iterable
+    {
+        yield 'live grant' => [false];
+        yield 'consumed grant' => [true];
+    }
+
+    /**
+     * Builds an invitation containing only synthetic data
+     */
+    private function issue(UserId $user, string $fixture = 'a'): ActivationGrant
+    {
+        $now = new DateTimeImmutable(self::NOW);
+
+        return ActivationGrant::issue(
+            ActivationOrigin::PRIVATE_INVITATION,
+            $user,
+            ActivationCredential::fromString(str_repeat($fixture, 64)),
+            $now,
+            $now->modify('+1 day'),
+            EmailAddress::fromString('synthetic@example.test'),
+            'synthetic encrypted material'
+        );
+    }
+}
