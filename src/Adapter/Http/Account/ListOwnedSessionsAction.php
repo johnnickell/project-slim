@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Account;
 
-use App\Adapter\Persistence\Account\CurrentAccountPrincipal;
+use App\Adapter\Http\Attribute\RequiresPermission;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\ListActiveSessions;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\SessionView;
-use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
-use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
-use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Repository\Pagination;
 use Fight\Common\Domain\Repository\ResultSet;
@@ -20,13 +17,13 @@ use Psr\Http\Message\ServerRequestInterface;
 /**
  * Class ListOwnedSessionsAction
  */
+#[RequiresPermission('READ_OWN_SESSIONS')]
 final readonly class ListOwnedSessionsAction
 {
     /**
      * Constructs ListOwnedSessionsAction
      */
     public function __construct(
-        private CurrentAccountPrincipal $principal,
         private QueryBus $queries,
         private OwnedSessionsResponder $response
     ) {
@@ -41,22 +38,15 @@ final readonly class ListOwnedSessionsAction
      */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $access = AccountInput::bearer($request);
+        $principal = OwnSessionActionSecurity::principal($request);
         $pagination = $this->pagination($request->getUri()->getQuery());
-        $page = $this->principal->withAuthority($access, function (
-            UserId $user,
-            RefreshSessionId $session,
-            array $principal
-        ) use ($pagination): ResultSet {
-            if (!in_array('READ_OWN_SESSIONS', $principal['permissions'], true)) {
-                throw new PermissionDenied();
-            }
-
-            /** @var ResultSet<SessionView> $page */
-            $page = $this->queries->fetch(new ListActiveSessions($user, $user, $session, $pagination));
-
-            return $page;
-        });
+        /** @var ResultSet<SessionView> $page */
+        $page = $this->queries->fetch(new ListActiveSessions(
+            $principal->userId,
+            $principal->userId,
+            $principal->sessionId,
+            $pagination
+        ));
 
         return $this->response->respond($page);
     }

@@ -12,6 +12,7 @@ use App\Adapter\Http\Account\CurrentPrincipalAction;
 use App\Adapter\Http\Account\ListOwnedSessionsAction;
 use App\Adapter\Http\Account\LoginAction;
 use App\Adapter\Http\Account\LogoutAction;
+use App\Adapter\Http\Account\OwnSessionActionSecurity;
 use App\Adapter\Http\Account\RefreshAction;
 use App\Adapter\Http\Account\RequestPasswordResetAction;
 use App\Adapter\Http\Account\RevokeOwnedSessionAction;
@@ -21,9 +22,11 @@ use Slim\App;
 /** @var App $app */
 $app->get('/api/v1/auth/csrf', CsrfAction::class.':handle')->setName('api.v1.auth.csrf');
 $app->get('/api/v1/me', CurrentPrincipalAction::class.':handle')->setName('api.v1.me');
-$app->get('/api/v1/me/sessions', ListOwnedSessionsAction::class.':handle')->setName('api.v1.me.sessions');
+$app->get('/api/v1/me/sessions', ListOwnedSessionsAction::class.':handle')
+    ->setName('api.v1.me.sessions')->add(OwnSessionActionSecurity::class);
 $app->delete('/api/v1/me/sessions/{sessionId}', RevokeOwnedSessionAction::class.':handle')
-    ->setName('api.v1.me.sessions.revoke')->add(new AccountInput(AccountForm::SESSION));
+    ->setName('api.v1.me.sessions.revoke')
+    ->add(new AccountInput(AccountForm::SESSION))->add(OwnSessionActionSecurity::class);
 $app->get('/api/v1/validations/{form}', ValidationAction::class.':handle')->setName('api.v1.validations.show');
 foreach ([
     'activate' => [ActivateAction::class, AccountForm::ACTIVATION],

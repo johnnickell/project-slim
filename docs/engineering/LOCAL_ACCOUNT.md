@@ -107,9 +107,10 @@ Reset request: fenced grant issuance or replacement -> commit -> delivery worker
 Reset completion: consumes the current grant, changes account authority and revokes active sessions -> commit
 Self change: live Bearer authority rechecked inside writer fence -> password change, reset cancellation and revocation -> commit
 GET /me: signed claims + live SQLite snapshot of User, session, Role and explicit grants -> safe view or 401
-GET /me/sessions: same snapshot + own read grant -> QueryBus -> safe page from AccessControl views
-DELETE /me/sessions/{sessionId}: CommandBus -> SQLite writer fence -> recheck live caller + delete grant
-                                 -> AccessControl owns target checks and revocation -> commit -> safe response
+Own sessions: matched Action's declared permission + live SQLite principal snapshot -> input -> Action
+  GET /me/sessions: QueryBus -> safe page from AccessControl views
+  DELETE /me/sessions/{sessionId}: CommandBus -> SQLite writer fence
+    -> AccessControl checks target usability, ownership and current-session exclusion -> commit -> safe response
 ```
 
 This view describes [preparation](../../scripts/prepare-account.php), the [invitation CLI](../../scripts/invite-first-admin.php), [Application use case](../../src/Application/Account/InviteFirstAdmin.php),
@@ -118,8 +119,9 @@ This view describes [preparation](../../scripts/prepare-account.php), the [invit
 [refresh Action](../../src/Adapter/Http/Account/RefreshAction.php),
 [change Action](../../src/Adapter/Http/Account/ChangePasswordAction.php),
 [password composition](../../config/application/account-passwords.php),
-[recovery storage](../../src/Adapter/Persistence/Account/SqlitePasswordResetGrants.php), and
-[live principal reader](../../src/Adapter/Persistence/Account/CurrentAccountPrincipal.php), and
+[recovery storage](../../src/Adapter/Persistence/Account/SqlitePasswordResetGrants.php),
+[live principal reader](../../src/Adapter/Persistence/Account/CurrentAccountPrincipal.php),
+[own-session Action admission](../../src/Adapter/Http/Account/OwnSessionActionSecurity.php), and
 [shared-bus session registration](../../config/application/account-owned-sessions.php) at this document's revision.
 
 The existing private Compose TLS gateway validates Host and SNI and connects to a Unix socket; its checkout relay
@@ -174,9 +176,11 @@ POSTs and the session DELETE require an exact same-origin `Origin` and JSON cont
 Cookie and public-credential flows require the current nonce cookie and a matching `X-CSRF-Proof`, including
 both reset endpoints. The locked client's change flow sends a Bearer token from browser memory; this route
 requires that token and never uses a cookie as write authority. The own-session DELETE also uses only a live Bearer.
-Neither operation needs a cookie-derived CSRF proof. A missing or stale Bearer returns `401`; a live caller without
-the required grant returns `403` without changing state. Read authorization and selection share a snapshot;
-revocation rechecks live caller authority inside the SQLite writer fence before the package checks the target and commits.
+Neither operation needs a cookie-derived CSRF proof. For own-session routes, Slim checks the matched Action's
+class-level permission against the current persisted principal before parsing inputs. A missing or stale Bearer
+returns `401`; a live caller without the declared grant returns `403` without changing state. The Action uses
+that request's admitted identity. The revocation transaction checks the target rather than repeating permission
+admission: AccessControl refuses foreign, unusable and current sessions before writing.
 The password change verifies the caller's current password and rechecks live session authority under the same
 SQLite writer fence as the mutation. Invalid admission has no access to the mutation. Invalid shape, unsupported
 media and oversized bodies use safe `400`, `415` and `413`; Origin/CSRF denial uses `403`. Endpoint budgets use

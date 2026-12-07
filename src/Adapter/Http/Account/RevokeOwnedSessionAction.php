@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Account;
 
-use App\Adapter\Persistence\Account\CurrentAccountPrincipal;
-use App\Adapter\Persistence\Account\SessionRevocationAdmission;
+use App\Adapter\Http\Attribute\RequiresPermission;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Command\RevokeSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
-use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
@@ -22,14 +20,13 @@ use Slim\Routing\RouteContext;
 /**
  * Class RevokeOwnedSessionAction
  */
+#[RequiresPermission('DELETE_OWN_SESSIONS')]
 final readonly class RevokeOwnedSessionAction
 {
     /**
      * Constructs RevokeOwnedSessionAction
      */
     public function __construct(
-        private CurrentAccountPrincipal $principal,
-        private SessionRevocationAdmission $admission,
         private CommandBus $commands,
         private AccountResponder $response
     ) {
@@ -44,28 +41,17 @@ final readonly class RevokeOwnedSessionAction
      */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $access = AccountInput::bearer($request);
-        $value = RouteContext::fromRequest($request)->getRoute()?->getArgument('sessionId') ?? '';
-        if (preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/', $value) !== 1) {
+        $principal = OwnSessionActionSecurity::principal($request);
+        $targetArgument = RouteContext::fromRequest($request)->getRoute()?->getArgument('sessionId') ?? '';
+        $canonicalUuid = '/\A[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/';
+        if (preg_match($canonicalUuid, $targetArgument) !== 1) {
             throw SafeHttpFailure::badRequest();
         }
 
-        $target = RefreshSessionId::fromString($value);
-        $command = $this->principal->withAuthority($access, function (
-            UserId $user,
-            RefreshSessionId $current,
-            array $principal
-        ) use ($target): RevokeSession {
-            $this->requirePermission($principal['permissions']);
-
-            return new RevokeSession($user, $current, $target, null);
-        });
+        $targetId = RefreshSessionId::fromString($targetArgument);
 
         try {
-            $this->admission->dispatch(
-                fn () => $this->requirePermission($this->principal->read($access)['permissions']),
-                fn () => $this->commands->execute($command)
-            );
+            $this->commands->execute(new RevokeSession($principal->userId, $principal->sessionId, $targetId, null));
         } catch (ResourceNotFound | PermissionDenied) {
             throw new StateConflict();
         } catch (RuleViolation) {
@@ -73,18 +59,5 @@ final readonly class RevokeOwnedSessionAction
         }
 
         return $this->response->respond();
-    }
-
-    /**
-     * Rejects missing current write permission instead of trusting token or role labels
-     *
-     * @phpstan-param list<string> $permissions
-     */
-    private function requirePermission(array $permissions): void
-    {
-        if (!in_array('DELETE_OWN_SESSIONS', $permissions, true)) {
-            // Keep caller denial distinct from the package's cross-owner target refusal.
-            throw SafeHttpFailure::fromNative(403);
-        }
     }
 }

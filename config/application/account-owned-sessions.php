@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 use App\Adapter\Http\Account\AccountResponder;
 use App\Adapter\Http\Account\ListOwnedSessionsAction;
+use App\Adapter\Http\Account\OwnSessionActionSecurity;
 use App\Adapter\Http\Account\OwnedSessionsResponder;
 use App\Adapter\Http\Account\RevokeOwnedSessionAction;
 use App\Adapter\Persistence\Account\CurrentAccountPrincipal;
-use App\Adapter\Persistence\Account\SessionRevocationAdmission;
 use App\Adapter\Persistence\Account\SqliteAccountUnitOfWork;
 use App\Adapter\Persistence\Account\SqliteRefreshSessions;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\CommandHandler\RevokeSessionHandler;
@@ -23,7 +23,7 @@ use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Service\Container;
 
-return static function (Container $container): void {
+return static function (Container $services): void {
     $selfOnly = new class implements SessionAdministrationAuthorization {
         /**
          * @inheritDoc
@@ -33,38 +33,32 @@ return static function (Container $container): void {
             throw new SessionAdministrationAuthorizationException('The Slim self-service routes never act for another user.');
         }
     };
-    $container->set(SessionRevocationAdmission::class, static fn (): SessionRevocationAdmission => new SessionRevocationAdmission());
-    $container->set(ListActiveSessionsHandler::class, static fn (Container $c): ListActiveSessionsHandler => new ListActiveSessionsHandler(
-        $c->get(SqliteRefreshSessions::class), $c->get(Clock::class), $selfOnly
-    ));
-    $container->set(RevokeSessionHandler::class, static fn (Container $c): RevokeSessionHandler => new RevokeSessionHandler(
-        $c->get(SqliteRefreshSessions::class),
-        $c->get(Clock::class),
+    $services->set(OwnSessionActionSecurity::class, static fn (Container $container): OwnSessionActionSecurity =>
+        new OwnSessionActionSecurity($container->get(CurrentAccountPrincipal::class)));
+    $services->set(ListActiveSessionsHandler::class, static fn (Container $container): ListActiveSessionsHandler =>
+        new ListActiveSessionsHandler($container->get(SqliteRefreshSessions::class), $container->get(Clock::class), $selfOnly));
+    $services->set(RevokeSessionHandler::class, static fn (Container $container): RevokeSessionHandler => new RevokeSessionHandler(
+        $container->get(SqliteRefreshSessions::class),
+        $container->get(Clock::class),
         $selfOnly,
-        new SqliteAccountUnitOfWork($c->get('account.connection'), $c->get(SessionRevocationAdmission::class)->admit(...)),
-        $c->get(EventDispatcher::class)
+        $container->get(SqliteAccountUnitOfWork::class),
+        $container->get(EventDispatcher::class)
     ));
-    $container->set(ListOwnedSessionsAction::class, static function (Container $c): ListOwnedSessionsAction {
+    $services->set(ListOwnedSessionsAction::class, static function (Container $container): ListOwnedSessionsAction {
         /** @var ServiceAwareQueryRouter $router */
-        $router = $c->get('messaging.query.router');
+        $router = $container->get('messaging.query.router');
         $router->registerHandler(ListActiveSessionsHandler::queryRegistration(), ListActiveSessionsHandler::class);
 
         return new ListOwnedSessionsAction(
-            $c->get(CurrentAccountPrincipal::class),
-            $c->get(QueryBus::class),
-            new OwnedSessionsResponder($c->get(AccountResponder::class))
+            $container->get(QueryBus::class),
+            new OwnedSessionsResponder($container->get(AccountResponder::class))
         );
     });
-    $container->set(RevokeOwnedSessionAction::class, static function (Container $c): RevokeOwnedSessionAction {
+    $services->set(RevokeOwnedSessionAction::class, static function (Container $container): RevokeOwnedSessionAction {
         /** @var ServiceAwareCommandRouter $router */
-        $router = $c->get('messaging.command.router');
+        $router = $container->get('messaging.command.router');
         $router->registerHandler(RevokeSessionHandler::commandRegistration(), RevokeSessionHandler::class);
 
-        return new RevokeOwnedSessionAction(
-            $c->get(CurrentAccountPrincipal::class),
-            $c->get(SessionRevocationAdmission::class),
-            $c->get(CommandBus::class),
-            $c->get(AccountResponder::class)
-        );
+        return new RevokeOwnedSessionAction($container->get(CommandBus::class), $container->get(AccountResponder::class));
     });
 };

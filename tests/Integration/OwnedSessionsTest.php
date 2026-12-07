@@ -97,7 +97,18 @@ final class OwnedSessionsTest extends TestCase
         self::assertSame(403, $this->request($app, 'GET', $mine, $otherAccess)->getStatusCode());
         self::assertSame(401, $this->request($app, 'DELETE', $targetPath)->getStatusCode());
         self::assertSame(403, $this->request($app, 'DELETE', $targetPath, $otherAccess)->getStatusCode());
+        self::assertSame(403, $this->request($app, 'GET', $mine.'?owner=other', $otherAccess)->getStatusCode());
+        self::assertSame(401, $this->request($app, 'DELETE', $targetPath, body: '[]')->getStatusCode());
+        self::assertSame(400, $this->request($app, 'DELETE', $targetPath, $access, body: '[]')->getStatusCode());
         self::assertSame(403, $this->request($app, 'DELETE', $targetPath, $access, false)->getStatusCode());
+
+        $connection->delete('account_owned_session_permission', ['user_id' => $owner, 'permission' => 'DELETE_OWN_SESSIONS']);
+        self::assertSame(200, $this->request($app, 'GET', $mine, $access)->getStatusCode());
+        self::assertSame(403, $this->request($app, 'DELETE', $targetPath, $access)->getStatusCode());
+        $connection->insert('account_owned_session_permission', ['user_id' => $owner, 'permission' => 'DELETE_OWN_SESSIONS']);
+        $connection->delete('account_owned_session_permission', ['user_id' => $owner, 'permission' => 'READ_OWN_SESSIONS']);
+        self::assertSame(403, $this->request($app, 'GET', $mine, $access)->getStatusCode());
+        $connection->insert('account_owned_session_permission', ['user_id' => $owner, 'permission' => 'READ_OWN_SESSIONS']);
         $wrongOwner = $this->request($app, 'DELETE', $foreignPath, $access);
         self::assertSame(409, $wrongOwner->getStatusCode());
         self::assertSame((string) $wrongOwner->getBody(), (string) $this->request(
@@ -151,14 +162,20 @@ final class OwnedSessionsTest extends TestCase
      *
      * @param App<Container> $app
      */
-    private function request(App $app, string $method, string $path, #[\SensitiveParameter] ?string $bearer = null, bool $origin = true): ResponseInterface
-    {
+    private function request(
+        App $app,
+        string $method,
+        string $path,
+        #[\SensitiveParameter] ?string $bearer = null,
+        bool $origin = true,
+        string $body = '{}'
+    ): ResponseInterface {
         $request = new ServerRequestFactory()->createServerRequest($method, self::ORIGIN.$path, ['HTTPS' => 'on']);
         if ($bearer !== null) {
             $request = $request->withHeader('Authorization', 'Bearer '.$bearer);
         }
         if ($method === 'DELETE') {
-            $request = $request->withHeader('Content-Type', 'application/json')->withBody(new StreamFactory()->createStream('{}'));
+            $request = $request->withHeader('Content-Type', 'application/json')->withBody(new StreamFactory()->createStream($body));
             if ($origin) {
                 $request = $request->withHeader('Origin', self::ORIGIN);
             }

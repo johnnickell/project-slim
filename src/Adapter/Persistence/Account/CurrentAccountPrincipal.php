@@ -44,23 +44,13 @@ final readonly class CurrentAccountPrincipal
      */
     public function read(#[SensitiveParameter] string $access): array
     {
-        return $this->withAuthority(
-            $access,
-            static fn (UserId $user, RefreshSessionId $session, array $view): array => $view
-        );
+        return $this->resolve($access)->view;
     }
 
     /**
-     * Runs a protected read in the same snapshot as its live session and permissions
-     *
-     * @template T
-     *
-     * @phpstan-param callable(UserId, RefreshSessionId, array{user_id: string, email: string, roles: list<string>,
-     *     permissions: list<string>}): T $operation
-     *
-     * @return T
+     * Resolves identity, live session and current permissions in one persisted snapshot
      */
-    public function withAuthority(#[SensitiveParameter] string $access, callable $operation): mixed
+    public function resolve(#[SensitiveParameter] string $access): AccountPrincipal
     {
         $now = $this->clock->now();
         try {
@@ -88,9 +78,8 @@ final readonly class CurrentAccountPrincipal
             $userId,
             $sessionId,
             $version,
-            $now,
-            $operation
-        ): mixed {
+            $now
+        ): AccountPrincipal {
             $user = $this->users->getById($userId);
             $session = $this->sessions->getById($sessionId);
             if (
@@ -107,7 +96,7 @@ final readonly class CurrentAccountPrincipal
                 throw new UnexpectedValueException('Persisted principal Role is missing.');
             }
 
-            return $operation($userId, $sessionId, [
+            return new AccountPrincipal($userId, $sessionId, [
                 'user_id'     => $user->getId()->toString(),
                 'email'       => $user->getEmail()->canonical(),
                 'roles'       => [$role->getName()->toString()],
