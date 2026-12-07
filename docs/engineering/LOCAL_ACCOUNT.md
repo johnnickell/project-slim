@@ -2,7 +2,9 @@
 
 First-admin setup, activation and sign-in are normal Slim capabilities. The application reads process settings;
 there is no environment-name switch for the CLI or routes. Use the same values for preparation, the invitation
-CLI and HTTP. The account pages and API still require the exact configured HTTPS origin and prepared storage.
+CLI and HTTP. Account transport requires the exact configured HTTPS origin. Operations that use the account
+database require a working, migrated database. Seeing the account shell or receiving a CSRF proof does not
+show that the database can open, that its schema matches, or that the user is authenticated.
 
 | Setting | Required behavior and precedence |
 | --- | --- |
