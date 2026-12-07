@@ -2,7 +2,7 @@
 id: TICKET-00016
 epic: EPIC-00004
 title: Activate and use a local account
-status: ready-for-agent
+status: done
 order:
 blocked_by: TICKET-00012
 ---
@@ -72,7 +72,7 @@ TASK is ready and Build is invoked, use a registered isolated worktree. This TIC
 | --- | --- | --- | --- | --- | --- | --- |
 | — | [TASK-00019 — Activate the first administrator and sign in](../tasks/00019-TASK.md) | [TICKET-00016](00016-TICKET.md) | done | [TASK-00010](../tasks/00010-TASK.md), [TASK-00029](../tasks/00029-TASK.md) | — | live |
 | — | [TASK-00020 — Reset and change a password](../tasks/00020-TASK.md) | [TICKET-00016](00016-TICKET.md) | done | [TASK-00019](../tasks/00019-TASK.md) | — | live |
-| — | [TASK-00021 — Review and revoke your own sessions](../tasks/00021-TASK.md) | [TICKET-00016](00016-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | — | live |
+| — | [TASK-00021 — Review and revoke your own sessions](../tasks/00021-TASK.md) | [TICKET-00016](00016-TICKET.md) | done | [TASK-00019](../tasks/00019-TASK.md) | — | live |
 | — | [TASK-00029 — Build the branded Project Slim application shell](../tasks/00029-TASK.md) | [TICKET-00016](00016-TICKET.md) | done | — | — | live |
 <!-- planning:children:end -->
 
@@ -82,4 +82,5 @@ TASK is ready and Build is invoked, use a registered isolated worktree. This TIC
 [TASK-00019](../tasks/00019-TASK.md) passed independent Review and QA for first-admin activation, sign-in,
 and baseline session restoration, rotation and sign-out. [TASK-00020](../tasks/00020-TASK.md) passed independent
 Review and QA for local password recovery, signed-in password change and the resulting session retirement.
-Self-session listing and revocation remain open in [TASK-00021](../tasks/00021-TASK.md).
+[TASK-00021](../tasks/00021-TASK.md) passed independent Review and QA for listing and revoking another owned
+session, including denial without mutation and rejection of revoked access.
