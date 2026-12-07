@@ -4,43 +4,59 @@ declare(strict_types=1);
 
 namespace Tests\Integration;
 
-use App\Adapter\Persistence\Account\SqliteRefreshSessions;
+use App\Adapter\Persistence\Account\AccountDatabase;
+use App\Adapter\Persistence\Account\PostgresAccountUnitOfWork;
+use App\Adapter\Persistence\Account\PostgresRefreshSessions;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception\DriverException;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
-use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-final class SqliteRefreshSessionsTest extends TestCase
+final class PostgresRefreshSessionsTest extends PostgresTestCase
 {
+    private AccountDatabase $database;
     private Connection $connection;
-    private SqliteRefreshSessions $sessions;
+    private PostgresRefreshSessions $sessions;
 
     protected function setUp(): void
     {
-        $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
-        $this->connection->getNativeConnection()->exec((string) file_get_contents(
-            dirname(__DIR__, 2).'/migrations/001-account-sessions.sql'
-        ));
-        $this->sessions = new SqliteRefreshSessions($this->connection);
+        $this->database = $this->postgres();
+        $this->connection = $this->database->open();
+        $this->sessions = new PostgresRefreshSessions($this->connection);
     }
 
-    public function test_rotation_commits_digest_history_and_refuses_stale_replacement(): void
+    public function test_rotation_serializes_against_revocation_and_refuses_stale_replacement(): void
     {
         [$before, $credential, $at] = $this->start();
         $newCredential = $this->credential();
         $after = $before->rotate($newCredential, $at->modify('+1 minute'), $at->modify('+31 minutes'));
 
-        self::assertTrue($this->connection->transactional(fn (): bool => $this->sessions->replace($before, $after)));
+        $second = $this->database->open();
+        $second->executeStatement("SET lock_timeout = '100ms'");
+        $otherWriter = new PostgresAccountUnitOfWork($second);
+        $otherSessions = new PostgresRefreshSessions($second);
+        $writer = new PostgresAccountUnitOfWork($this->connection);
+        $writer->commitTransactional(function () use ($before, $after, $otherWriter, $otherSessions): void {
+            self::assertTrue($this->sessions->replace($before, $after));
+            try {
+                $otherWriter->commitTransactional(static fn (): bool => $otherSessions->replace($before, $before->revoke()));
+                self::fail('Competing revocation must not enter during rotation.');
+            } catch (DriverException $exception) {
+                self::assertSame('55P03', $exception->getSQLState());
+            }
+        });
 
         self::assertNull($this->sessions->getByCredential($credential));
         self::assertSame(1, $this->sessions->getByUsedCredential($credential)?->getRevision());
         self::assertSame($before->getId()->toString(), $this->sessions->getByCredential($newCredential)?->getId()->toString());
-        self::assertFalse($this->connection->transactional(fn (): bool => $this->sessions->replace($before, $before->revoke())));
+        self::assertFalse($otherWriter->commitTransactional(static fn (): bool => $otherSessions->replace($before, $before->revoke())));
+        self::assertTrue($otherWriter->commitTransactional(static fn (): bool => $otherSessions->replace($after, $after->revoke())));
+        self::assertTrue($this->sessions->getById($after->getId())?->isRevoked());
     }
 
     public function test_rotation_rolls_back_history_and_preserves_current_authority(): void
@@ -63,6 +79,21 @@ final class SqliteRefreshSessionsTest extends TestCase
         self::assertNull($this->sessions->getByUsedCredential($credential));
         self::assertNull($this->sessions->getByCredential($newCredential));
         self::assertSame(0, $this->sessions->getByCredential($credential)?->getRevision());
+    }
+
+    public function test_a_duplicate_refresh_digest_cannot_create_another_session(): void
+    {
+        [$original, $credential, $at] = $this->start();
+        $duplicate = RefreshSession::start(
+            RefreshSessionId::generate(), $original->getUserId(), $credential, $at,
+            $at->modify('+30 minutes'), $at->modify('+8 hours'), 1, false
+        );
+        try {
+            $this->connection->transactional(fn () => $this->sessions->add($duplicate));
+            self::fail('A credential can identify only one current session.');
+        } catch (UniqueConstraintViolationException) {
+            self::assertSame(1, $this->connection->fetchOne('SELECT COUNT(*) FROM account_refresh_session'));
+        }
     }
 
     /** @return array{RefreshSession, RefreshCredential, DateTimeImmutable} */

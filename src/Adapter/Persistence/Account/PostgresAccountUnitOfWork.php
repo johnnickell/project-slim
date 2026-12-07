@@ -10,14 +10,14 @@ use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use LogicException;
 
 /**
- * Class SqliteAccountUnitOfWork
+ * Class PostgresAccountUnitOfWork
  *
  * Serializes local account writers before reading their predecessor state.
  */
-final readonly class SqliteAccountUnitOfWork implements TransactionalUnitOfWork
+final readonly class PostgresAccountUnitOfWork implements TransactionalUnitOfWork
 {
     /**
-     * Constructs SqliteAccountUnitOfWork
+     * Constructs PostgresAccountUnitOfWork
      */
     public function __construct(private Connection $connection, private ?Closure $admit = null)
     {
@@ -33,8 +33,9 @@ final readonly class SqliteAccountUnitOfWork implements TransactionalUnitOfWork
         }
 
         return $this->connection->transactional(function (Connection $connection) use ($operation): mixed {
-            // SQLite acquires the write lock even when the statement changes no rows.
-            $connection->executeStatement('DELETE FROM account_write_fence WHERE id = 0');
+            // READ COMMITTED lets the waiting writer see the previous owner's committed state.
+            $connection->executeStatement('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+            $connection->executeStatement('LOCK TABLE account_write_fence IN EXCLUSIVE MODE');
             if ($this->admit !== null) {
                 ($this->admit)();
             }

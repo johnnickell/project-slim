@@ -8,11 +8,10 @@ use App\Adapter\Http\Account\AccountCookies;
 use App\Adapter\Persistence\Account\AccountDatabase;
 use App\Adapter\Persistence\Account\AccountSettings;
 use App\Adapter\Persistence\Account\SodiumInvitationCipher;
-use App\Adapter\Persistence\Account\SqliteActivationGrants;
-use App\Adapter\Persistence\Account\SqliteFirstAdminRole;
-use App\Adapter\Persistence\Account\SqliteLoginThrottle;
-use App\Adapter\Persistence\Account\SqliteRefreshSessions;
-use App\Adapter\Persistence\Account\SqliteUsers;
+use App\Adapter\Persistence\Account\PostgresActivationGrants;
+use App\Adapter\Persistence\Account\PostgresFirstAdminRole;
+use App\Adapter\Persistence\Account\PostgresRefreshSessions;
+use App\Adapter\Persistence\Account\PostgresUsers;
 use App\Application\Account\InviteFirstAdmin;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
@@ -28,7 +27,6 @@ use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Service\Container;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
-use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\App;
@@ -38,7 +36,7 @@ use Slim\Psr7\Factory\StreamFactory;
 /**
  * Class AccountAuthenticationTest
  */
-final class AccountAuthenticationTest extends TestCase
+final class AccountAuthenticationTest extends PostgresTestCase
 {
     private string $directory;
 
@@ -61,6 +59,7 @@ final class AccountAuthenticationTest extends TestCase
         }
 
         rmdir($this->directory);
+        parent::tearDown();
     }
 
     /**
@@ -73,7 +72,8 @@ final class AccountAuthenticationTest extends TestCase
         self::assertInstanceOf(Container::class, $container);
         $container['app.public_dir'] = $this->directory;
         $container['account.private_dir'] = $this->directory;
-        $container['account.database_url'] = 'unsupported://invalid-settings.example.test/fixture';
+        $container['app.database_url'] = 'unsupported://invalid-settings.example.test/fixture';
+        AccountSettings::prepare($this->directory, 'https://preview.example.test');
         $factory = new ServerRequestFactory();
         $base = 'https://preview.example.test';
         $https = ['HTTPS' => 'on'];
@@ -92,27 +92,25 @@ final class AccountAuthenticationTest extends TestCase
         self::assertSame('no-store', $api->getHeaderLine('Cache-Control'));
         self::assertSame([], $api->getHeader('Set-Cookie'));
         self::assertStringNotContainsString('invalid-settings.example.test', (string) $api->getBody());
-        self::assertSame(['.', '..'], scandir($this->directory));
+        self::assertSame(['.', '..', 'settings.json'], scandir($this->directory));
     }
 
     /**
-     * Preserves the first administrator and expiry across package operations on real SQLite storage
+     * Preserves the first administrator and expiry across package operations on real PostgreSQL storage
      */
     public function testFirstAccessPreservesRoleAndContainsStaleAndExpiredSessions(): void
     {
-        $database = new AccountDatabase($this->directory.'/selected.sqlite');
-        $database->prepare(dirname(__DIR__, 2).'/migrations/001-account-sessions.sql');
+        $database = $this->postgres();
         $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
         $container = $app->getContainer();
         self::assertInstanceOf(Container::class, $container);
         $container['account.private_dir'] = $this->directory;
-        $container['account.database_url'] = 'sqlite:///'.$this->directory.'/selected.sqlite';
-        $connection = $container->get('account.connection');
-        self::assertFileDoesNotExist($this->directory.'/account.sqlite');
-        $grants = new SqliteActivationGrants($connection);
-        $sessions = new SqliteRefreshSessions($connection);
-        $roles = new SqliteFirstAdminRole($connection);
-        $users = new SqliteUsers($connection, $roles, $sessions);
+        $container->set(AccountDatabase::class, static fn (): AccountDatabase => $database);
+        $connection = $container->get(Connection::class);
+        $grants = new PostgresActivationGrants($connection);
+        $sessions = new PostgresRefreshSessions($connection);
+        $roles = new PostgresFirstAdminRole($connection);
+        $users = new PostgresUsers($connection, $roles, $sessions);
         $clock = new class(new DateTimeImmutable('2030-01-02T12:00:00Z')) implements Clock {
             public function __construct(public DateTimeImmutable $at)
             {
@@ -124,7 +122,6 @@ final class AccountAuthenticationTest extends TestCase
             }
         };
         AccountSettings::prepare($this->directory, 'https://preview.example.test');
-        SqliteLoginThrottle::prepare($this->directory.'/admission.sqlite');
         $container->set(Clock::class, static fn (): Clock => $clock);
 
         // This seam tests committed authority before delivery; the mail test exercises the real command worker.
@@ -154,10 +151,7 @@ final class AccountAuthenticationTest extends TestCase
         $authentication = $container->get(UserAuthentication::class);
         $lifecycle = $container->get(SessionLifecycle::class);
         $password = bin2hex(random_bytes(32));
-        $connection->executeStatement(<<<'SQL'
-            CREATE TEMP TRIGGER refuse_test_session BEFORE INSERT ON account_refresh_session
-            BEGIN SELECT RAISE(ABORT, 'Test session write refusal'); END
-            SQL);
+        $connection->executeStatement('ALTER TABLE account_refresh_session ADD CONSTRAINT refuse_test_session CHECK (FALSE)');
         try {
             $authentication->activate($pending->getId(), $credential, $password);
             self::fail('Session insertion must succeed before activation can commit.');
@@ -165,7 +159,7 @@ final class AccountAuthenticationTest extends TestCase
             self::assertSame(UserState::PENDING_ACTIVATION, $users->getByEmail($email)?->getState());
             self::assertFalse($grants->getById($grant->getId())?->isConsumed());
         } finally {
-            $connection->executeStatement('DROP TRIGGER refuse_test_session');
+            $connection->executeStatement('ALTER TABLE account_refresh_session DROP CONSTRAINT refuse_test_session');
         }
 
         $activation = $authentication->activate($pending->getId(), $credential, $password);

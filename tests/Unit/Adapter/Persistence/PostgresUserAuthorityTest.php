@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Adapter\Persistence;
 
-use App\Adapter\Persistence\Account\SqliteFirstAdminRole;
-use App\Adapter\Persistence\Account\SqliteRefreshSessions;
-use App\Adapter\Persistence\Account\SqliteUsers;
+use App\Adapter\Persistence\Account\PostgresFirstAdminRole;
+use App\Adapter\Persistence\Account\PostgresRefreshSessions;
+use App\Adapter\Persistence\Account\PostgresUsers;
 use App\Adapter\Persistence\Account\StoredUser;
 use Closure;
 use DateTimeImmutable;
@@ -28,9 +28,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Class SqliteUserAuthorityTest
+ * Class PostgresUserAuthorityTest
  */
-final class SqliteUserAuthorityTest extends TestCase
+final class PostgresUserAuthorityTest extends TestCase
 {
     private const string NOW = '2030-01-01T00:00:00.000000Z';
     private const string USER = '1a000000-0000-4000-8000-000000000001';
@@ -244,7 +244,7 @@ final class SqliteUserAuthorityTest extends TestCase
         $this->expectException(LogicException::class);
         $role = Role::define(RoleId::generate(), RoleName::fromString('ROLE_AUDITOR'), [], new DateTimeImmutable(self::NOW));
 
-        new SqliteFirstAdminRole($connection)->add($role);
+        new PostgresFirstAdminRole($connection)->add($role);
     }
 
     /**
@@ -354,25 +354,25 @@ final class SqliteUserAuthorityTest extends TestCase
     /**
      * Supplies unsupported package entry points
      *
-     * @return iterable<string, array{Closure(SqliteUsers, User): mixed}>
+     * @return iterable<string, array{Closure(PostgresUsers, User): mixed}>
      */
     public static function unsupportedOperations(): iterable
     {
-        yield 'list accounts' => [static fn (SqliteUsers $users) => $users->getAll(new Pagination(1, 10))];
-        yield 'change role assignments' => [static fn (SqliteUsers $users, User $user) => $users->replaceRoleAssignments($user, $user)];
-        yield 'reserve email change' => [static fn (SqliteUsers $users, User $user) => $users->replaceEmailChangeReservation($user, $user)];
-        yield 'confirm email change' => [static fn (SqliteUsers $users, User $user) => $users->replaceEmailChangeConfirmation($user, $user)];
-        yield 'correct invitation email' => [static fn (SqliteUsers $users, User $user) => $users->replacePendingInvitationEmail($user, $user)];
-        yield 'replace registration' => [static fn (SqliteUsers $users, User $user) => $users->replacePendingRegistration($user, $user)];
-        yield 'change lifecycle' => [static fn (SqliteUsers $users, User $user) => $users->replaceLifecycleState($user, $user)];
+        yield 'list accounts' => [static fn (PostgresUsers $users) => $users->getAll(new Pagination(1, 10))];
+        yield 'change role assignments' => [static fn (PostgresUsers $users, User $user) => $users->replaceRoleAssignments($user, $user)];
+        yield 'reserve email change' => [static fn (PostgresUsers $users, User $user) => $users->replaceEmailChangeReservation($user, $user)];
+        yield 'confirm email change' => [static fn (PostgresUsers $users, User $user) => $users->replaceEmailChangeConfirmation($user, $user)];
+        yield 'correct invitation email' => [static fn (PostgresUsers $users, User $user) => $users->replacePendingInvitationEmail($user, $user)];
+        yield 'replace registration' => [static fn (PostgresUsers $users, User $user) => $users->replacePendingRegistration($user, $user)];
+        yield 'change lifecycle' => [static fn (PostgresUsers $users, User $user) => $users->replaceLifecycleState($user, $user)];
     }
 
     /**
      * Shares the DBAL seam with the managed Role and session adapters
      */
-    private function users(Connection $connection): SqliteUsers
+    private function users(Connection $connection): PostgresUsers
     {
-        return new SqliteUsers($connection, new SqliteFirstAdminRole($connection), new SqliteRefreshSessions($connection));
+        return new PostgresUsers($connection, new PostgresFirstAdminRole($connection), new PostgresRefreshSessions($connection));
     }
 
     /**

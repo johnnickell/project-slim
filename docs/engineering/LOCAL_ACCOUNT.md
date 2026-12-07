@@ -3,13 +3,12 @@
 First-admin setup, activation, sign-in, password management and own-session management are normal Slim capabilities. The application reads process settings;
 there is no environment-name switch for the CLI or routes. Use the same values for preparation, the invitation
 CLI and HTTP. Account transport requires the exact configured HTTPS origin. Operations that use the account
-database require a working, migrated database. Seeing the account shell or receiving a CSRF proof does not
-show that the database can open, that its schema matches, or that the user is authenticated.
+database require a working, prepared database. A CSRF proof does not authenticate the user.
 
 | Setting | Required behavior and precedence |
 | --- | --- |
-| `DATABASE_URL` | Required for accounts. Use `sqlite:////absolute/path/to/account.sqlite` (`pdo_sqlite`); no account-specific override or fallback. An unset value leaves accounts unprepared; empty, relative, in-memory, non-SQLite, authority-bearing, encoded and query/fragment forms are not accepted. Use a dedicated regular file on durable writable storage. The separate generic starter connection's unset in-memory fallback is not used for accounts. |
-| `ACCOUNT_PRIVATE_DIR` | Absolute directory for the prepared origin, generated keys and separate `admission.sqlite`. When unset only, it defaults to `var/account` under the runtime project root. It does not select your account database or mail capture. Do not point `DATABASE_URL` at the admission file. |
+| `DATABASE_URL` | Required for accounts. Use `postgresql://user:password@host:5432/database` (`postgres://` also works). Percent-encode reserved characters in credentials. Only an optional `sslmode=disable`, `require`, `verify-ca`, or `verify-full` query is allowed. Use `verify-full` for a remote trusted TLS endpoint. No other driver, account-specific override or fallback. |
+| `ACCOUNT_PRIVATE_DIR` | Absolute directory for the prepared origin and keys. When unset only, it defaults to `var/account` under the runtime project root. It does not select the database or mail capture. |
 | `ACCOUNT_MAIL_CAPTURE_DIR` | Opts into private file capture at this absolute directory. Leave `MAILER_DSN` unset. There is no default mailbox or automatic fallback. |
 | `MAILER_DSN` and `ACCOUNT_MAIL_FROM` | To use the existing Common/Symfony mail transport for invitations, set one `smtp://` or `smtps://` DSN and one valid sender mailbox. Leave `ACCOUNT_MAIL_CAPTURE_DIR` unset. Empty, null, composite and conflicting transport choices fail; sending failures are not delivery success. |
 
@@ -23,24 +22,36 @@ URL or mail DSN to diagnose a failure. MySQL, other drivers and deployment are n
 
 Use the checkout's own [isolated HTTPS preview](LOCAL_TOOLING.md#local-qa-and-shared-https). These commands
 assume the checkout's dependencies, domain and TLS trust are already prepared. They do not enroll anything.
-From the selected worktree, explicitly choose the checkout database and file sink (or change both paths to use
-other disposable resources mounted in the same checkout):
+From the selected worktree, choose a private disposable password. On first setup only, save it under the
+checkout's ignored `var/` so a restart can reuse it:
 
 ```sh
-export DATABASE_URL=sqlite:////app/var/account/account.sqlite
+(umask 077; mkdir -p var; set -C; openssl rand -hex 24 > var/local-postgres-password)
+```
+
+Read the same value each time you start this checkout. The optional `postgres` service uses a checkout-owned
+volume and publishes no host port. The test suite uses the separate `postgres_test` service with disposable
+in-memory storage; it never uses `DATABASE_URL`.
+
+```sh
+IFS= read -r PROJECT_SLIM_POSTGRES_PASSWORD < var/local-postgres-password
+export PROJECT_SLIM_POSTGRES_PASSWORD
+export DATABASE_URL="postgresql://slim_account:${PROJECT_SLIM_POSTGRES_PASSWORD}@postgres:5432/slim_account?sslmode=disable"
 export ACCOUNT_PRIVATE_DIR=/app/var/account
 export ACCOUNT_MAIL_CAPTURE_DIR=/app/var/account/mail
 unset MAILER_DSN ACCOUNT_MAIL_FROM
+./bin/runtime docker compose up --detach --wait postgres
 ./bin/up --worktree "$PWD"
 ./bin/exec php scripts/prepare-account.php https://your-exact-preview-host
 ./bin/exec php scripts/invite-first-admin.php first-admin@example.test
 ```
 
-Replace the example origin with the exact lowercase HTTPS origin of this runtime, without a trailing slash.
-Use a synthetic address. Preparation is repeatable on the same origin. Before writing settings or migrating,
-it rejects database entries that are symlinks (including dangling links), nonregular files, or aliases of each
-other. It reports success only after confirming that both SQLite files exist and have distinct file identities.
-Create any other SQLite parent directory first with private permissions.
+Replace the example origin with the exact lowercase HTTPS origin, without a trailing slash. If an already
+registered preview checks account readiness before preparation, start `web` and `postgres_test` with
+`./bin/runtime docker compose up --detach --wait web postgres_test`, run preparation, then use the explicit
+preview command. Do not use that fallback to skip diagnosing an unrelated startup failure.
+Use a synthetic address. You can rerun **fresh setup** for the same database and origin; it does not replace an
+existing schema or its rows. Do not run it on a destination intended for an import first.
 The local `var/` tree is ignored. Keep its private settings, keys and mail out of logs, screenshots, traces and
 version control. Access-token, CSRF and admission keys use separate derivation labels; none uses `APP_HMAC_SECRET`.
 Settings and file mail are published atomically without replacement. Slim refuses to write private contents if the
@@ -67,10 +78,8 @@ arguments. The link expires after one hour and only the latest eligible generati
 reset does not sign you in. Use the new password on `/sign-in`. From the signed-in workspace choose **Change
 password** to change your own password. Either success retires all active sessions for that account.
 
-Rerun `scripts/prepare-account.php` before using an existing version-1 or version-2 account database. The in-place
-migration adds any missing password-reset storage and the own-session permissions for the original first-admin
-claim. It does not replace existing users or sessions. New first-admin claims receive these grants in the same
-transaction as setup. Other users do not inherit them from a role name. Only file capture handles reset mail; SMTP remains invitation-only.
+New first-admin claims receive explicit own-session grants in the same transaction as setup. Other users do not
+inherit them from a role name. Only file capture handles reset mail; SMTP remains invitation-only.
 A reset acknowledgment does not mean mail arrived. The delivery worker records capture outcomes on the committed
 record. If delivery dispatch fails after issuance commits, the acknowledgment stays the same and does not mark mail
 as sent. If no mail appears, correct local setup and request a fresh link. This starter does not run a retry worker.
@@ -81,12 +90,40 @@ a stale target or an unconfirmed write never implies success. Use **Sign out** f
 browser is refused on its next protected request or refresh; there is no cross-device push. Slim does not collect
 browser or device hints in this slice, so those labels read Unknown.
 
+## Import the shipped SQLite store
+
+1. Stop legacy account and admission writers. Take standalone snapshots of the shipped **version 3** account
+   database and its `admission.sqlite` using SQLite's normal backup facility. Keep the originals, snapshots and
+   private `settings.json` unchanged and private. If the account database predates version 3, upgrade a backup
+   with the prior Slim checkout first. Do not import live databases or files with `-wal`, `-shm` or `-journal`
+   sidecars.
+2. Keep the original account HTTPS origin and private settings (including both keys). The keys retain JWT,
+   delivery and admission continuity; changing the hostname would also strand existing browser cookies and links.
+   Configure `DATABASE_URL` for a dedicated, **unprepared** PostgreSQL destination, without starting traffic to
+   it. The account schema and data are not visible until commit.
+3. With both snapshots mounted privately, run:
+
+   ```sh
+   ./bin/exec php scripts/prepare-account.php https://your-original-origin \
+     --import-sqlite /app/var/import/account.snapshot /app/var/import/admission.snapshot
+   ```
+
+   The import reads the sources without writing to them. It preserves IDs, explicit grants, pending delivery,
+   refresh history and admission attempts; existing credential lifetimes do not change. It refuses an already
+   prepared destination rather than merging or overwriting accounts. Verify the destination before routing
+   traffic or making new writes.
+4. On a failed import, leave the original service and backups intact. The PostgreSQL transaction rolls back
+   schema and data together. Fix the stated prerequisites and retry against the unprepared destination. If the
+   command was interrupted after a possible commit, verify destination state first; do not drop a prepared store
+   or copy further data over it. Operating a production cutover or merging diverging writes is outside this guide.
+
 ## Request and persistence boundaries
 
 ```text
-Preparation -> check both SQLite paths -> create settings and migrate -> verify two distinct regular files
-DATABASE_URL -> configured account SQLite file <- preparation, CLI and HTTP
-ACCOUNT_PRIVATE_DIR -> private origin and keys + independently committed admission file
+Preparation -> PostgreSQL transaction -> create schema and optionally import SQLite snapshots -> commit
+DATABASE_URL -> configured PostgreSQL database <- preparation, CLI and HTTP
+                shared account connection for repositories; separate connection commits admission attempts
+ACCOUNT_PRIVATE_DIR -> private origin and keys
 
 Trusted CLI -> InviteFirstAdmin (Slim Application) -> fenced account transaction
   New claim: Role + User + private ActivationGrant + singleton claim commit together
@@ -106,20 +143,20 @@ Reset request: fenced grant issuance or replacement -> commit -> delivery worker
                Delivery dispatch failure does not change the acknowledgment or set a delivery outcome
 Reset completion: consumes the current grant, changes account authority and revokes active sessions -> commit
 Self change: live Bearer authority rechecked inside writer fence -> password change, reset cancellation and revocation -> commit
-GET /me: signed claims + live SQLite snapshot of User, session, Role and explicit grants -> safe view or 401
-Own sessions: matched Action's declared permission + live SQLite principal snapshot -> input -> Action
+GET /me: signed claims + live PostgreSQL snapshot of User, session, Role and explicit grants -> safe view or 401
+Own sessions: matched Action's declared permission + live PostgreSQL principal snapshot -> input -> Action
   GET /me/sessions: QueryBus -> safe page from AccessControl views
-  DELETE /me/sessions/{sessionId}: CommandBus -> SQLite writer fence
+  DELETE /me/sessions/{sessionId}: CommandBus -> PostgreSQL writer fence
     -> AccessControl checks target usability, ownership and current-session exclusion -> commit -> safe response
 ```
 
 This view describes [preparation](../../scripts/prepare-account.php), the [invitation CLI](../../scripts/invite-first-admin.php), [Application use case](../../src/Application/Account/InviteFirstAdmin.php),
-[SQLite transaction](../../src/Adapter/Persistence/Account/SqliteAccountUnitOfWork.php),
+[PostgreSQL transaction](../../src/Adapter/Persistence/Account/PostgresAccountUnitOfWork.php),
 [Slim pipeline](../../config/middleware.php), [browser policy](../../src/Adapter/Http/Account/AccountApiBoundary.php),
 [refresh Action](../../src/Adapter/Http/Account/RefreshAction.php),
 [change Action](../../src/Adapter/Http/Account/ChangePasswordAction.php),
 [password composition](../../config/application/account-passwords.php),
-[recovery storage](../../src/Adapter/Persistence/Account/SqlitePasswordResetGrants.php),
+[recovery storage](../../src/Adapter/Persistence/Account/PostgresPasswordResetGrants.php),
 [live principal reader](../../src/Adapter/Persistence/Account/CurrentAccountPrincipal.php),
 [own-session Action admission](../../src/Adapter/Http/Account/OwnSessionActionSecurity.php), and
 [shared-bus session registration](../../config/application/account-owned-sessions.php) at this document's revision.
@@ -128,7 +165,7 @@ The existing private Compose TLS gateway validates Host and SNI and connects to 
 is the network peer seen by the local PHP service. Slim accepts that single named relay's address on this isolated
 network, or a trusted server's direct HTTPS indication. It never promotes `Forwarded` headers or accepts the
 loopback HTTP readiness path as account transport. Preview TLS validation does not qualify production ingress or
-an arbitrary proxy. The separate local admission database commits independently of credential verification:
+an arbitrary proxy. The account database's separate admission connection commits independently of credential verification:
 five login attempts per canonical address and 300 admitted submissions per operation per 15 minutes. It stores
 purpose-keyed digests, not addresses. Do not treat relay peers as production client addresses.
 
@@ -140,15 +177,14 @@ intake uses the package's one-time fragment capture before theme or React setup 
 browser history. Reset completion uses the corresponding public `captureReset`/`takeReset` exports on
 `/reset-password/complete` and also removes later fragments without reactivating the form. The server never
 receives the mail fragment in a navigation request. Loopback HTTP readiness does
-not load account settings. If account transport admission rejects the configured settings or storage paths, the HTTPS
+not load account settings. If account transport admission rejects the configured settings or database, the HTTPS
 root stays public; `/activate`, `/sign-in`, `/sessions` and the password pages return `404`. The account API returns a safe,
 no-store `403`.
 
-The transport checks can accept a selected file that later fails to open or does not have the required schema.
-The shell can enable account boot, and `GET /api/v1/auth/csrf` can issue a proof without opening the account database.
-Neither shows that storage is ready or that a user is authenticated. Storage-dependent operations still use the
-selected database and never fall back to another store. The HTTPS root and `/sign-in` display the signed-in workspace
-only after a fresh principal check; `/activate` is an invitation-only path.
+Account transport checks that the configured database opens with the required schema. This only proves readiness
+at the time of that check, not successful authentication. Operations never fall back to another store. The HTTPS
+root and `/sign-in` display the signed-in workspace only after a fresh principal check; `/activate` is an
+invitation-only path.
 
 The [route source](../../config/routes/01-account.php) registers these operations without an environment-name condition. Responses use Common's JSend
 format, `Content-Type: application/json`, `Cache-Control: no-store` and a bounded `X-Correlation-ID`. Method failures
@@ -182,7 +218,7 @@ returns `401`; a live caller without the declared grant returns `403` without ch
 that request's admitted identity. The revocation transaction checks the target rather than repeating permission
 admission: AccessControl refuses foreign, unusable and current sessions before writing.
 The password change verifies the caller's current password and rechecks live session authority under the same
-SQLite writer fence as the mutation. Invalid admission has no access to the mutation. Invalid shape, unsupported
+PostgreSQL writer fence as the mutation. Invalid admission has no access to the mutation. Invalid shape, unsupported
 media and oversized bodies use safe `400`, `415` and `413`; Origin/CSRF denial uses `403`. Endpoint budgets use
 `429`; unavailable admission uses a safe `503`. Safe failures never include submitted data or diagnostics.
 
@@ -209,4 +245,4 @@ substituted for future administration adapters without qualifying the added cont
 
 Unit tests use development-only `mikey179/vfsstream` **v1.6.12** for virtual files and test doubles for database
 calls, temporary-file allocation, real paths and hard links. These tests check how Slim responds to failures. The
-real SQLite and filesystem integration tests remain responsible for migration, transactions and publication.
+real SQLite import, PostgreSQL and filesystem integration tests remain responsible for migration, transactions and publication.

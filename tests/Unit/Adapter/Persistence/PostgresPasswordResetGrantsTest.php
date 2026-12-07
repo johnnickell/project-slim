@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Adapter\Persistence;
 
-use App\Adapter\Persistence\Account\SqlitePasswordResetGrants;
+use App\Adapter\Persistence\Account\PostgresPasswordResetGrants;
 use App\Adapter\Persistence\Account\StoredPasswordResetGrant;
 use Closure;
 use DateTimeImmutable;
@@ -22,9 +22,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Class SqlitePasswordResetGrantsTest
+ * Class PostgresPasswordResetGrantsTest
  */
-final class SqlitePasswordResetGrantsTest extends TestCase
+final class PostgresPasswordResetGrantsTest extends TestCase
 {
     private const string AT = '2030-01-02T12:00:00.000000Z';
     private const string ID = 'a0000000-0000-4000-8000-000000000001';
@@ -42,7 +42,7 @@ final class SqlitePasswordResetGrantsTest extends TestCase
             self::assertStringContainsString('u.canonical_email_revision = g.canonical_email_revision', $sql);
             yield StoredPasswordResetGrant::row($grant);
         });
-        $repository = new SqlitePasswordResetGrants($connection);
+        $repository = new PostgresPasswordResetGrants($connection);
         $due = $repository->findDue(new DateTimeImmutable(self::AT), 1)[0];
         $expired = $repository->findExpired($grant->getExpiresAt(), 1)[0];
         self::assertSame('password_reset', $due->getPurpose());
@@ -60,7 +60,7 @@ final class SqlitePasswordResetGrantsTest extends TestCase
     {
         $connection = $this->createMock(Connection::class);
         $connection->expects(self::never())->method('iterateAssociative');
-        $repository = new SqlitePasswordResetGrants($connection);
+        $repository = new PostgresPasswordResetGrants($connection);
         $this->expectException(InvalidArgumentException::class);
         $expiry ? $repository->findExpired(new DateTimeImmutable(self::AT), $limit)
             : $repository->findDue(new DateTimeImmutable(self::AT), $limit);
@@ -83,12 +83,12 @@ final class SqlitePasswordResetGrantsTest extends TestCase
     public function testHistoricalLookupRehydratesAuthority(): void
     {
         $grant = self::grant();
-        $repository = new SqlitePasswordResetGrants($this->connection($grant));
+        $repository = new PostgresPasswordResetGrants($this->connection($grant));
         $restored = $repository->getById($grant->getId());
         self::assertSame(4, $restored?->getAuthority()->getAuthenticationVersion());
         self::assertSame(2, $restored?->getAuthority()->getCanonicalEmailRevision());
         self::assertTrue($repository->getByDeliveryId($grant->getDelivery()->getId())?->getId()->equals($grant->getId()));
-        self::assertNull(new SqlitePasswordResetGrants($this->connection(null))->getById($grant->getId()));
+        self::assertNull(new PostgresPasswordResetGrants($this->connection(null))->getById($grant->getId()));
     }
 
     /**
@@ -99,7 +99,7 @@ final class SqlitePasswordResetGrantsTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->expects(self::never())->method('insert');
         $this->expectException(LogicException::class);
-        new SqlitePasswordResetGrants($connection)->add(self::grant());
+        new PostgresPasswordResetGrants($connection)->add(self::grant());
     }
 
     /**
@@ -111,7 +111,7 @@ final class SqlitePasswordResetGrantsTest extends TestCase
         $grant = self::grant();
         $connection = $this->connection($existing ? $grant : null, $matching);
         $connection->expects($expected ? self::once() : self::never())->method('insert')->willReturn(1);
-        self::assertSame($expected, new SqlitePasswordResetGrants($connection)->add($grant));
+        self::assertSame($expected, new PostgresPasswordResetGrants($connection)->add($grant));
     }
 
     /**
@@ -164,7 +164,7 @@ final class SqlitePasswordResetGrantsTest extends TestCase
 
         $connection = $this->connection($state, $operation !== 'stale user');
         $connection->expects($expected ? self::once() : self::never())->method('update')->willReturn(1);
-        self::assertSame($expected, new SqlitePasswordResetGrants($connection)->replace($before, $after));
+        self::assertSame($expected, new PostgresPasswordResetGrants($connection)->replace($before, $after));
     }
 
     /**
@@ -195,7 +195,7 @@ final class SqlitePasswordResetGrantsTest extends TestCase
         ]));
         $connection = $this->connection($grant);
         $connection->expects(self::never())->method('update');
-        self::assertFalse(new SqlitePasswordResetGrants($connection)->replace($grant, $fabricated));
+        self::assertFalse(new PostgresPasswordResetGrants($connection)->replace($grant, $fabricated));
     }
 
     /**
@@ -217,7 +217,7 @@ final class SqlitePasswordResetGrantsTest extends TestCase
             ->method('update')->willReturn(1);
         $connection->expects(in_array($case, ['replace', 'insert refused', 'append'], true) ? self::once() : self::never())
             ->method('insert')->willReturn($case === 'insert refused' ? 0 : 1);
-        $repository = new SqlitePasswordResetGrants($connection);
+        $repository = new PostgresPasswordResetGrants($connection);
         if ($case === 'insert refused') {
             $this->expectException(LogicException::class);
         }

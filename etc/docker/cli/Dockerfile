@@ -28,6 +28,8 @@ COPY --from=git-build /opt/git/usr/local/ /usr/local/
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 RUN apt-get update && apt-get install --no-install-recommends --yes ca-certificates curl libexpat1 libpcre2-8-0 openssh-client perl zlib1g python3 unzip && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install --no-install-recommends --yes libpq-dev \
+    && docker-php-ext-install pdo_pgsql && rm -rf /var/lib/apt/lists/*
 RUN pecl install pcov-1.0.12 && docker-php-ext-enable pcov
 COPY etc/docker/cli/runtime-security.ini /usr/local/etc/php/conf.d/zz-runtime-security.ini
 COPY scripts/check-php-runtime.php /app/scripts/check-php-runtime.php

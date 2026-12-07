@@ -22,18 +22,18 @@ use InvalidArgumentException;
 use LogicException;
 
 /**
- * Class SqliteActivationGrants
+ * Class PostgresActivationGrants
  *
  * Retains complete activation authority and delivery state on the account connection.
  */
-final readonly class SqliteActivationGrants implements ActivationGrantRepository
+final readonly class PostgresActivationGrants implements ActivationGrantRepository
 {
     private const string LATEST = 'SELECT grant_state.* FROM account_activation_grant grant_state
         WHERE grant_state.sequence = (SELECT MAX(sequence) FROM account_activation_grant
         WHERE user_id = grant_state.user_id)';
 
     /**
-     * Constructs SqliteActivationGrants
+     * Constructs PostgresActivationGrants
      */
     public function __construct(private Connection $connection)
     {

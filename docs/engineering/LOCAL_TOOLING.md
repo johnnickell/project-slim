@@ -41,7 +41,9 @@ From the selected isolated checkout prepare dependencies/runtime with:
 service is `web`. Use its bundled npm to install the frontend lock on first setup or after lock changes. The
 application gate builds the browser workspace into the checkout's ignored `public/build/` directory. Run it
 before opening the loopback URL. Composer/quality commands retain the project's dependency and coverage policy.
-Main and worktrees have separate images, networks, source mounts and generated output. The native Git common
+Main and worktrees have separate images, networks, source mounts and generated output. Each runs its own ephemeral
+`postgres_test`; PostgreSQL tests cannot use the application URL. The optional [`postgres` account service](LOCAL_ACCOUNT.md#local-https-and-private-capture)
+uses its own checkout volume. Neither database publishes a host port. The native Git common
 directory is mounted read-only so linked-worktree locators function without a metadata copy.
 
 ## Two caches with different lifetimes

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Adapter\Persistence;
 
-use App\Adapter\Persistence\Account\SqliteActivationGrants;
+use App\Adapter\Persistence\Account\PostgresActivationGrants;
 use App\Adapter\Persistence\Account\StoredActivationGrant;
 use ArrayIterator;
 use DateTimeImmutable;
@@ -21,9 +21,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Class SqliteActivationGrantsTest
+ * Class PostgresActivationGrantsTest
  */
-final class SqliteActivationGrantsTest extends TestCase
+final class PostgresActivationGrantsTest extends TestCase
 {
     private const string NOW = '2030-01-01T00:00:00Z';
 
@@ -36,7 +36,7 @@ final class SqliteActivationGrantsTest extends TestCase
         $grant = $this->issue(UserId::generate());
         $connection = $this->createStub(Connection::class);
         $connection->method('iterateAssociative')->willReturnCallback(static fn (): ArrayIterator => new ArrayIterator([StoredActivationGrant::row($grant)]));
-        $repository = new SqliteActivationGrants($connection);
+        $repository = new PostgresActivationGrants($connection);
 
         [$due] = $repository->findDue($now, 1);
         [$expired] = $repository->findExpired($now->modify('+1 day'), 1);
@@ -58,7 +58,7 @@ final class SqliteActivationGrantsTest extends TestCase
         $connection->expects(self::never())->method('iterateAssociative');
         $this->expectException(\InvalidArgumentException::class);
 
-        new SqliteActivationGrants($connection)->findExpired(new DateTimeImmutable(self::NOW), 101);
+        new PostgresActivationGrants($connection)->findExpired(new DateTimeImmutable(self::NOW), 101);
     }
 
     /**
@@ -70,7 +70,7 @@ final class SqliteActivationGrantsTest extends TestCase
         $connection->expects(self::never())->method('iterateAssociative');
         $this->expectException(\InvalidArgumentException::class);
 
-        new SqliteActivationGrants($connection)->findDue(new DateTimeImmutable(self::NOW), 0);
+        new PostgresActivationGrants($connection)->findDue(new DateTimeImmutable(self::NOW), 0);
     }
 
     /**
@@ -85,7 +85,7 @@ final class SqliteActivationGrantsTest extends TestCase
         $connection->method('fetchOne')->willReturn(1);
         $connection->expects(self::never())->method('insert');
 
-        self::assertFalse(new SqliteActivationGrants($connection)->add($grant));
+        self::assertFalse(new PostgresActivationGrants($connection)->add($grant));
     }
 
     /**
@@ -98,7 +98,7 @@ final class SqliteActivationGrantsTest extends TestCase
         $connection->expects(self::never())->method('fetchAssociative');
         $this->expectException(LogicException::class);
 
-        new SqliteActivationGrants($connection)->add($this->issue(UserId::generate()));
+        new PostgresActivationGrants($connection)->add($this->issue(UserId::generate()));
     }
 
     /**
@@ -135,7 +135,7 @@ final class SqliteActivationGrantsTest extends TestCase
             ['id' => $grant->getId()->toString()]
         )->willReturn(1);
 
-        self::assertTrue(new SqliteActivationGrants($connection)->replace($before, $after));
+        self::assertTrue(new PostgresActivationGrants($connection)->replace($before, $after));
     }
 
     /**
@@ -169,7 +169,7 @@ final class SqliteActivationGrantsTest extends TestCase
         $connection->method('fetchAssociative')->willReturn(StoredActivationGrant::row($claimed));
         $connection->expects(self::never())->method('update');
 
-        self::assertFalse(new SqliteActivationGrants($connection)->replace($grant, $grant->revoke($now)));
+        self::assertFalse(new PostgresActivationGrants($connection)->replace($grant, $grant->revoke($now)));
     }
 
     /**
@@ -197,7 +197,7 @@ final class SqliteActivationGrantsTest extends TestCase
         $connection->method('fetchAssociative')->willReturn(StoredActivationGrant::row($stored));
         $connection->expects(self::never())->method('update');
 
-        self::assertFalse(new SqliteActivationGrants($connection)->replace($stored, $replacement));
+        self::assertFalse(new PostgresActivationGrants($connection)->replace($stored, $replacement));
     }
 
     /**
@@ -236,7 +236,7 @@ final class SqliteActivationGrantsTest extends TestCase
                 && $row['status'] === 'pending' && $row['revision'] === 0)
         );
 
-        self::assertSame($terminal, new SqliteActivationGrants($connection)->addSuccessor($successor));
+        self::assertSame($terminal, new PostgresActivationGrants($connection)->addSuccessor($successor));
     }
 
     /**
@@ -263,7 +263,7 @@ final class SqliteActivationGrantsTest extends TestCase
                 && $row['id'] === $next->getId()->toString() && $row['status'] === 'pending')
         );
 
-        self::assertSame($affected === 1, new SqliteActivationGrants($connection)->replaceWithSuccessor($predecessor, $retired, $next));
+        self::assertSame($affected === 1, new PostgresActivationGrants($connection)->replaceWithSuccessor($predecessor, $retired, $next));
     }
 
     /**
@@ -289,7 +289,7 @@ final class SqliteActivationGrantsTest extends TestCase
             [$grant->getId()->toString()]
         )->willReturn(StoredActivationGrant::row($grant));
 
-        self::assertEquals($grant->getId(), new SqliteActivationGrants($connection)->getById($grant->getId())?->getId());
+        self::assertEquals($grant->getId(), new PostgresActivationGrants($connection)->getById($grant->getId())?->getId());
     }
 
     /**

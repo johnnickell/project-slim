@@ -31,9 +31,9 @@ final readonly class CurrentAccountPrincipal
         private TokenDecoder $decoder,
         private Clock $clock,
         private Connection $connection,
-        private SqliteUsers $users,
-        private SqliteRefreshSessions $sessions,
-        private SqliteFirstAdminRole $roles
+        private PostgresUsers $users,
+        private PostgresRefreshSessions $sessions,
+        private PostgresFirstAdminRole $roles
     ) {
     }
 
@@ -74,12 +74,19 @@ final readonly class CurrentAccountPrincipal
             throw new AuthenticationRequired();
         }
 
+        $outsideWriter = !$this->connection->isTransactionActive();
+
         return $this->connection->transactional(function () use (
             $userId,
             $sessionId,
             $version,
-            $now
+            $now,
+            $outsideWriter
         ): AccountPrincipal {
+            if ($outsideWriter) {
+                $this->connection->executeStatement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+            }
+
             $user = $this->users->getById($userId);
             $session = $this->sessions->getById($sessionId);
             if (

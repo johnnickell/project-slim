@@ -12,10 +12,10 @@ use App\Adapter\Persistence\Account\CapturedInvitationMail;
 use App\Adapter\Persistence\Account\CurrentAccountPrincipal;
 use App\Adapter\Persistence\Account\RandomPasswordResetCredential;
 use App\Adapter\Persistence\Account\SodiumInvitationCipher;
-use App\Adapter\Persistence\Account\SqliteAccountUnitOfWork;
-use App\Adapter\Persistence\Account\SqlitePasswordResetGrants;
-use App\Adapter\Persistence\Account\SqliteRefreshSessions;
-use App\Adapter\Persistence\Account\SqliteUsers;
+use App\Adapter\Persistence\Account\PostgresAccountUnitOfWork;
+use App\Adapter\Persistence\Account\PostgresPasswordResetGrants;
+use App\Adapter\Persistence\Account\PostgresRefreshSessions;
+use App\Adapter\Persistence\Account\PostgresUsers;
 use App\Application\Account\AttemptPasswordResetDelivery;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\DeliverPasswordResetHandler;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\RequestPasswordResetHandler;
@@ -40,7 +40,7 @@ return static function (Container $container): void {
             'sha256', $c->get(AccountSettings::class)->deliveryKey, 32, 'slim/account/password-reset/v1'
         )));
     $container->set(PasswordResetMail::class, static fn (Container $c): PasswordResetMail => new PasswordResetMail(
-        $c->get(SqlitePasswordResetGrants::class),
+        $c->get(PostgresPasswordResetGrants::class),
         $c->get(AccountSettings::class)->origin,
         static function (PasswordResetDeliveryId $id, string $email, #[SensitiveParameter] string $link): bool {
             $capture = getenv('ACCOUNT_MAIL_CAPTURE_DIR');
@@ -53,9 +53,9 @@ return static function (Container $container): void {
     ));
     $container->set(RequestPasswordResetHandler::class, static fn (Container $c): RequestPasswordResetHandler =>
         new RequestPasswordResetHandler(
-            $c->get(SqliteUsers::class),
-            $c->get(SqlitePasswordResetGrants::class),
-            $c->get(SqliteAccountUnitOfWork::class),
+            $c->get(PostgresUsers::class),
+            $c->get(PostgresPasswordResetGrants::class),
+            $c->get(PostgresAccountUnitOfWork::class),
             new RandomPasswordResetCredential(),
             $c->get(PasswordResetDeliveryCipher::class),
             $c->get(Clock::class),
@@ -63,13 +63,13 @@ return static function (Container $container): void {
         ));
     $container->set(DeliverPasswordResetHandler::class, static fn (Container $c): DeliverPasswordResetHandler =>
         new DeliverPasswordResetHandler(
-            $c->get(SqlitePasswordResetGrants::class),
-            $c->get(SqliteAccountUnitOfWork::class),
+            $c->get(PostgresPasswordResetGrants::class),
+            $c->get(PostgresAccountUnitOfWork::class),
             $c->get(PasswordResetDeliveryCipher::class),
             $c->get(PasswordResetMail::class),
             $c->get(Clock::class),
             $c->get(EventDispatcher::class),
-            $c->get(SqliteUsers::class)
+            $c->get(PostgresUsers::class)
         ));
     $container->set(AttemptPasswordResetDelivery::class, static fn (Container $c): AttemptPasswordResetDelivery =>
         new AttemptPasswordResetDelivery(new PasswordResetDeliverySubscriber($c->get(CommandBus::class))));
@@ -87,11 +87,11 @@ return static function (Container $container): void {
         return new RequestPasswordResetAction($c->get(CommandBus::class), $c->get(AccountResponder::class));
     });
 
-    $passwords = static fn (Container $c, SqliteAccountUnitOfWork $transaction): PasswordManagement =>
+    $passwords = static fn (Container $c, PostgresAccountUnitOfWork $transaction): PasswordManagement =>
         new PasswordManagement(
-            $c->get(SqliteUsers::class),
-            $c->get(SqlitePasswordResetGrants::class),
-            new SessionRevocationService($c->get(SqliteRefreshSessions::class)),
+            $c->get(PostgresUsers::class),
+            $c->get(PostgresPasswordResetGrants::class),
+            new SessionRevocationService($c->get(PostgresRefreshSessions::class)),
             $transaction,
             $c->get(Clock::class),
             $c->get(PasswordHasher::class),
@@ -100,11 +100,11 @@ return static function (Container $container): void {
             $c->get(EventDispatcher::class)
         );
     $container->set(CompletePasswordResetAction::class, static fn (Container $c): CompletePasswordResetAction =>
-        new CompletePasswordResetAction($passwords($c, $c->get(SqliteAccountUnitOfWork::class)), $c->get(AccountResponder::class)));
+        new CompletePasswordResetAction($passwords($c, $c->get(PostgresAccountUnitOfWork::class)), $c->get(AccountResponder::class)));
     $container->set(ChangePasswordAction::class, static fn (Container $c): ChangePasswordAction => new ChangePasswordAction(
         $c->get(CurrentAccountPrincipal::class),
         static fn (Closure $admit): PasswordManagement =>
-            $passwords($c, new SqliteAccountUnitOfWork($c->get('account.connection'), $admit)),
+            $passwords($c, new PostgresAccountUnitOfWork($c->get(\Doctrine\DBAL\Connection::class), $admit)),
         $c->get(AccountResponder::class)
     ));
 };

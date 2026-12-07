@@ -9,12 +9,12 @@ use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 
 /**
- * Class SqliteFirstAdminClaim
+ * Class PostgresFirstAdminClaim
  */
-final readonly class SqliteFirstAdminClaim implements FirstAdminClaim
+final readonly class PostgresFirstAdminClaim implements FirstAdminClaim
 {
     /**
-     * Constructs SqliteFirstAdminClaim
+     * Constructs PostgresFirstAdminClaim
      */
     public function __construct(private Connection $connection)
     {

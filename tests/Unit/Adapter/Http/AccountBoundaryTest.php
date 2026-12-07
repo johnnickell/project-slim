@@ -11,7 +11,7 @@ use App\Adapter\Http\Account\AccountMutationGuard;
 use App\Adapter\Http\Account\AccountTransport;
 use App\Adapter\Http\Account\BrowserCsrf;
 use App\Adapter\Http\Account\SameOriginAccount;
-use App\Adapter\Persistence\Account\SqliteLoginThrottle;
+use App\Adapter\Persistence\Account\PostgresLoginThrottle;
 use Closure;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
@@ -164,7 +164,7 @@ final class AccountBoundaryTest extends TestCase
         $db->method('transactional')->willReturnCallback(static fn (Closure $admit): mixed => $admit($db));
         $db->method('fetchOne')->willReturn($state === 'limit' ? 300 : 0);
         $opened = false;
-        $throttle = new SqliteLoginThrottle(static function () use ($db, $state, &$opened): Connection {
+        $throttle = new PostgresLoginThrottle(static function () use ($db, $state, &$opened): Connection {
             $opened = true;
             if ($state === 'unavailable') {
                 throw new RuntimeException('An internal storage diagnostic');

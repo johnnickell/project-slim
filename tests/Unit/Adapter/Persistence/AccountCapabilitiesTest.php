@@ -7,7 +7,7 @@ namespace Tests\Unit\Adapter\Persistence;
 use App\Adapter\Persistence\Account\AccountClock;
 use App\Adapter\Persistence\Account\RandomPasswordResetCredential;
 use App\Adapter\Persistence\Account\RandomRefreshCredential;
-use App\Adapter\Persistence\Account\SqliteAccountUnitOfWork;
+use App\Adapter\Persistence\Account\PostgresAccountUnitOfWork;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 
@@ -52,7 +52,7 @@ final class AccountCapabilitiesTest extends TestCase
     {
         $connection = $this->createStub(Connection::class);
         $connection->method('isConnected')->willReturn(true, false);
-        $unit = new SqliteAccountUnitOfWork($connection);
+        $unit = new PostgresAccountUnitOfWork($connection);
 
         self::assertFalse($unit->isClosed());
         self::assertTrue($unit->isClosed());

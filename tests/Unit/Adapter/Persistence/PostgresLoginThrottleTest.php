@@ -4,21 +4,20 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Adapter\Persistence;
 
-use App\Adapter\Persistence\Account\SqliteLoginThrottle;
+use App\Adapter\Persistence\Account\PostgresLoginThrottle;
 use Closure;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
-use org\bovigo\vfs\vfsStream;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 /**
- * Class SqliteLoginThrottleTest
+ * Class PostgresLoginThrottleTest
  */
-final class SqliteLoginThrottleTest extends TestCase
+final class PostgresLoginThrottleTest extends TestCase
 {
     /**
      * Counts a private bucket after pruning expired entries and charges only admitted work
@@ -51,13 +50,7 @@ final class SqliteLoginThrottleTest extends TestCase
             'bucket' => $bucket, 'at' => 2000
         ]);
         $db->expects(self::once())->method('close');
-        $root = vfsStream::setup('account', 0700, ['admission.sqlite' => 'virtual placeholder']);
-        $throttle = SqliteLoginThrottle::forPreparedFile(
-            $root->url().'/admission.sqlite',
-            $key,
-            $clock,
-            static fn (): Connection => $db
-        );
+        $throttle = new PostgresLoginThrottle(static fn (): Connection => $db, $key, $clock);
 
         $admitted = $identity === 'endpoint:sign-in'
             ? $throttle->allowsEndpoint('sign-in') : $throttle->allows(EmailAddress::fromString('Applicant@Example.test'));
@@ -79,44 +72,6 @@ final class SqliteLoginThrottleTest extends TestCase
     }
 
     /**
-     * Does not create a database from a request if the setup step has not run
-     */
-    public function testMissingPreparedFileDoesNotOpenADriver(): void
-    {
-        $path = vfsStream::setup('account')->url().'/admission.sqlite';
-        $clock = $this->createStub(Clock::class);
-        $throttle = SqliteLoginThrottle::forPreparedFile(
-            $path,
-            str_repeat('k', 32),
-            $clock,
-            static fn (): never => self::fail('A request cannot open missing storage.')
-        );
-        $this->expectExceptionMessage('Account admission has not been prepared.');
-
-        $throttle->allowsEndpoint('sign-in');
-    }
-
-    /**
-     * Releases the setup connection even if schema preparation fails
-     */
-    public function testPreparationClosesConnectionOnIndexFailure(): void
-    {
-        $path = vfsStream::setup('account')->url().'/admission.sqlite';
-        $connection = $this->createMock(Connection::class);
-        $connection->method('executeStatement')->willReturnCallback(static function (string $sql): int {
-            if (str_starts_with($sql, 'CREATE INDEX')) {
-                throw new RuntimeException('Schema write refused.');
-            }
-
-            return 0;
-        });
-        $connection->expects(self::once())->method('close');
-        $this->expectExceptionMessage('Schema write refused.');
-
-        SqliteLoginThrottle::prepare($path, static fn (): Connection => $connection);
-    }
-
-    /**
      * Denies admission on invalid storage evidence and releases the connection
      */
     public function testInvalidCountCannotAdmitWork(): void
@@ -128,7 +83,7 @@ final class SqliteLoginThrottleTest extends TestCase
         $db->method('fetchOne')->willReturn(false);
         $db->expects(self::never())->method('insert');
         $db->expects(self::once())->method('close');
-        $throttle = new SqliteLoginThrottle(static fn (): Connection => $db, str_repeat('k', 32), $clock);
+        $throttle = new PostgresLoginThrottle(static fn (): Connection => $db, str_repeat('k', 32), $clock);
         $this->expectExceptionMessage('Account admission returned an invalid count.');
         $this->expectException(RuntimeException::class);
 

@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace Tests\Integration;
 
 use App\Adapter\Mail\Account\InvitationMail;
-use App\Adapter\Persistence\Account\AccountDatabase;
 use App\Adapter\Persistence\Account\CapturedInvitationMail;
 use App\Adapter\Persistence\Account\SodiumInvitationCipher;
-use App\Adapter\Persistence\Account\SqliteAccountUnitOfWork;
-use App\Adapter\Persistence\Account\SqliteActivationGrants;
+use App\Adapter\Persistence\Account\PostgresAccountUnitOfWork;
+use App\Adapter\Persistence\Account\PostgresActivationGrants;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\DeliverUserInvitationHandler;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryInvocation;
@@ -27,12 +26,11 @@ use Fight\Common\Adapter\Messaging\Command\Sync\RoutingCommandBus;
 use Fight\Common\Adapter\Messaging\Event\Sync\ServiceAwareEventDispatcher;
 use Fight\Common\Application\Service\Container;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
-use PHPUnit\Framework\TestCase;
 
 /**
- * Class SqliteInvitationDeliveryTest
+ * Class PostgresInvitationDeliveryTest
  */
-final class SqliteInvitationDeliveryTest extends TestCase
+final class PostgresInvitationDeliveryTest extends PostgresTestCase
 {
     private string $directory;
 
@@ -60,6 +58,7 @@ final class SqliteInvitationDeliveryTest extends TestCase
         }
 
         rmdir($this->directory);
+        parent::tearDown();
     }
 
     /**
@@ -67,11 +66,10 @@ final class SqliteInvitationDeliveryTest extends TestCase
      */
     public function testDeliveryFailureLeavesOneRecoverableInvitation(): void
     {
-        $database = new AccountDatabase($this->directory.'/account.sqlite');
-        $database->prepare(dirname(__DIR__, 2).'/migrations/001-account-sessions.sql');
+        $database = $this->postgres();
         $connection = $database->open();
-        $unit = new SqliteAccountUnitOfWork($connection);
-        $grants = new SqliteActivationGrants($connection);
+        $unit = new PostgresAccountUnitOfWork($connection);
+        $grants = new PostgresActivationGrants($connection);
         $cipher = new SodiumInvitationCipher(random_bytes(32));
         $clock = new class(new DateTimeImmutable('2030-01-02T12:00:00.011223+04:00')) implements Clock {
             public function __construct(public DateTimeImmutable $at)
@@ -117,7 +115,7 @@ final class SqliteInvitationDeliveryTest extends TestCase
 
         $bus->execute($command);
         self::assertSame([], glob($mail.'/*.eml'));
-        $reader = new SqliteActivationGrants($database->open());
+        $reader = new PostgresActivationGrants($database->open());
         $retry = $reader->getByDeliveryId($delivery);
         self::assertSame(CredentialDeliveryStatus::RETRY_PENDING, $retry?->getDelivery()->getStatus());
         self::assertTrue($retry?->getDelivery()->hasRecoverableMaterial());

@@ -2,13 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Adapter\Persistence\Account\AccountDatabase;
 use App\Adapter\Persistence\Account\AccountSettings;
 use App\Adapter\Persistence\Account\RandomRefreshCredential;
-use App\Adapter\Persistence\Account\SqliteAccountUnitOfWork;
-use App\Adapter\Persistence\Account\SqliteActivationGrants;
-use App\Adapter\Persistence\Account\SqliteLoginThrottle;
-use App\Adapter\Persistence\Account\SqliteRefreshSessions;
-use App\Adapter\Persistence\Account\SqliteUsers;
+use App\Adapter\Persistence\Account\PostgresAccountUnitOfWork;
+use App\Adapter\Persistence\Account\PostgresActivationGrants;
+use App\Adapter\Persistence\Account\PostgresLoginThrottle;
+use App\Adapter\Persistence\Account\PostgresRefreshSessions;
+use App\Adapter\Persistence\Account\PostgresUsers;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\RefreshCredentialGenerator;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\SessionRevocationService;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\SessionLifecycle;
@@ -30,8 +31,8 @@ return static function (Container $container): void {
     )));
     $container->set('account.jwt_decoder', static fn (Container $c): JwtDecoder =>
         new JwtDecoder($c->get('account.jwt_key')));
-    $container->set(SqliteLoginThrottle::class, static fn (Container $c): SqliteLoginThrottle => SqliteLoginThrottle::forPreparedFile(
-        $c['account.private_dir'].'/admission.sqlite',
+    $container->set(PostgresLoginThrottle::class, static fn (Container $c): PostgresLoginThrottle => new PostgresLoginThrottle(
+        $c->get(AccountDatabase::class)->open(...),
         hash_hkdf('sha256', $c->get(AccountSettings::class)->tokenKey, 32, 'slim/account/admission/v1'),
         $c->get(Clock::class)
     ));
@@ -50,11 +51,11 @@ return static function (Container $container): void {
         $c->get(AuthenticationTokenPolicy::class)
     ));
     $container->set(UserAuthentication::class, static fn (Container $c): UserAuthentication => new UserAuthentication(
-        $c->get(SqliteUsers::class),
-        $c->get(SqliteActivationGrants::class),
-        $c->get(SqliteAccountUnitOfWork::class),
+        $c->get(PostgresUsers::class),
+        $c->get(PostgresActivationGrants::class),
+        $c->get(PostgresAccountUnitOfWork::class),
         $c->get(Clock::class),
-        $c->get(SqliteLoginThrottle::class),
+        $c->get(PostgresLoginThrottle::class),
         $c->get(RefreshCredentialGenerator::class),
         $c->get(PasswordHasher::class),
         $c->get(PasswordValidator::class),
@@ -63,10 +64,10 @@ return static function (Container $container): void {
         $c->get(EventDispatcher::class)
     ));
     $container->set(SessionLifecycle::class, static fn (Container $c): SessionLifecycle => new SessionLifecycle(
-        $c->get(SqliteUsers::class),
-        $c->get(SqliteRefreshSessions::class),
-        new SessionRevocationService($c->get(SqliteRefreshSessions::class)),
-        $c->get(SqliteAccountUnitOfWork::class),
+        $c->get(PostgresUsers::class),
+        $c->get(PostgresRefreshSessions::class),
+        new SessionRevocationService($c->get(PostgresRefreshSessions::class)),
+        $c->get(PostgresAccountUnitOfWork::class),
         $c->get(Clock::class),
         $c->get(RefreshCredentialGenerator::class),
         $c->get(TokenIssuer::class),

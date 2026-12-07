@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Adapter\Persistence;
 
-use App\Adapter\Persistence\Account\SqliteRefreshSessions;
+use App\Adapter\Persistence\Account\PostgresRefreshSessions;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
@@ -18,9 +18,9 @@ use PHPUnit\Framework\TestCase;
 use UnexpectedValueException;
 
 /**
- * Class SqliteRefreshAuthorityTest
+ * Class PostgresRefreshAuthorityTest
  */
-final class SqliteRefreshAuthorityTest extends TestCase
+final class PostgresRefreshAuthorityTest extends TestCase
 {
     private const string USER = '1a000000-0000-4000-8000-000000000001';
     private const string SESSION = '1a000000-0000-4000-8000-000000000002';
@@ -57,7 +57,7 @@ final class SqliteRefreshAuthorityTest extends TestCase
                 'session_id' => self::SESSION, 'revision' => 1, 'digest' => $digest
             ]);
 
-        self::assertSame($affected === 1, new SqliteRefreshSessions($connection)->replace($before, $after));
+        self::assertSame($affected === 1, new PostgresRefreshSessions($connection)->replace($before, $after));
     }
 
     /**
@@ -82,7 +82,7 @@ final class SqliteRefreshAuthorityTest extends TestCase
         $connection->method('isTransactionActive')->willReturn(true);
         $connection->expects(self::never())->method('update');
 
-        self::assertFalse(new SqliteRefreshSessions($connection)->replace($session, $session));
+        self::assertFalse(new PostgresRefreshSessions($connection)->replace($session, $session));
     }
 
     /**
@@ -95,7 +95,7 @@ final class SqliteRefreshAuthorityTest extends TestCase
         $connection->expects(self::never())->method('insert');
         $this->expectException(LogicException::class);
 
-        new SqliteRefreshSessions($connection)->add($this->session()->revoke());
+        new PostgresRefreshSessions($connection)->add($this->session()->revoke());
     }
 
     /**
@@ -109,7 +109,7 @@ final class SqliteRefreshAuthorityTest extends TestCase
         $this->expectExceptionMessage('Account session writes require a transaction.');
         $this->expectException(LogicException::class);
 
-        new SqliteRefreshSessions($connection)->add($this->session());
+        new PostgresRefreshSessions($connection)->add($this->session());
     }
 
     /**
@@ -124,7 +124,7 @@ final class SqliteRefreshAuthorityTest extends TestCase
         $connection = $this->createStub(Connection::class);
         $connection->method('fetchAllAssociative')->willReturn([$expired, $current]);
 
-        $page = new SqliteRefreshSessions($connection)->getByUserId(
+        $page = new PostgresRefreshSessions($connection)->getByUserId(
             UserId::fromString(self::USER),
             new DateTimeImmutable('2030-01-01T00:05:00Z'),
             new Pagination(1, 10)
@@ -145,7 +145,7 @@ final class SqliteRefreshAuthorityTest extends TestCase
                 'history' => json_encode([$old->digest()], JSON_THROW_ON_ERROR), 'revision' => 1,
                 'last_activity_at' => '2030-01-01T00:01:00Z'
             ]) : false);
-        $repository = new SqliteRefreshSessions($connection);
+        $repository = new PostgresRefreshSessions($connection);
 
         $restored = $repository->getByUsedCredential($old);
 
@@ -165,7 +165,7 @@ final class SqliteRefreshAuthorityTest extends TestCase
         $connection->method('fetchAssociative')->willReturn(array_replace($this->row(), [$column => $value]));
         $this->expectException(UnexpectedValueException::class);
 
-        new SqliteRefreshSessions($connection)->getById(RefreshSessionId::fromString(self::SESSION));
+        new PostgresRefreshSessions($connection)->getById(RefreshSessionId::fromString(self::SESSION));
     }
 
     /**

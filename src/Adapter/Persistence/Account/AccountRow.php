@@ -11,7 +11,7 @@ use UnexpectedValueException;
 /**
  * Class AccountRow
  *
- * Reads exact SQLite values without silently coercing invalid persisted authority.
+ * Reads exact PostgreSQL values without silently coercing invalid persisted authority.
  */
 final readonly class AccountRow
 {

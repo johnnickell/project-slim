@@ -18,6 +18,36 @@ services:
     ports: ["127.0.0.1:${PROJECT_SLIM_HTTP_PORT:-0}:8080"]
     volumes: [".:/app"]
 
+  postgres:
+    image: postgres:17.12-bookworm@sha256:40865bc877a289da75963d97d72b59633f639fc5af7a4e856bfa3714cae5b536
+    profiles: [local-account]
+    environment:
+      POSTGRES_DB: slim_account
+      POSTGRES_USER: slim_account
+      POSTGRES_PASSWORD: ${PROJECT_SLIM_POSTGRES_PASSWORD:-}
+    healthcheck:
+      test: [CMD, pg_isready, -U, slim_account, -d, slim_account]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes: ["account_database:/var/lib/postgresql/data"]
+
+  postgres_test:
+    image: postgres:17.12-bookworm@sha256:40865bc877a289da75963d97d72b59633f639fc5af7a4e856bfa3714cae5b536
+    environment:
+      POSTGRES_DB: slim_test
+      POSTGRES_USER: slim_test
+      POSTGRES_PASSWORD: fixture-only
+    healthcheck:
+      test: [CMD, pg_isready, -U, slim_test, -d, slim_test]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    tmpfs: [/var/lib/postgresql/data]
+
+volumes:
+  account_database:
+
 networks:
   default:
     labels:

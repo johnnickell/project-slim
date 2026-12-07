@@ -6,14 +6,12 @@ namespace Tests\Integration;
 
 use App\Adapter\Persistence\Account\AccountDatabase;
 use App\Adapter\Persistence\Account\AccountSettings;
-use App\Adapter\Persistence\Account\SqliteLoginThrottle;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Service\Container;
-use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Slim\App;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -22,7 +20,7 @@ use Slim\Psr7\Factory\StreamFactory;
 /**
  * Class OwnedSessionsTest
  */
-final class OwnedSessionsTest extends TestCase
+final class OwnedSessionsTest extends PostgresTestCase
 {
     private const string ORIGIN = 'https://preview.example.test';
     private string $directory;
@@ -46,6 +44,7 @@ final class OwnedSessionsTest extends TestCase
         }
 
         rmdir($this->directory);
+        parent::tearDown();
     }
 
     /**
@@ -53,16 +52,14 @@ final class OwnedSessionsTest extends TestCase
      */
     public function testOwnSessionContract(): void
     {
-        $path = $this->directory.'/test.sqlite';
-        new AccountDatabase($path)->prepare(dirname(__DIR__, 2).'/migrations/001-account-sessions.sql');
+        $database = $this->postgres();
         AccountSettings::prepare($this->directory, self::ORIGIN);
-        SqliteLoginThrottle::prepare($this->directory.'/admission.sqlite');
         $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
         $container = $app->getContainer();
         self::assertInstanceOf(Container::class, $container);
         $container['account.private_dir'] = $this->directory;
-        $container['account.database_url'] = 'sqlite:///'.$path;
-        $connection = $container->get('account.connection');
+        $container->set(AccountDatabase::class, static fn (): AccountDatabase => $database);
+        $connection = $container->get(Connection::class);
         $owner = UserId::generate()->toString();
         $other = UserId::generate()->toString();
         $password = bin2hex(random_bytes(24));

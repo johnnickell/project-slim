@@ -8,8 +8,8 @@ use App\Adapter\Http\Account\OwnSessionActionSecurity;
 use App\Adapter\Http\Account\OwnedSessionsResponder;
 use App\Adapter\Http\Account\RevokeOwnedSessionAction;
 use App\Adapter\Persistence\Account\CurrentAccountPrincipal;
-use App\Adapter\Persistence\Account\SqliteAccountUnitOfWork;
-use App\Adapter\Persistence\Account\SqliteRefreshSessions;
+use App\Adapter\Persistence\Account\PostgresAccountUnitOfWork;
+use App\Adapter\Persistence\Account\PostgresRefreshSessions;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\CommandHandler\RevokeSessionHandler;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\QueryHandler\ListActiveSessionsHandler;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\SessionAdministrationAuthorization;
@@ -36,12 +36,12 @@ return static function (Container $services): void {
     $services->set(OwnSessionActionSecurity::class, static fn (Container $container): OwnSessionActionSecurity =>
         new OwnSessionActionSecurity($container->get(CurrentAccountPrincipal::class)));
     $services->set(ListActiveSessionsHandler::class, static fn (Container $container): ListActiveSessionsHandler =>
-        new ListActiveSessionsHandler($container->get(SqliteRefreshSessions::class), $container->get(Clock::class), $selfOnly));
+        new ListActiveSessionsHandler($container->get(PostgresRefreshSessions::class), $container->get(Clock::class), $selfOnly));
     $services->set(RevokeSessionHandler::class, static fn (Container $container): RevokeSessionHandler => new RevokeSessionHandler(
-        $container->get(SqliteRefreshSessions::class),
+        $container->get(PostgresRefreshSessions::class),
         $container->get(Clock::class),
         $selfOnly,
-        $container->get(SqliteAccountUnitOfWork::class),
+        $container->get(PostgresAccountUnitOfWork::class),
         $container->get(EventDispatcher::class)
     ));
     $services->set(ListOwnedSessionsAction::class, static function (Container $container): ListOwnedSessionsAction {
