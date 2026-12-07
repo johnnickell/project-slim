@@ -101,7 +101,8 @@ worktree test isolation, and ingress integration. No available next decision is 
 - WF-003 owns Action and Responder namespaces and signatures, CQRS dispatch seams, validation mechanics, JSend and
   error schemas, the exact `/api/v1/access` route shape, operation naming, and one-pass OpenAPI generation/drift.
 - WF-004 owns Doctrine mappings, repository mechanics, migration topology, transaction and audit atomicity,
-  MySQL certification, managed-policy reconciliation, and administrator bootstrap details.
+  PostgreSQL verification, managed-policy reconciliation, and administrator bootstrap details. The shipped account
+  migration is scoped separately in [TASK-00031](../tasks/00031-TASK.md).
 - WF-005 owns JWT algorithms and claims, key rotation, access and refresh lifetimes, cookie attributes, CSRF and
   origin policy, throttling values, credential rules, startup restoration, logout, and revocation semantics.
 - WF-006 owns the exact User and Agent principal model, role and permission catalog, managed-policy ownership,

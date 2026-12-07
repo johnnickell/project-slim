@@ -19,8 +19,7 @@ portable verification, managed policy, and a safe first-administrator bootstrap?
   behavior.
 - Define migration ownership, generation, review, execution, rollback expectations, and schema validation.
 - Settle transaction boundaries so state changes and audit records are atomic, including failure behavior.
-- Define meaningful MySQL verification for migrations, mapping, locking, uniqueness, and concurrency; no PostgreSQL
-  lane or abstraction requirement belongs in this starter family.
+- Define meaningful PostgreSQL verification for migrations, mapping, locking, uniqueness, and concurrency.
 - Define convergent managed-policy reconciliation that preserves unrelated authored records and fails safely on
   collisions.
 - Define an invitation-led administrator bootstrap with repeatability, secret handling, and operator evidence.
@@ -33,4 +32,6 @@ self-registration. Exact mappings and mechanics remain fog until closure.
 
 ## Resolution
 
-Open.
+Open. The maintainer selected PostgreSQL for Slim, using Fight Agent OS as the reference. This supersedes the earlier
+MySQL-only direction. [TASK-00031](../../tasks/00031-TASK.md) owns migration of the shipped account slice; the broader
+mapping, policy, audit and bootstrap decisions above remain open.

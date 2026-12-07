@@ -14,7 +14,7 @@ production deployment readiness?
 
 ## Must decide
 
-- Settle the responsibilities and process topology for Nginx, PHP-FPM, PHP-CLI workers, MySQL, Redis, Mercure, and
+- Settle the responsibilities and process topology for Nginx, PHP-FPM, PHP-CLI workers, PostgreSQL, Redis, Mercure, and
   Cron-triggered scheduling.
 - Define health checks, startup dependencies, restart expectations, persistent and ephemeral volumes, and local
   network boundaries.
@@ -48,7 +48,7 @@ remains explicit through Composer. Lifecycle checks refuse foreign project resou
 There are currently no persistent volumes or shared-resource attachments. The transitional build remains unchanged
 until TASK-00009; the future running-service gate is not claimed here.
 
-These choices do not settle shared MySQL/Redis ownership, database/test-data isolation, HTTPS/ingress, health probes,
+These choices do not settle shared database or Redis ownership, database/test-data isolation, HTTPS/ingress, health probes,
 workers, scheduling, realtime, secrets or the full application's environment contract. In particular, checkout-level
 isolation of today's stateless service does not decide full per-worktree infrastructure duplication. This ticket
 remains **Open and paused** at the same external gate.
@@ -56,8 +56,9 @@ remains **Open and paused** at the same external gate.
 ### Settled direction
 
 - Normal `./bin/up` should make the complete application runtime available rather than require feature profiles
-  for workers, scheduling, or realtime. Nginx, PHP-FPM, PHP-CLI worker, scheduler, MySQL, Redis, and Mercure have
-  separate roles. This does not require a separate instance of every resource per worktree or authorize Slim
+  for workers, scheduling, or realtime. Nginx, PHP-FPM, PHP-CLI worker, scheduler, PostgreSQL, Redis, and Mercure have
+  separate roles. [WF-004](WF-004-doctrine-persistence-and-bootstrap-contract.md) records the PostgreSQL choice that
+  supersedes MySQL. This does not require a separate instance of every resource per worktree or authorize Slim
   to start or stop shared infrastructure. Developer dashboards are optional; one-off CLI helpers need no
   permanently running helper container.
 - Browser access uses HTTPS through the planned shared custom-domain ingress. Application services stay on

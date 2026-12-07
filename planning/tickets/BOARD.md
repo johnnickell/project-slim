@@ -26,7 +26,7 @@ Requirements are not executable work; see the [requirement index](README.md). [M
 | --- | --- | --- | --- |
 | Needs Info / Human Action | [TASK-00013 — Prepare Fight Common 2.0 Migration](../tasks/00013-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00030 — Make Slim account storage and delivery configurable across environments](../tasks/00030-TASK.md) | needs-triage | — |
-| Ready Frontier | [TASK-00022 — Publish authorized catalog reads and the Permissions page](../tasks/00022-TASK.md) | ready-for-agent | — |
+| Ready Frontier | [TASK-00031 — Migrate Slim account persistence to PostgreSQL](../tasks/00031-TASK.md) | ready-for-agent | — |
 <!-- planning:next:end -->
 
 ## Now
@@ -137,6 +137,7 @@ Completed edges remain history, not blockers. Readiness never grants execution a
 <!-- planning:ready:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
+| 1 | [TASK-00031 — Migrate Slim account persistence to PostgreSQL](../tasks/00031-TASK.md) | Standalone chore | ready-for-agent | [TASK-00021](../tasks/00021-TASK.md) | — | live |
 | — | [TASK-00022 — Publish authorized catalog reads and the Permissions page](../tasks/00022-TASK.md) | [TICKET-00017](00017-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | — | live |
 | — | [TASK-00024 — Browse the Users directory](../tasks/00024-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | — | live |
 <!-- planning:ready:end -->
