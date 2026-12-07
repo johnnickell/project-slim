@@ -18,7 +18,7 @@ use SensitiveParameter;
  */
 final readonly class AccountDatabase
 {
-    private const int SCHEMA = 1;
+    private const int SCHEMA = 2;
 
     /**
      * Constructs AccountDatabase
@@ -116,7 +116,7 @@ final readonly class AccountDatabase
     }
 
     /**
-     * Applies the first account migration once
+     * Applies the initial account schema and any pending password reset migration
      */
     public function prepare(string $migration): void
     {
@@ -137,13 +137,17 @@ final readonly class AccountDatabase
                     return;
                 }
 
-                if ($version !== 0) {
+                if ($version !== 0 && $version !== 1) {
                     throw new RuntimeException('Account storage schema does not match this checkout.');
                 }
 
-                // DBAL executeStatement can use a prepared statement; PDO::exec applies the whole migration script.
+                // PDO::exec applies each whole migration script on the same fenced connection.
                 $native = $connection->getNativeConnection();
-                if (!$native instanceof PDO || $native->exec($sql) === false) {
+                $reset = file_get_contents(dirname(__DIR__, 4).'/migrations/002-password-reset.sql');
+                if (
+                    !$native instanceof PDO || $reset === false
+                    || ($version === 0 && $native->exec($sql) === false) || $native->exec($reset) === false
+                ) {
                     throw new RuntimeException('Account migration failed.');
                 }
 

@@ -29,6 +29,25 @@ final readonly class AccountInput implements MiddlewareInterface
     }
 
     /**
+     * Extracts one bounded bearer credential without accepting alternate transport
+     */
+    public static function bearer(ServerRequestInterface $request): string
+    {
+        $authorization = $request->getHeader('Authorization');
+        if (
+            count($authorization) !== 1 || strlen($authorization[0]) > 2055 || preg_match(
+                '/\ABearer ([a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+)\z/',
+                $authorization[0],
+                $matches
+            ) !== 1
+        ) {
+            throw new \Fight\Common\Application\Error\Exception\AuthenticationRequired();
+        }
+
+        return $matches[1];
+    }
+
+    /**
      * @inheritDoc
      */
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface

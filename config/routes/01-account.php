@@ -5,11 +5,14 @@ declare(strict_types=1);
 use App\Adapter\Http\Account\AccountForm;
 use App\Adapter\Http\Account\AccountInput;
 use App\Adapter\Http\Account\ActivateAction;
+use App\Adapter\Http\Account\ChangePasswordAction;
+use App\Adapter\Http\Account\CompletePasswordResetAction;
 use App\Adapter\Http\Account\CsrfAction;
 use App\Adapter\Http\Account\CurrentPrincipalAction;
 use App\Adapter\Http\Account\LoginAction;
 use App\Adapter\Http\Account\LogoutAction;
 use App\Adapter\Http\Account\RefreshAction;
+use App\Adapter\Http\Account\RequestPasswordResetAction;
 use App\Adapter\Http\Account\ValidationAction;
 use Slim\App;
 
@@ -21,10 +24,13 @@ foreach ([
     'activate' => [ActivateAction::class, AccountForm::ACTIVATION],
     'login'    => [LoginAction::class, AccountForm::LOGIN],
     'refresh'  => [RefreshAction::class, AccountForm::SESSION],
-    'logout'   => [LogoutAction::class, AccountForm::SESSION]
+    'logout'   => [LogoutAction::class, AccountForm::SESSION],
+    'password-reset' => [RequestPasswordResetAction::class, AccountForm::RESET_REQUEST],
+    'password-reset/complete' => [CompletePasswordResetAction::class, AccountForm::RESET_COMPLETION],
+    'password/change' => [ChangePasswordAction::class, AccountForm::PASSWORD_CHANGE]
 ] as $operation => [$action, $form]) {
     $app->post('/api/v1/auth/'.$operation, $action.':handle')
-        ->setName('api.v1.auth.'.$operation)
+        ->setName('api.v1.auth.'.str_replace('/', '.', $operation))
         ->add('account.guard.'.$operation)
         ->add(new AccountInput($form));
 }

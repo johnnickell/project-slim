@@ -23,7 +23,8 @@ final readonly class AccountMutationGuard implements MiddlewareInterface
     public function __construct(
         private BrowserCsrf $csrf,
         private SqliteLoginThrottle $throttle,
-        private string $operation
+        private string $operation,
+        private bool $requiresCsrf = true
     ) {
     }
 
@@ -32,7 +33,10 @@ final readonly class AccountMutationGuard implements MiddlewareInterface
      */
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        if (!is_array($request->getAttribute(AccountInput::class)) || !$this->csrf->accepts($request)) {
+        if (
+            !is_array($request->getAttribute(AccountInput::class))
+            || ($this->requiresCsrf && !$this->csrf->accepts($request))
+        ) {
             throw SafeHttpFailure::fromNative(403);
         }
 

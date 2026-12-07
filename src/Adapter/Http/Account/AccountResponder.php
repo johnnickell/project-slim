@@ -90,6 +90,14 @@ final readonly class AccountResponder
             $response = $this->responses->fromEnvelope($body, $status, $headers);
         }
 
+        return $this->clearCookies($response);
+    }
+
+    /**
+     * Clears only this host's refresh and nonce cookies
+     */
+    public function clearCookies(ResponseInterface $response): ResponseInterface
+    {
         return $response->withAddedHeader('Set-Cookie', AccountCookies::header(AccountCookies::REFRESH, '', 0))
             ->withAddedHeader('Set-Cookie', AccountCookies::header(AccountCookies::NONCE, '', 0));
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Adapter\Persistence\Account;
 
 use Doctrine\DBAL\Connection;
+use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\Service\PasswordResetRevocationService;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
 use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
@@ -32,7 +33,8 @@ final readonly class SqliteUsers implements UserRepository
     public function __construct(
         private Connection $connection,
         private SqliteFirstAdminRole $roles,
-        private SqliteRefreshSessions $sessions
+        private SqliteRefreshSessions $sessions,
+        private ?SqlitePasswordResetGrants $resetGrants = null
     ) {
     }
 
@@ -190,7 +192,11 @@ final readonly class SqliteUsers implements UserRepository
      */
     public function validateRecoveryAuthority(User $expected): bool
     {
-        throw self::outsideScope();
+        $this->requireTransaction();
+        $current = $this->getById($expected->getId());
+
+        return $current !== null && $current->getState() === UserState::ACTIVE
+            && $this->row($current) === $this->row($expected);
     }
 
     /**
@@ -198,7 +204,28 @@ final readonly class SqliteUsers implements UserRepository
      */
     public function replaceAuthenticationAuthority(User $expected, User $replacement): bool
     {
-        throw self::outsideScope();
+        if (!$this->validateRecoveryAuthority($expected) || ($hash = $replacement->getPasswordHash()) === null) {
+            return false;
+        }
+
+        // Both password operations use the same persistence transition; their distinct events belong to the package.
+        $successor = clone $expected;
+        $successor->changePassword($hash, $replacement->getUpdatedAt());
+        $after = $this->row($replacement);
+        if ($after !== $this->row($successor)) {
+            return false;
+        }
+
+        return $this->connection->transactional(function () use ($expected, $replacement, $after): bool {
+            if ($this->connection->update('account_user', $after, ['id' => $expected->getId()->toString()]) !== 1) {
+                return false;
+            }
+
+            $grants = $this->resetGrants ?? new SqlitePasswordResetGrants($this->connection);
+            new PasswordResetRevocationService($grants)->revokeFor($expected->getId(), $replacement->getUpdatedAt());
+
+            return true;
+        });
     }
 
     /**

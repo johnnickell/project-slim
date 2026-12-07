@@ -13,6 +13,7 @@ use App\Adapter\Persistence\Account\SqliteAccountUnitOfWork;
 use App\Adapter\Persistence\Account\SqliteActivationGrants;
 use App\Adapter\Persistence\Account\SqliteFirstAdminClaim;
 use App\Adapter\Persistence\Account\SqliteFirstAdminRole;
+use App\Adapter\Persistence\Account\SqlitePasswordResetGrants;
 use App\Adapter\Persistence\Account\SqliteRefreshSessions;
 use App\Adapter\Persistence\Account\SqliteUsers;
 use App\Application\Account\InviteFirstAdmin;
@@ -41,10 +42,13 @@ return static function (Container $container): void {
         new SqliteRefreshSessions($c->get('account.connection')));
     $container->set(SqliteFirstAdminRole::class, static fn (Container $c): SqliteFirstAdminRole =>
         new SqliteFirstAdminRole($c->get('account.connection')));
+    $container->set(SqlitePasswordResetGrants::class, static fn (Container $c): SqlitePasswordResetGrants =>
+        new SqlitePasswordResetGrants($c->get('account.connection')));
     $container->set(SqliteUsers::class, static fn (Container $c): SqliteUsers => new SqliteUsers(
         $c->get('account.connection'),
         $c->get(SqliteFirstAdminRole::class),
-        $c->get(SqliteRefreshSessions::class)
+        $c->get(SqliteRefreshSessions::class),
+        $c->get(SqlitePasswordResetGrants::class)
     ));
     $container->set(SodiumInvitationCipher::class, static fn (Container $c): SodiumInvitationCipher =>
         new SodiumInvitationCipher($c->get(AccountSettings::class)->deliveryKey));

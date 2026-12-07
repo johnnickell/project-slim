@@ -162,7 +162,7 @@ final class AccountResponseTest extends TestCase
     }
 
     /**
-     * Supplies the two forms and their public fields
+     * Supplies the browser forms and their public fields
      *
      * @return iterable<string, array{string, list<string>}>
      */
@@ -170,6 +170,9 @@ final class AccountResponseTest extends TestCase
     {
         yield 'login' => ['login', ['email', 'password']];
         yield 'activation' => ['invitation_activation', ['password', 'password_confirmation']];
+        yield 'request reset' => ['password_reset_request', ['email']];
+        yield 'complete reset' => ['password_reset_completion', ['password', 'password_confirmation']];
+        yield 'change password' => ['password_change', ['current_password', 'password', 'password_confirmation']];
     }
 
     /**

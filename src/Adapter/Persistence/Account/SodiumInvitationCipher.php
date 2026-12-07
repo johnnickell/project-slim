@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Adapter\Persistence\Account;
 
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\InvitationDeliveryCipher;
+use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\Service\PasswordResetDeliveryCipher;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\EncryptedCredentialMaterial;
 use RuntimeException;
 use SensitiveParameter;
@@ -13,9 +14,9 @@ use SensitiveParameterValue;
 /**
  * Class SodiumInvitationCipher
  *
- * Retains authenticated, recoverable invitation material under the checkout's delivery key.
+ * Protects recoverable account mail credential material under a purpose-specific key.
  */
-final readonly class SodiumInvitationCipher implements InvitationDeliveryCipher
+final readonly class SodiumInvitationCipher implements InvitationDeliveryCipher, PasswordResetDeliveryCipher
 {
     private SensitiveParameterValue $key;
 

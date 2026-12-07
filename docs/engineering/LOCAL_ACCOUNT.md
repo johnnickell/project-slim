@@ -1,6 +1,6 @@
-# Configure accounts and invite the first administrator
+# Configure local accounts and manage passwords
 
-First-admin setup, activation and sign-in are normal Slim capabilities. The application reads process settings;
+First-admin setup, activation, sign-in, password reset and password change are normal Slim capabilities. The application reads process settings;
 there is no environment-name switch for the CLI or routes. Use the same values for preparation, the invitation
 CLI and HTTP. Account transport requires the exact configured HTTPS origin. Operations that use the account
 database require a working, migrated database. Seeing the account shell or receiving a CSRF proof does not
@@ -59,7 +59,18 @@ canonical address when delivery is due. It recovers the existing delivery rather
 another Role, or issuing another invitation. File capture is idempotent for the same delivery ID and message;
 SMTP acceptance does not prove inbox delivery, and an ambiguous SMTP failure can result in the same link arriving
 twice. A different address is refused. An expired or consumed invitation cannot activate an account; there is no
-public registration, resend, recovery or ongoing administration in this slice.
+public registration, invitation resend or ongoing administration in this slice.
+
+To reset an active account's password, open **Forgot your password?** on the sign-in page. With private capture
+configured, open the new `.eml` in the same sink used for invitations. Never copy its link to logs or command
+arguments. The link expires after one hour and only the latest eligible generation can be used. A successful
+reset does not sign you in. Use the new password on `/sign-in`. From the signed-in workspace choose **Change
+password** to change your own password. Either success retires all active sessions for that account.
+
+Rerun `scripts/prepare-account.php` for an existing version-1 account database. It adds reset storage in place,
+without changing existing users or sessions. Only file capture handles reset mail; SMTP remains invitation-only.
+A reset acknowledgment does not mean mail arrived. Capture failure is recorded on the committed delivery
+record; correct local setup and request a fresh link. This starter does not run a retry worker.
 
 ## Request and persistence boundaries
 
@@ -82,13 +93,19 @@ Trusted HTTPS -> Slim browser policy and exact transport -> safe Common failure 
 
 Refresh: recent stale -> 409, no credential or session change
          terminal stale -> 401, cookie clearing and containment of only the affected family
+Reset request: fenced grant issuance or replacement -> commit -> delivery worker -> private capture
+Reset completion: consumes the current grant, changes account authority and revokes active sessions -> commit
+Self change: live Bearer authority rechecked inside writer fence -> password change, reset cancellation and revocation -> commit
 GET /me: signed claims + live SQLite snapshot of User, session and Role -> safe view or 401
 ```
 
 This view describes [preparation](../../scripts/prepare-account.php), the [invitation CLI](../../scripts/invite-first-admin.php), [Application use case](../../src/Application/Account/InviteFirstAdmin.php),
 [SQLite transaction](../../src/Adapter/Persistence/Account/SqliteAccountUnitOfWork.php),
 [Slim pipeline](../../config/middleware.php), [browser policy](../../src/Adapter/Http/Account/AccountApiBoundary.php),
-[refresh Action](../../src/Adapter/Http/Account/RefreshAction.php) and
+[refresh Action](../../src/Adapter/Http/Account/RefreshAction.php),
+[change Action](../../src/Adapter/Http/Account/ChangePasswordAction.php),
+[password composition](../../config/application/account-passwords.php),
+[recovery storage](../../src/Adapter/Persistence/Account/SqlitePasswordResetGrants.php), and
 [live principal reader](../../src/Adapter/Persistence/Account/CurrentAccountPrincipal.php) at this document's revision.
 
 The existing private Compose TLS gateway validates Host and SNI and connects to a Unix socket; its checkout relay
@@ -104,9 +121,12 @@ purpose-keyed digests, not addresses. Do not treat relay peers as production cli
 The HTTPS shell adds `data-account-schema="2"` at the root. [Slim's client](../../client/src/main.tsx) consumes the
 released `@fight-systems/react-foundation` **0.1.0** public `/account`, `/controls` and `/styles.css` exports. Activation
 intake uses the package's one-time fragment capture before theme or React setup and removes the fragment from
-browser history. The server never receives the mail fragment in a navigation request. Loopback HTTP readiness does
+browser history. Reset completion uses the corresponding public `captureReset`/`takeReset` exports on
+`/reset-password/complete` and also removes later fragments without reactivating the form. The server never
+receives the mail fragment in a navigation request. Loopback HTTP readiness does
 not load account settings. If account transport admission rejects the configured settings or storage paths, the HTTPS
-root remains public, `/activate` and `/sign-in` return `404`, and the account API returns a safe, no-store `403`.
+root stays public; `/activate`, `/sign-in` and the password pages return `404`. The account API returns a safe,
+no-store `403`.
 
 The transport checks can accept a selected file that later fails to open or does not have the required schema.
 The shell can enable account boot, and `GET /api/v1/auth/csrf` can issue a proof without opening the account database.
@@ -124,15 +144,22 @@ same-origin browsing and resource access. This local policy does not set HSTS.
 | Method and path | Admitted input | Success `data` and effects |
 | --- | --- | --- |
 | `GET /api/v1/auth/csrf` | Canonical preview; optional existing nonce cookie | `{proof, expires_at}`; sets a nonce cookie if absent. This proof is not authentication. |
-| `GET /api/v1/validations/{form}` | Only `login` and `invitation_activation` | `{schema_version, revision, form_name, fields}`; no delivery, token, or server-only fields. Unknown forms return `404`. |
+| `GET /api/v1/validations/{form}` | `login`, `invitation_activation`, `password_reset_request`, `password_reset_completion`, `password_change` | `{schema_version, revision, form_name, fields}`; no delivery, token, or server-only fields. Unknown forms return `404`. |
 | `POST /api/v1/auth/activate` | `{user_id, credential, password, password_confirmation}` | `{access_token, issued_at, expires_at}`; consumes the invitation, activates the User and creates a session in one transaction. |
 | `POST /api/v1/auth/login` | `{email, password, remember}`; `remember` is Boolean | Same access-token projection and a new refresh cookie. Wrong credentials and per-address throttling use the same refusal. |
 | `POST /api/v1/auth/refresh` | `{}` and the current refresh cookie | Same access-token projection and rotated refresh cookie. A concurrent refresh can return `409` without new credentials. |
 | `POST /api/v1/auth/logout` | `{}` and the current refresh cookie | `null`; revokes that session and clears its cookies, without signing out other server sessions. |
+| `POST /api/v1/auth/password-reset` | `{email}`, valid account email syntax | `{accepted: true}` for both known and unknown addresses; issues only for an eligible active account, with local post-commit capture. |
+| `POST /api/v1/auth/password-reset/complete` | `{user_id, credential, password, password_confirmation}` from the reset journey; matching new password fields | `{completed: true}`; consumes the one-time grant, revokes active sessions and creates none. Rejected or consumed credentials return a generic `401`. |
+| `POST /api/v1/auth/password/change` | Live `Authorization: Bearer <access JWT>` and `{current_password, password, password_confirmation}`; no target field | `{changed: true}`; changes the caller's password, cancels any outstanding reset, revokes active sessions and clears this browser's account cookies. A wrong current password returns a safe `400`; stale access returns `401`. |
 | `GET /api/v1/me` | `Authorization: Bearer <access JWT>` | `{user_id, email, roles, permissions}` from live persisted authority. The first Role has no permission catalog in this slice. |
 
-POST requires an exact same-origin `Origin`, JSON with the declared fields and scalar types, the current nonce
-cookie and a matching `X-CSRF-Proof`. Invalid admission has no access to the mutation. Invalid shape, unsupported
+All POSTs require an exact same-origin `Origin` and JSON containing only the declared fields and scalar types.
+Cookie and public-credential flows require the current nonce cookie and a matching `X-CSRF-Proof`, including
+both reset endpoints. The locked client's change flow sends a Bearer token from browser memory; this route
+requires that token and never uses a cookie as write authority. It does not need a cookie-derived CSRF proof.
+The password change verifies the caller's current password and rechecks live session authority under the same
+SQLite writer fence as the mutation. Invalid admission has no access to the mutation. Invalid shape, unsupported
 media and oversized bodies use safe `400`, `415` and `413`; Origin/CSRF denial uses `403`. Endpoint budgets use
 `429`; unavailable admission uses a safe `503`. Safe failures never include submitted data or diagnostics.
 
@@ -149,7 +176,8 @@ token cannot read the principal because `/me` checks live authority.
 [Composer's lock](../../composer.lock) selects Common **v1.5.1** (`c73690164a9f112dbf14d774c56a7c01519b88aa`)
 and AccessControl **v0.11.0** (`6258682512e2c8d76a3fa655dd633167bd8f55b6`). Slim uses Common's configured
 bus, transactional port, password/JWT adapters and safe HTTP policy; AccessControl supplies the aggregate transitions,
-activation delivery worker, synchronous `UserAuthentication`, `SessionLifecycle`, `TokenIssuer` and repository
+activation and reset delivery workers, synchronous `UserAuthentication`, `PasswordManagement`, `SessionLifecycle`,
+`TokenIssuer` and repository
 constraints. JWT signature verification alone is not admission: Slim checks access type, lifetime and live User,
 session and Role state. The [AccessControl integration guide](https://github.com/johnnickell/fight-access-control/blob/v0.11.0/docs/user-authentication.md)
 describes the coupled write and replay contracts. The first-access stores deliberately do not implement broader

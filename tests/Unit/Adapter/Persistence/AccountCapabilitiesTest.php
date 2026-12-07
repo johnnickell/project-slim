@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Persistence\Account\AccountClock;
+use App\Adapter\Persistence\Account\RandomPasswordResetCredential;
 use App\Adapter\Persistence\Account\RandomRefreshCredential;
 use App\Adapter\Persistence\Account\SqliteAccountUnitOfWork;
 use Doctrine\DBAL\Connection;
@@ -31,6 +32,17 @@ final class AccountCapabilitiesTest extends TestCase
         $credential = new RandomRefreshCredential()->generate();
 
         self::assertMatchesRegularExpression('/\A[0-9a-f]{64}\z/', $credential->toString());
+    }
+
+    /**
+     * Generates the expected opaque reset credential for one-time mail intake
+     */
+    public function testGeneratedResetCredentialsHaveTheExpectedEncoding(): void
+    {
+        $generator = new RandomPasswordResetCredential();
+        $first = $generator->generate()->toString();
+        self::assertMatchesRegularExpression('/\A[0-9a-f]{64}\z/', $first);
+        self::assertTrue($generator->generate()->toString() !== $first, 'Reset credentials are independent');
     }
 
     /**

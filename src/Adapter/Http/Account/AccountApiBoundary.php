@@ -50,7 +50,9 @@ final readonly class AccountApiBoundary implements MiddlewareInterface
         if (!self::includes($request)) {
             $response = $handler->handle($request);
 
-            $page = in_array($request->getUri()->getPath(), ['/', '/activate', '/sign-in'], true);
+            $page = in_array($request->getUri()->getPath(), [
+                '/', '/activate', '/sign-in', '/reset-password', '/reset-password/complete', '/change-password'
+            ], true);
 
             return $page ? $this->headers($response) : $response;
         }

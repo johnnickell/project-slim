@@ -9,3 +9,6 @@ use Slim\App;
 $app->get('/', IndexAction::class.':handle')->setName('app.index');
 $app->get('/activate', IndexAction::class.':handle')->setName('app.activate');
 $app->get('/sign-in', IndexAction::class.':handle')->setName('app.sign-in');
+$app->get('/reset-password', IndexAction::class.':handle')->setName('app.reset-password');
+$app->get('/reset-password/complete', IndexAction::class.':handle')->setName('app.reset-password.complete');
+$app->get('/change-password', IndexAction::class.':handle')->setName('app.change-password');
