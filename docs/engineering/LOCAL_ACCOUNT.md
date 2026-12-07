@@ -103,9 +103,14 @@ The HTTPS shell adds `data-account-schema="2"` at the root. [Slim's client](../.
 released `@fight-systems/react-foundation` **0.1.0** public `/account`, `/controls` and `/styles.css` exports. Activation
 intake uses the package's one-time fragment capture before theme or React setup and removes the fragment from
 browser history. The server never receives the mail fragment in a navigation request. Loopback HTTP readiness does
-not load account settings. When account storage or settings are missing or invalid, the root remains public, account
-pages return `404`, and the account API returns a safe `403` without falling back to another store. The prepared HTTPS
-root and `/sign-in` display a workspace only after fresh principal admission; `/activate` is an invitation-only path.
+not load account settings. If account transport admission rejects the configured settings or storage paths, the HTTPS
+root remains public, `/activate` and `/sign-in` return `404`, and the account API returns a safe, no-store `403`.
+
+The transport checks can accept a selected file that later fails to open or does not have the required schema.
+The shell can enable account boot, and `GET /api/v1/auth/csrf` can issue a proof without opening the account database.
+Neither shows that storage is ready or that a user is authenticated. Storage-dependent operations still use the
+selected database and never fall back to another store. The HTTPS root and `/sign-in` display the signed-in workspace
+only after a fresh principal check; `/activate` is an invitation-only path.
 
 The [route source](../../config/routes/01-account.php) registers these operations without an environment-name condition. Responses use Common's JSend
 format, `Content-Type: application/json`, `Cache-Control: no-store` and a bounded `X-Correlation-ID`. Method failures
