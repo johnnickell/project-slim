@@ -25,6 +25,7 @@ Requirements are not executable work; see the [requirement index](README.md). [M
 | Route | TASK | Status | Unfinished blockers |
 | --- | --- | --- | --- |
 | Needs Info / Human Action | [TASK-00013 — Prepare Fight Common 2.0 Migration](../tasks/00013-TASK.md) | needs-info | — |
+| Needs Info / Human Action | [TASK-00030 — Make Slim account storage and delivery configurable across environments](../tasks/00030-TASK.md) | needs-triage | — |
 | Ready Frontier | [TASK-00019 — Activate the first administrator and sign in](../tasks/00019-TASK.md) | ready-for-agent | — |
 <!-- planning:next:end -->
 
@@ -169,6 +170,7 @@ TASK-00013 still needs the Common 2.0 contract, deprecation-removal inventory an
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
 | — | [TASK-00013 — Prepare Fight Common 2.0 Migration](../tasks/00013-TASK.md) | [TICKET-00014](00014-TICKET.md) | needs-info | — | — | live |
+| — | [TASK-00030 — Make Slim account storage and delivery configurable across environments](../tasks/00030-TASK.md) | Standalone chore | needs-triage | — | — | live |
 <!-- planning:info:end -->
 
 ## Recently Closed / Done
