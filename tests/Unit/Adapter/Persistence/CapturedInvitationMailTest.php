@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Mail\Account\InvitationMail;
+use App\Adapter\Mail\Account\PasswordResetMail;
 use App\Adapter\Persistence\Account\CapturedInvitationMail;
 use App\Adapter\Persistence\Account\PrivateFilePublication;
 use DateTimeImmutable;
@@ -14,6 +15,10 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationCredentia
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
+use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetCredential;
+use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrant;
+use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrantRepository;
+use Fight\AccessControl\Domain\AccessControl\User\RecoveryAuthority;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use org\bovigo\vfs\vfsStream;
@@ -153,6 +158,78 @@ final class CapturedInvitationMailTest extends TestCase
         yield 'temp allocation denied' => ['no temporary file', CredentialDeliveryOutcome::RETRYABLE_FAILURE, false];
         yield 'public mailbox' => ['public mailbox', CredentialDeliveryOutcome::RETRYABLE_FAILURE, false];
         yield 'mkdir denied' => ['cannot create mailbox', CredentialDeliveryOutcome::RETRYABLE_FAILURE, false];
+    }
+
+    /**
+     * Keeps reset links private, fragment-only and limited to matching delivery authority
+     */
+    #[DataProvider('resetMailOutcomes')]
+    public function testResetMailRequiresMatchingAuthority(string $state, CredentialDeliveryOutcome $expected): void
+    {
+        $root = vfsStream::setup('reset', 0700, ['mail' => []]);
+        $directory = $root->url().'/mail';
+        chmod($directory, 0700);
+        $at = new DateTimeImmutable('2030-01-02T12:00:00Z');
+        $email = EmailAddress::fromString('reset@example.test');
+        $credential = PasswordResetCredential::fromString(bin2hex(random_bytes(32)));
+        $user = UserId::generate();
+        $grant = PasswordResetGrant::issue(
+            $user, $credential, $at, $at->modify('+1 hour'), $email, 'encrypted fixture', new RecoveryAuthority(2, 0)
+        );
+        $id = $grant->getDelivery()->getId()->toString();
+        $invocation = new CredentialDeliveryInvocation(
+            $state === 'wrong purpose' ? 'activation' : 'password_reset', $id, $email,
+            $state === 'wrong credential' ? str_repeat('f', 64) : $credential->toString(),
+            $state === 'wrong purpose' ? ActivationOrigin::PRIVATE_INVITATION : null
+        );
+        $repository = $this->createStub(PasswordResetGrantRepository::class);
+        $repository->method('getByDeliveryId')->willReturn($state === 'revoked' ? $grant->revoke($at) : $grant);
+        $publication = new PrivateFilePublication(
+            static function (string $path): string {
+                $file = $path.'/.temporary';
+                file_put_contents($file, '');
+                chmod($file, 0600);
+
+                return $file;
+            },
+            static function (string $temp, string $destination) use ($state): bool {
+                if ($state === 'capture failed') {
+                    return false;
+                }
+
+                $bytes = file_get_contents($temp);
+
+                return is_string($bytes) && file_put_contents($destination, $bytes) !== false;
+            },
+            static fn (): string => $directory
+        );
+        $mail = new PasswordResetMail($repository, 'https://preview.example.test', new CapturedInvitationMail(
+            $directory, $publication
+        )->send(...));
+        self::assertSame($expected, $mail->deliver($invocation));
+        if ($expected === CredentialDeliveryOutcome::DELIVERED) {
+            $message = (string) file_get_contents($directory.'/'.$id.'.eml');
+            self::assertTrue(str_contains($message, "Subject: Reset your Project Slim password\r\n"));
+            $fragment = 'https://preview.example.test/reset-password/complete#user_id='.$user->toString()
+                .'&credential='.$credential->toString();
+            self::assertTrue(str_contains($message, $fragment), 'Captured link uses the admitted origin and fragment');
+        } else {
+            self::assertFalse(file_exists($directory.'/'.$id.'.eml'));
+        }
+    }
+
+    /**
+     * Supplies private capture and safe failure outcomes
+     *
+     * @return iterable<string, array{string, CredentialDeliveryOutcome}>
+     */
+    public static function resetMailOutcomes(): iterable
+    {
+        yield 'captured' => ['captured', CredentialDeliveryOutcome::DELIVERED];
+        yield 'capture failed' => ['capture failed', CredentialDeliveryOutcome::RETRYABLE_FAILURE];
+        yield 'wrong purpose' => ['wrong purpose', CredentialDeliveryOutcome::PERMANENT_FAILURE];
+        yield 'wrong credential' => ['wrong credential', CredentialDeliveryOutcome::PERMANENT_FAILURE];
+        yield 'revoked' => ['revoked', CredentialDeliveryOutcome::PERMANENT_FAILURE];
     }
 
     /**

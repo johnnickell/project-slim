@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  AccountLinksProvider, ActivationJourney, LoginPage, captureActivation, createAccountSession,
-  discardActivationFragment, takeActivation, useAccountSession, useAuthority,
+  AccountLinksProvider, ActivationJourney, LoginPage, PasswordChangePage, ResetCompletionJourney,
+  ResetRequestJourney, captureActivation, captureReset, createAccountSession, discardActivationFragment,
+  discardResetFragment, takeActivation, takeReset, useAccountSession, useAuthority,
   type AccountSession, type ApiConfiguration, type ResolveAccountLink,
 } from '@fight-systems/react-foundation/account';
 import {
@@ -23,6 +24,16 @@ import './workspace.css';
 
 const accountEnabled = document.getElementById('root')?.dataset.accountSchema === '2';
 const activation = accountEnabled && location.pathname === '/activate';
+const resetCompletion = accountEnabled && location.pathname === '/reset-password/complete';
+if (resetCompletion) {
+  captureReset(window, location, history);
+  window.addEventListener('hashchange', () => {
+    if (discardResetFragment(window, location, history)) {
+      window.dispatchEvent(new Event('fight:reset-retired'));
+    }
+  });
+}
+const resetCredential = resetCompletion ? takeReset(window) : undefined;
 if (activation) {
   captureActivation(window, location, history);
   window.addEventListener('hashchange', () => {
@@ -34,8 +45,9 @@ if (activation) {
 const credential = activation ? takeActivation(window) : undefined;
 const runtime = { schemaVersion: 2, apiBasePath: '/api/v1' } satisfies ApiConfiguration;
 const accountLinks: ResolveAccountLink = (destination) =>
-  destination === 'home' ? { href: '/', requirements: [] }
-    : destination === 'signIn' ? { href: '/sign-in', requirements: [] } : null;
+  destination === 'home' || destination === 'account' ? { href: '/', requirements: [] }
+    : destination === 'signIn' ? { href: '/sign-in', requirements: [] }
+    : destination === 'requestReset' ? { href: '/reset-password', requirements: [] } : null;
 const theme = new ThemePreferenceStore(browserThemeEnvironment());
 const compactViewport = '(max-width: 860px)';
 const destinations = [
@@ -132,7 +144,10 @@ function Workspace({ onSignOut }: { onSignOut?: () => void }) {
           </button>
           <BrandLink brand={brand} href="/" />
           <ThemeSelector theme={theme} />
-          {onSignOut && <button type="button" className="btn btn-outline-secondary" onClick={onSignOut}>Sign out</button>}
+          {onSignOut && <>
+            <a className="btn btn-outline-secondary" href="/change-password">Change password</a>
+            <button type="button" className="btn btn-outline-secondary" onClick={onSignOut}>Sign out</button>
+          </>}
         </header>
         <main className="workspace-content" id="main-content" tabIndex={-1}>
           <section id="overview" tabIndex={-1} aria-label="Overview">
@@ -181,15 +196,20 @@ function SignedInWorkspace({ session }: { session: AccountSession }) {
   const authority = useAuthority(session.authority);
   const state = useSyncExternalStore(session.coordinator.subscribe, session.coordinator.getSnapshot);
   const signedIn = authority.status === 'authenticated' && state.status === 'authenticated';
+  const changing = location.pathname === '/change-password' && !session.passwordChange.completed();
   useEffect(() => {
+    if (session.passwordChange.completed()) history.replaceState(null, '', signedIn ? '/' : '/sign-in');
     if (signedIn && location.pathname === '/sign-in') history.replaceState(null, '', '/');
-    if (signedIn) document.getElementById('main-content')?.focus();
-  }, [signedIn]);
+    if (signedIn && !changing) document.getElementById('main-content')?.focus();
+  }, [changing, session, signedIn]);
 
-  if (signedIn) return <Workspace onSignOut={() => { void session.coordinator.logout(); }} />;
+  if (signedIn) return changing
+    ? <AccountShell><PasswordChangePage service={session.passwordChange} schemas={session.schemas} /></AccountShell>
+    : <Workspace onSignOut={() => { void session.coordinator.logout(); }} />;
 
   return (
     <AccountShell>
+      {session.passwordChange.completed() && <p role="status">Password changed. Sign in with your new password.</p>}
       {state.signOutUnconfirmed && <p role="alert">Local access was cleared. Server sign-out could not be confirmed.</p>}
       {state.status === 'unknown' || state.status === 'restoring' || state.status === 'conflict'
         ? <p role="status">Checking this browser’s session…</p>
@@ -213,4 +233,8 @@ createRoot(document.getElementById('root')!).render(!accountEnabled
   ? <Workspace />
   : activation
     ? <AccountShell><ActivationJourney runtime={runtime} credential={credential} /></AccountShell>
-    : <AccountWorkspace />);
+    : resetCompletion
+      ? <AccountShell><ResetCompletionJourney runtime={runtime} credential={resetCredential} /></AccountShell>
+      : location.pathname === '/reset-password'
+        ? <AccountShell><ResetRequestJourney runtime={runtime} /></AccountShell>
+        : <AccountWorkspace />);

@@ -6,6 +6,7 @@ namespace App\Adapter\Persistence\Account;
 
 use App\Adapter\Mail\Account\InvitationMail;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
+use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetDeliveryId;
 use SensitiveParameter;
 
 /**
@@ -27,8 +28,11 @@ final readonly class CapturedInvitationMail
     /**
      * Writes a complete private message once per delivery ID
      */
-    public function send(ActivationDeliveryId $deliveryId, string $recipient, #[SensitiveParameter] string $link): bool
-    {
+    public function send(
+        ActivationDeliveryId|PasswordResetDeliveryId $deliveryId,
+        string $recipient,
+        #[SensitiveParameter] string $link
+    ): bool {
         if (!is_dir($this->directory) && !@mkdir($this->directory, 0700) && !is_dir($this->directory)) {
             return false;
         }
@@ -39,9 +43,13 @@ final readonly class CapturedInvitationMail
         }
 
         $path = $this->directory.'/'.$deliveryId->toString().'.eml';
+        $subject = InvitationMail::SUBJECT;
+        if ($deliveryId instanceof PasswordResetDeliveryId) {
+            $subject = 'Reset your Project Slim password';
+        }
         $message = implode("\r\n", [
             'To: '.$recipient,
-            'Subject: '.InvitationMail::SUBJECT,
+            'Subject: '.$subject,
             'Content-Type: text/plain; charset=UTF-8',
             '',
             'Open this link in the local preview to set your password:',

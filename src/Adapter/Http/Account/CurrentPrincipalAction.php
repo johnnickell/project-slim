@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Adapter\Http\Account;
 
 use App\Adapter\Persistence\Account\CurrentAccountPrincipal;
-use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -26,17 +25,6 @@ final readonly class CurrentPrincipalAction
      */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $authorization = $request->getHeader('Authorization');
-        if (
-            count($authorization) !== 1 || strlen($authorization[0]) > 2055 || preg_match(
-                '/\ABearer ([a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+)\z/',
-                $authorization[0],
-                $matches
-            ) !== 1
-        ) {
-            throw new AuthenticationRequired();
-        }
-
-        return $this->response->respond($this->principal->read($matches[1]));
+        return $this->response->respond($this->principal->read(AccountInput::bearer($request)));
     }
 }

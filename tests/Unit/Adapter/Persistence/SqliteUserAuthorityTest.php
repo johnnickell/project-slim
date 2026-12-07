@@ -7,6 +7,7 @@ namespace Tests\Unit\Adapter\Persistence;
 use App\Adapter\Persistence\Account\SqliteFirstAdminRole;
 use App\Adapter\Persistence\Account\SqliteRefreshSessions;
 use App\Adapter\Persistence\Account\SqliteUsers;
+use App\Adapter\Persistence\Account\StoredUser;
 use Closure;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
@@ -284,7 +285,59 @@ final class SqliteUserAuthorityTest extends TestCase
     }
 
     /**
-     * Keeps package administration and recovery paths outside this storage's first-access contract
+     * Applies only the next password authority for the exact expected active account
+     */
+    #[DataProvider('passwordWriteOutcomes')]
+    public function testPasswordAuthorityChangeComparesTheWholePredecessor(string $case): void
+    {
+        $hash = password_hash('synthetic fixture', PASSWORD_BCRYPT, ['cost' => 4]);
+        $row = [...$this->pendingRow(), 'state' => 'active', 'password_hash' => $hash, 'authentication_revision' => 1];
+        $current = StoredUser::hydrate($row);
+        $next = clone $current;
+        if ($case !== 'unchanged authority') {
+            $next->changePassword(
+                PasswordHash::fromString(password_hash('different fixture', PASSWORD_BCRYPT, ['cost' => 4])),
+                new DateTimeImmutable(self::NOW)->modify('+1 second')
+            );
+        }
+
+        $db = $this->createMock(Connection::class);
+        $db->method('isTransactionActive')->willReturn(true);
+        $db->method('fetchAssociative')->willReturnCallback(static function (string $query) use ($row, $case): array|false {
+            if (!str_contains($query, 'FROM account_user')) {
+                return false;
+            }
+
+            return $case === 'stale authority' ? [...$row, 'authentication_revision' => 2] : $row;
+        });
+        $db->method('transactional')->willReturnCallback(static fn (Closure $work): mixed => $work());
+        $write = in_array($case, ['valid', 'write refused'], true);
+        $db->expects($write ? self::once() : self::never())->method('update')->willReturnCallback(
+            static function (string $table, array $data, array $key) use ($case): int {
+                self::assertSame('account_user', $table);
+                self::assertSame(['id' => self::USER], $key);
+                self::assertSame(2, $data['authentication_version']);
+
+                return $case === 'write refused' ? 0 : 1;
+            }
+        );
+        self::assertSame($case === 'valid', $this->users($db)->replaceAuthenticationAuthority($current, $next));
+    }
+
+    /**
+     * Supplies password write, stale authority and incomplete transition cases
+     *
+     * @return iterable<array{string}>
+     */
+    public static function passwordWriteOutcomes(): iterable
+    {
+        foreach (['valid', 'write refused', 'stale authority', 'unchanged authority'] as $case) {
+            yield $case => [$case];
+        }
+    }
+
+    /**
+     * Keeps package administration outside this account storage contract
      */
     #[DataProvider('unsupportedOperations')]
     public function testUnsupportedOperationsFailBeforeStorage(Closure $operation): void
@@ -306,9 +359,6 @@ final class SqliteUserAuthorityTest extends TestCase
     public static function unsupportedOperations(): iterable
     {
         yield 'list accounts' => [static fn (SqliteUsers $users) => $users->getAll(new Pagination(1, 10))];
-        yield 'validate recovery' => [static fn (SqliteUsers $users, User $user) => $users->validateRecoveryAuthority($user)];
-        yield 'change authentication authority' => [static fn (SqliteUsers $users, User $user) =>
-            $users->replaceAuthenticationAuthority($user, $user)];
         yield 'change role assignments' => [static fn (SqliteUsers $users, User $user) => $users->replaceRoleAssignments($user, $user)];
         yield 'reserve email change' => [static fn (SqliteUsers $users, User $user) => $users->replaceEmailChangeReservation($user, $user)];
         yield 'confirm email change' => [static fn (SqliteUsers $users, User $user) => $users->replaceEmailChangeConfirmation($user, $user)];

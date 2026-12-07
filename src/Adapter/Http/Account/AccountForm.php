@@ -16,6 +16,9 @@ enum AccountForm: string
     case LOGIN = 'login';
     case ACTIVATION = 'invitation_activation';
     case SESSION = 'session';
+    case RESET_REQUEST = 'password_reset_request';
+    case RESET_COMPLETION = 'password_reset_completion';
+    case PASSWORD_CHANGE = 'password_change';
 
     /**
      * Rejects extra, missing or invalid values before the Action can receive any input
@@ -53,11 +56,12 @@ enum AccountForm: string
 
         $uuid = '/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/';
         if (
-            $this === self::ACTIVATION && (
-                $validated['password'] !== $validated['password_confirmation']
-                || preg_match('/\A[0-9a-f]{64}\z/', (string) $validated['credential']) !== 1
+            (isset($validated['password_confirmation'])
+                && $validated['password'] !== $validated['password_confirmation'])
+            || (isset($validated['credential']) && (
+                preg_match('/\A[0-9a-f]{64}\z/', (string) $validated['credential']) !== 1
                 || preg_match($uuid, (string) $validated['user_id']) !== 1
-            )
+            ))
         ) {
             throw SafeHttpFailure::badRequest();
         }
@@ -126,13 +130,19 @@ enum AccountForm: string
                 'password' => ['password', 1, 128],
                 'remember' => null
             ],
-            self::ACTIVATION => [
+            self::ACTIVATION, self::RESET_COMPLETION => [
                 'user_id'               => ['userId', 36, 36],
                 'credential'            => ['credential', 64, 64],
                 'password'              => ['password', 12, 128],
                 'password_confirmation' => ['passwordConfirmation', 12, 128]
             ],
-            self::SESSION    => []
+            self::RESET_REQUEST => ['email' => ['email', 1, 254]],
+            self::PASSWORD_CHANGE => [
+                'current_password'      => ['currentPassword', 1, 128],
+                'password'              => ['password', 12, 128],
+                'password_confirmation' => ['passwordConfirmation', 12, 128]
+            ],
+            self::SESSION => []
         };
     }
 }

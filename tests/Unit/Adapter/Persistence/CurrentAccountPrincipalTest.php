@@ -4,19 +4,35 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Adapter\Persistence;
 
+use App\Adapter\Http\Account\AccountInput;
 use App\Adapter\Http\Account\AccountResponder;
+use App\Adapter\Http\Account\ChangePasswordAction;
 use App\Adapter\Http\Account\CurrentPrincipalAction;
 use App\Adapter\Persistence\Account\CurrentAccountPrincipal;
+use App\Adapter\Persistence\Account\SqliteAccountUnitOfWork;
 use App\Adapter\Persistence\Account\SqliteFirstAdminRole;
 use App\Adapter\Persistence\Account\SqliteRefreshSessions;
 use App\Adapter\Persistence\Account\SqliteUsers;
 use Closure;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
+use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\SessionRevocationService;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
+use Fight\AccessControl\Application\AccessControl\User\PasswordManagement;
+use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrantRepository;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionRepository;
+use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
+use Fight\AccessControl\Domain\AccessControl\User\User;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
+use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
+use Fight\Common\Application\Auth\Security\PasswordHasher;
+use Fight\Common\Application\Auth\Security\PasswordValidator;
 use Fight\Common\Application\Auth\Security\TokenDecoder;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
+use Fight\Common\Domain\Value\Internet\EmailAddress;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ResponseFactory;
@@ -144,6 +160,74 @@ final class CurrentAccountPrincipalTest extends TestCase
         $this->expectException(UnexpectedValueException::class);
 
         $this->principal($snapshot)->read('fixture.only.signature');
+    }
+
+    /**
+     * Rechecks live authority before using the trusted caller as the password target
+     */
+    #[DataProvider('passwordChangeAdmission')]
+    public function testSelfChangeChecksCurrentSessionInsideTheWrite(string $state, int $status): void
+    {
+        $decoder = $this->createStub(TokenDecoder::class);
+        $claims = [
+            'type' => 'access', 'auth_version' => 1, 'sub' => self::USER, 'sid' => self::SESSION,
+            'iat' => new DateTimeImmutable(self::CREATED), 'exp' => new DateTimeImmutable('2030-01-01T00:15:00Z')
+        ];
+        $decoder->method('decode')->willReturn($claims, $state === 'stale' ? [...$claims, 'auth_version' => 2] : $claims);
+        $principal = $this->principal($this->snapshot(), $decoder);
+        $connection = $this->createMock(Connection::class);
+        $connection->expects(self::once())->method('executeStatement')->with('DELETE FROM account_write_fence WHERE id = 0');
+        $connection->method('transactional')->willReturnCallback(static fn (Closure $work): mixed => $work($connection));
+        $users = $this->createMock(UserRepository::class);
+        $hash = PasswordHash::fromString(password_hash('fixture-only', PASSWORD_BCRYPT, ['cost' => 4]));
+        $at = new DateTimeImmutable(self::NOW);
+        $account = User::invite(UserId::fromString(self::USER), EmailAddress::fromString('synthetic@example.test'), $at);
+        $account->activate($hash, $at);
+        $users->expects($state === 'stale' ? self::never() : self::once())->method('getById')
+            ->with(self::equalTo($account->getId()))->willReturn($account);
+        $users->expects($state === 'valid' ? self::once() : self::never())->method('replaceAuthenticationAuthority')->willReturn(true);
+        $clock = $this->createStub(Clock::class);
+        $clock->method('now')->willReturn($at);
+        $validator = $this->createStub(PasswordValidator::class);
+        $validator->method('validate')->willReturn($state === 'valid');
+        $hasher = $this->createStub(PasswordHasher::class);
+        $hasher->method('hash')->willReturn($hash->toString());
+        $grants = $this->createStub(PasswordResetGrantRepository::class);
+        $sessions = new SessionRevocationService($this->createStub(RefreshSessionRepository::class));
+        $events = $this->createStub(EventDispatcher::class);
+        $action = new ChangePasswordAction(
+            $principal,
+            static fn (Closure $admit): PasswordManagement => new PasswordManagement(
+                $users, $grants, $sessions, new SqliteAccountUnitOfWork($connection, $admit),
+                $clock, $hasher, $validator, $hash, $events
+            ),
+            new AccountResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()))
+        );
+        $request = new ServerRequestFactory()->createServerRequest('POST', '/api/v1/auth/password/change')
+            ->withHeader('Authorization', 'Bearer fixture.only.signature')
+            ->withAttribute(AccountInput::class, ['current_password' => 'synthetic fixture', 'password' => 'replacement fixture']);
+        try {
+            $response = $action->handle($request);
+            self::assertSame($status, $response->getStatusCode());
+            self::assertSame(['status' => 'success', 'data' => ['changed' => true]], json_decode(
+                (string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR
+            ));
+            self::assertCount(2, $response->getHeader('Set-Cookie'));
+        } catch (SafeHttpFailure $failure) {
+            self::assertSame($status, $failure->status());
+        }
+    }
+
+    /**
+     * Supplies successful, stale, and wrong-password interactions
+     *
+     * @return iterable<array{string, int}>
+     */
+    public static function passwordChangeAdmission(): iterable
+    {
+        yield ['valid', 200];
+        yield ['stale', 401];
+        yield ['wrong current password', 400];
     }
 
     /**

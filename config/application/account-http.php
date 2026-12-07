@@ -47,10 +47,13 @@ return static function (Container $container): void {
     ));
     $container->set(AccountResponder::class, static fn (Container $c): AccountResponder =>
         new AccountResponder($c->get(JSendResponseFactory::class)));
-    foreach (['activate', 'login', 'refresh', 'logout'] as $operation) {
+    foreach (['activate', 'login', 'refresh', 'logout', 'password-reset', 'password-reset/complete'] as $operation) {
         $container->set('account.guard.'.$operation, static fn (Container $c): AccountMutationGuard =>
             new AccountMutationGuard($c->get(BrowserCsrf::class), $c->get(SqliteLoginThrottle::class), $operation));
     }
+    // The released client authorizes this operation only with a live Bearer token, not cookies.
+    $container->set('account.guard.password/change', static fn (Container $c): AccountMutationGuard =>
+        new AccountMutationGuard($c->get(BrowserCsrf::class), $c->get(SqliteLoginThrottle::class), 'password/change', false));
     $container->set(ActivateAction::class, static fn (Container $c): ActivateAction =>
         new ActivateAction($c->get(UserAuthentication::class), $c->get(AccountResponder::class)));
     $container->set(LoginAction::class, static fn (Container $c): LoginAction =>

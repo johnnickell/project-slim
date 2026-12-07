@@ -10,7 +10,8 @@ event modules own their shared pipelines. New application services extend this g
 
 The bootstrap exposes a public browser workspace by default, even when account configuration is invalid. Slim owns the React shell in `client/` and uses the
 released React Foundation account, controls and style exports. With a prepared HTTPS origin, Slim supports
-invite-only account access backed by the configured SQLite database and invitation provider. An isolated preview
+invite-only account access and password management backed by the configured SQLite database. Password reset
+mail uses private file capture; invitations use their configured provider. An isolated preview
 selects its own disposable resources. See the [account setup, runtime diagram and API contract](docs/engineering/LOCAL_ACCOUNT.md).
 
 ```text
@@ -22,4 +23,5 @@ Build: web image's npm -> client/ (Slim source + public package lock) -> public/
 The arrows show build and request order. [The Slim route](config/routes/02-web.php),
 [the HTTP Action](src/Adapter/Http/IndexAction.php) and [Vite's output settings](client/vite.config.ts) define this
 flow. There is no frontend service or catch-all route. The prepared HTTPS origin also serves the same shell at
-`/activate` and `/sign-in` and admits requests to its versioned account API.
+`/activate`, `/sign-in`, `/reset-password`, `/reset-password/complete` and `/change-password`, and admits
+requests to its versioned account API.

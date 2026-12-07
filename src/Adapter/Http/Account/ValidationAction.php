@@ -30,6 +30,9 @@ final readonly class ValidationAction
         $form = match ($args['form'] ?? null) {
             'login'                 => AccountForm::LOGIN,
             'invitation_activation' => AccountForm::ACTIVATION,
+            'password_reset_request' => AccountForm::RESET_REQUEST,
+            'password_reset_completion' => AccountForm::RESET_COMPLETION,
+            'password_change' => AccountForm::PASSWORD_CHANGE,
             default                 => throw new ResourceNotFound('Public form unavailable.')
         };
 
