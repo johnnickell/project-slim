@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Persistence\Account;
 
+use Closure;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use PDO;
@@ -36,11 +37,18 @@ final class LegacySqliteImport
 
     /**
      * Reads closed standalone snapshots and imports them without modifying either file
+     *
+     * @phpstan-param (Closure(string): PDO)|null $openSnapshot Opens a validated, read-only snapshot
      */
-    public static function run(AccountDatabase $database, string $accountPath, string $admissionPath): void
-    {
-        $account = self::openSnapshot($accountPath);
-        $admission = self::openSnapshot($admissionPath);
+    public static function run(
+        AccountDatabase $database,
+        string $accountPath,
+        string $admissionPath,
+        ?Closure $openSnapshot = null
+    ): void {
+        $openSnapshot ??= self::openSnapshot(...);
+        $account = $openSnapshot($accountPath);
+        $admission = $openSnapshot($admissionPath);
         $version = $account->query('PRAGMA user_version');
         if ($version === false || $version->fetchColumn() !== 3) {
             throw new RuntimeException('Import requires a version 3 SQLite account snapshot.');

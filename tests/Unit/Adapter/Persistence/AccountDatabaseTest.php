@@ -92,16 +92,44 @@ final class AccountDatabaseTest extends TestCase
             });
     }
 
-    public function testSchemaErrorDoesNotPublishReadinessOrExposeTheDriverMessage(): void
+    #[DataProvider('schemaWriteFailures')]
+    public function testSchemaErrorDoesNotPublishReadinessOrExposeTheDriverMessage(bool $driverThrows): void
     {
         $pdo = $this->createStub(PDO::class);
-        $pdo->method('exec')->willThrowException(new RuntimeException('private driver detail'));
+        $exec = $pdo->method('exec');
+        if ($driverThrows) {
+            $exec->willThrowException(new RuntimeException('private driver detail'));
+        } else {
+            $exec->willReturn(false);
+        }
         $connection = $this->createMock(Connection::class);
         $connection->method('getNativeConnection')->willReturn($pdo);
         $connection->method('fetchOne')->willReturn(null);
         $connection->method('transactional')->willReturnCallback(static fn (Closure $operation) => $operation($connection));
         $connection->expects(self::never())->method('insert');
         $connection->expects(self::once())->method('close');
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessageMatches('/\APostgreSQL account setup failed\. For import, use an empty destination and check the SQLite snapshots\.\z/');
+
+        new AccountDatabase(static fn (): Connection => $connection, static fn (): string => 'fixture DDL')->prepare();
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function schemaWriteFailures(): iterable
+    {
+        yield 'driver error' => [true];
+        yield 'DDL refused' => [false];
+    }
+
+    public function testSetupRefusesToReuseAnUnsupportedSchema(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->method('fetchOne')->willReturn('account_schema', 2);
+        $connection->method('transactional')->willReturnCallback(static fn (Closure $operation) => $operation($connection));
+        $connection->expects(self::never())->method('getNativeConnection');
+        $connection->expects(self::never())->method('insert');
+        $connection->expects(self::once())->method('close');
+        $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('PostgreSQL account setup failed.');
 
         new AccountDatabase(static fn (): Connection => $connection, static fn (): string => 'fixture DDL')->prepare();

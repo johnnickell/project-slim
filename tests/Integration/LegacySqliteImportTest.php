@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Integration;
 
+use App\Adapter\Persistence\Account\AccountDatabase;
 use App\Adapter\Persistence\Account\LegacySqliteImport;
 use PDO;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 
 final class LegacySqliteImportTest extends PostgresTestCase
@@ -75,6 +77,43 @@ final class LegacySqliteImportTest extends PostgresTestCase
 
         LegacySqliteImport::run($database, $account, $admission);
         self::assertSame('fixture-user', $database->open()->fetchOne('SELECT user_id FROM account_first_admin'));
+    }
+
+    #[DataProvider('unsafeSnapshots')]
+    public function testRefusesUnsafeSnapshotsBeforePreparingTheDestination(string $problem, string $message): void
+    {
+        [$account, $admission] = $this->snapshots();
+        if ($problem === 'symlink') {
+            $link = $this->directory.'/snapshot-link';
+            symlink($account, $link);
+            $account = $link;
+        } elseif ($problem === 'journal') {
+            file_put_contents($account.'-journal', 'fixture');
+        } else {
+            // Orphan a page so SQLite opens the snapshot but reports a failed integrity check.
+            new PDO('sqlite:'.$account)->exec(<<<'SQL'
+                CREATE TABLE synthetic_orphan (id INTEGER);
+                PRAGMA writable_schema = ON;
+                DELETE FROM sqlite_schema WHERE name = 'synthetic_orphan';
+                PRAGMA writable_schema = RESET;
+                SQL);
+        }
+        $database = new AccountDatabase(
+            static fn (): never => self::fail('An unsafe snapshot must not reach the destination.'),
+            static fn (): never => self::fail('An unsafe snapshot must not start setup.')
+        );
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage($message);
+
+        LegacySqliteImport::run($database, $account, $admission);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function unsafeSnapshots(): iterable
+    {
+        yield 'symlink' => ['symlink', 'Supply absolute paths to regular SQLite snapshots.'];
+        yield 'journal' => ['journal', 'Close legacy writers and create standalone SQLite snapshots.'];
+        yield 'integrity failure' => ['damaged', 'SQLite snapshot integrity check failed.'];
     }
 
     /** @return array{string, string} */

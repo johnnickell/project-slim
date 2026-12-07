@@ -28,6 +28,14 @@ final class AccountSettingsTest extends TestCase
     }
 
     /**
+     * Keeps an explicit absolute directory while removing trailing separators
+     */
+    public function testNormalizesAbsolutePrivateDirectory(): void
+    {
+        self::assertSame('/fixture/account', AccountSettings::privateDirectory('/fixture/account///'));
+    }
+
+    /**
      * Refuses before writing secrets if native temp allocation falls back outside the private directory
      */
     public function testTemporaryFallbackDoesNotReceiveKeys(): void
