@@ -68,9 +68,15 @@ final class AccountAuthenticationTest extends TestCase
      */
     public function testFirstAccessPreservesRoleAndContainsStaleAndExpiredSessions(): void
     {
-        $database = new AccountDatabase($this->directory.'/account.sqlite');
+        $database = new AccountDatabase($this->directory.'/selected.sqlite');
         $database->prepare(dirname(__DIR__, 2).'/migrations/001-account-sessions.sql');
-        $connection = $database->open();
+        $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
+        $container = $app->getContainer();
+        self::assertInstanceOf(Container::class, $container);
+        $container['account.private_dir'] = $this->directory;
+        $container['account.database_url'] = 'sqlite:///'.$this->directory.'/selected.sqlite';
+        $connection = $container->get('account.connection');
+        self::assertFileDoesNotExist($this->directory.'/account.sqlite');
         $grants = new SqliteActivationGrants($connection);
         $sessions = new SqliteRefreshSessions($connection);
         $roles = new SqliteFirstAdminRole($connection);
@@ -87,11 +93,6 @@ final class AccountAuthenticationTest extends TestCase
         };
         AccountSettings::prepare($this->directory, 'https://preview.example.test');
         SqliteLoginThrottle::prepare($this->directory.'/admission.sqlite');
-        $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
-        $container = $app->getContainer();
-        self::assertInstanceOf(Container::class, $container);
-        $container['account.private_dir'] = $this->directory;
-        $container->set('account.connection', static fn () => $connection);
         $container->set(Clock::class, static fn (): Clock => $clock);
 
         // This seam tests committed authority before delivery; the mail test exercises the real command worker.

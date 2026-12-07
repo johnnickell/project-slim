@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration;
 
+use App\Adapter\Mail\Account\InvitationMail;
 use App\Adapter\Persistence\Account\AccountDatabase;
 use App\Adapter\Persistence\Account\CapturedInvitationMail;
 use App\Adapter\Persistence\Account\SodiumInvitationCipher;
@@ -98,7 +99,8 @@ final class SqliteInvitationDeliveryTest extends TestCase
         $mail = $this->directory.'/mail';
         mkdir($mail, 0755);
         chmod($mail, 0755);
-        $provider = new CapturedInvitationMail($grants, $mail, 'https://preview.example.test');
+        $sink = new CapturedInvitationMail($mail);
+        $provider = new InvitationMail($grants, 'https://preview.example.test', $sink->send(...));
         $container = new Container();
         $container->set(DeliverUserInvitationHandler::class, static fn () => new DeliverUserInvitationHandler(
             $grants,

@@ -85,7 +85,7 @@ final class AccountStorageTest extends TestCase
             'delivery_key' => str_repeat('b', 64)
         ], JSON_THROW_ON_ERROR));
         chmod($path, 0600);
-        $this->expectExceptionMessage('Invalid local account key.');
+        $this->expectExceptionMessage('Invalid private account key.');
         $this->expectException(RuntimeException::class);
 
         AccountSettings::open($this->directory);

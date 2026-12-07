@@ -29,7 +29,7 @@ try {
     $container = require $root.'/config/services.php';
     $status = $container->get(InviteFirstAdmin::class)->invite(EmailAddress::fromString($argv[1]));
     if ($status === CredentialDeliveryStatus::DELIVERED) {
-        fwrite(STDOUT, "First administrator invitation was captured privately under var/account/mail/.\n");
+        fwrite(STDOUT, "First administrator invitation was accepted by the configured delivery provider.\n");
         exit(0);
     }
 
@@ -37,7 +37,7 @@ try {
 } catch (StateConflict) {
     fwrite(STDERR, "First administrator setup is already claimed or the delivery changed.\n");
 } catch (Throwable) {
-    fwrite(STDERR, "First administrator setup or delivery failed. Check local preparation; retry only the same address.\n");
+    fwrite(STDERR, "First administrator setup or delivery failed. Check account storage and mail configuration; retry only the same address.\n");
 }
 
 exit(1);

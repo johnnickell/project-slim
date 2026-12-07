@@ -33,6 +33,10 @@ register lazy services/handlers without replacing buses. Construct services from
 same container; shared means per container, not static globals. Scope stateful infrastructure explicitly and clean
 it up on both success and failure. Registration is neither execution nor access control.
 
+Select account storage and delivery through explicit backing-service settings shared by HTTP and CLI, not an
+environment name. Missing or failed configured resources must not redirect writes or silently discard delivery.
+[Account setup](LOCAL_ACCOUNT.md) defines the supported settings and the disposable local choices.
+
 Dispatch every command/query through its configured bus, including nested orchestration; inject buses, not handlers.
 Commands express intent, queries read without business mutation, events report established facts. CQRS alone implies
 no transaction, retries, ordering, durability, idempotency or exactly-once delivery. The use-case owner declares those

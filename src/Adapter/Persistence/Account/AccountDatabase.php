@@ -9,11 +9,12 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PDO;
 use RuntimeException;
+use SensitiveParameter;
 
 /**
  * Class AccountDatabase
  *
- * Opens the checkout's local SQLite account database.
+ * Opens the configured durable SQLite account database.
  */
 final readonly class AccountDatabase
 {
@@ -31,11 +32,67 @@ final readonly class AccountDatabase
     }
 
     /**
+     * Creates a database for one unambiguous on-disk target, distinct from admission storage
+     *
+     * @phpstan-param Closure(string): (array<string, int>|false) $inspectFile
+     * @phpstan-param Closure(string): (string|false) $resolvePath
+     */
+    public static function configured(
+        #[SensitiveParameter] string|false $url,
+        string $privateDirectory,
+        Closure $inspectFile = lstat(...),
+        Closure $resolvePath = realpath(...)
+    ): self {
+        if (
+            $url === false
+            || preg_match('~\Asqlite:///((?:/[a-zA-Z0-9_.-]+)+)\z~', $url, $matches) !== 1
+            || preg_match('~/(?:\.|\.\.)(?:/|$)~', $matches[1]) === 1
+        ) {
+            throw new RuntimeException('Set DATABASE_URL to an absolute on-disk SQLite URL.');
+        }
+
+        $path = $matches[1];
+        $privateDirectory = AccountSettings::privateDirectory($privateDirectory);
+        $admission = $privateDirectory.'/admission.sqlite';
+        $parent = $resolvePath(dirname($path));
+        if (
+            $path === $admission
+            || (basename($path) === 'admission.sqlite'
+                && $parent !== false && $parent === $resolvePath($privateDirectory))
+        ) {
+            throw new RuntimeException('Account and admission storage must be separate.');
+        }
+
+        $accountFile = @$inspectFile($path);
+        if ($accountFile !== false && ($accountFile['mode'] & 0170000) !== 0100000) {
+            throw new RuntimeException('Account storage must be a regular SQLite file.');
+        }
+
+        $admissionFile = @$inspectFile($resolvePath($admission) ?: $admission);
+        if (
+            $accountFile !== false && $admissionFile !== false
+            && $accountFile['dev'] === $admissionFile['dev'] && $accountFile['ino'] === $admissionFile['ino']
+        ) {
+            throw new RuntimeException('Account and admission storage must be separate.');
+        }
+
+        return new self($path);
+    }
+
+    /**
+     * Reports whether the selected file is present without opening it
+     */
+    public function exists(): bool
+    {
+        return is_file($this->path);
+    }
+
+    /**
      * Opens prepared storage without accidentally creating an empty database
      */
     public function open(): Connection
     {
-        if (!is_file($this->path)) {
+        if (!$this->exists()) {
             throw new RuntimeException('Account storage has not been prepared.');
         }
 
@@ -49,7 +106,7 @@ final readonly class AccountDatabase
     }
 
     /**
-     * Applies the checkout's first migration once
+     * Applies the first account migration once
      */
     public function prepare(string $migration): void
     {

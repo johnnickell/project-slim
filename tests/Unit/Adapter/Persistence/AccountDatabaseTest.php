@@ -20,6 +20,85 @@ use stdClass;
 final class AccountDatabaseTest extends TestCase
 {
     /**
+     * Resolves the configured absolute target without probing the checkout database
+     */
+    public function testConfiguredTargetDoesNotFallBack(): void
+    {
+        $observed = [];
+        AccountDatabase::configured(
+            'sqlite:////var/fixture/selected.sqlite',
+            '/var/fixture/private/',
+            static function (string $path) use (&$observed): false {
+                $observed[] = $path;
+
+                return false;
+            },
+            static fn (): false => false
+        );
+        self::assertSame(['/var/fixture/selected.sqlite', '/var/fixture/private/admission.sqlite'], $observed);
+    }
+
+    /**
+     * Rejects implicit, ambiguous and non-durable targets without inspecting a path
+     */
+    #[DataProvider('invalidUrls')]
+    public function testInvalidTargetsAreRejected(string|false $url): void
+    {
+        $this->expectExceptionMessage('Set DATABASE_URL to an absolute on-disk SQLite URL.');
+        AccountDatabase::configured($url, '/var/fixture/private', self::unexpectedConnection(...));
+    }
+
+    /**
+     * Supplies configuration that cannot denote one supported account store
+     *
+     * @return iterable<string, array{string|false}>
+     */
+    public static function invalidUrls(): iterable
+    {
+        yield 'unset' => [false];
+        yield 'empty' => [''];
+        yield 'memory' => ['sqlite:///:memory:'];
+        yield 'temporary' => ['sqlite:///'];
+        yield 'relative' => ['sqlite:///relative.sqlite'];
+        yield 'alternate driver' => ['mysql://db.example.test/slim'];
+        yield 'host' => ['sqlite://db.example.test//var/fixture/account.sqlite'];
+        yield 'query' => ['sqlite:////var/fixture/account.sqlite?mode=memory'];
+        yield 'fragment' => ['sqlite:////var/fixture/account.sqlite#other'];
+        yield 'encoded' => ['sqlite:////var/fixture/account%2esqlite'];
+        yield 'parent' => ['sqlite:////var/fixture/../account.sqlite'];
+        yield 'duplicate separator' => ['sqlite:////var//fixture/account.sqlite'];
+    }
+
+    /**
+     * Rejects aliases of the independently committed admission database and nonregular targets
+     */
+    #[DataProvider('unsafeTargets')]
+    public function testStorageMustBeAnIndependentRegularFile(string $path, int $mode, string $message): void
+    {
+        $this->expectExceptionMessage($message);
+        AccountDatabase::configured(
+            'sqlite:///'.$path,
+            '/private',
+            static fn (): array => ['dev' => 1, 'ino' => 7, 'mode' => $mode],
+            static fn (string $path): string => $path === '/alias' ? '/private' : $path
+        );
+    }
+
+    /**
+     * Supplies invalid resolved storage identities
+     *
+     * @return iterable<string, array{string, int, string}>
+     */
+    public static function unsafeTargets(): iterable
+    {
+        $separate = 'Account and admission storage must be separate.';
+        yield 'selected admission path' => ['/private/admission.sqlite', 0100600, $separate];
+        yield 'directory alias' => ['/alias/admission.sqlite', 0100600, $separate];
+        yield 'hard link to admission' => ['/private/hard-link.sqlite', 0100600, $separate];
+        yield 'nonregular target' => ['/private/symlink.sqlite', 0120777, 'Account storage must be a regular SQLite file.'];
+    }
+
+    /**
      * Refuses to create an empty database while opening or reading a missing migration
      */
     public function testMissingStorageDoesNotOpenADriver(): void

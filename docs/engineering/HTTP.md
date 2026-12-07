@@ -3,7 +3,7 @@
 After the frontend build, `GET /` returns HTTP 200 and the Project Slim workspace as `text/html`. The browser
 loads the built assets from `/build/assets/`. Before the bundle exists, `GET /` keeps the uncached plain-text
 `Fight Slim starter is ready.` response so runtime probes can check that Slim is running. That response does not
-confirm frontend readiness. There is no browser catch-all. The [first-admin preview](LOCAL_ACCOUNT.md#browser-api-v1)
+confirm frontend readiness. There is no browser catch-all. The [account API](LOCAL_ACCOUNT.md#browser-api-v1)
 owns its versioned account API, guarded browser mutations and no-store session responses. The behavior below
 covers the retained starter routes and shared safe failures.
 

@@ -9,9 +9,9 @@ Every sorted `config/{parameters,common,application}/*.php` module returns one r
 event modules own their shared pipelines. New application services extend this graph rather than replacing buses.
 
 The bootstrap exposes a public browser workspace by default. Slim owns the React shell in `client/` and uses the
-released React Foundation account, controls and style exports. On a prepared isolated HTTPS preview, Slim adds
-invite-only account access backed by checkout-owned SQLite and local captured mail. See the
-[local account flow, runtime diagram and API contract](docs/engineering/LOCAL_ACCOUNT.md).
+released React Foundation account, controls and style exports. With a prepared HTTPS origin, Slim supports
+invite-only account access backed by the configured SQLite database and invitation provider. An isolated preview
+selects its own disposable resources. See the [account setup, runtime diagram and API contract](docs/engineering/LOCAL_ACCOUNT.md).
 
 ```text
 Build: web image's npm -> client/ (Slim source + public package lock) -> public/build/ (generated)
@@ -21,5 +21,5 @@ Build: web image's npm -> client/ (Slim source + public package lock) -> public/
 
 The arrows show build and request order. [The Slim route](config/routes/02-web.php),
 [the HTTP Action](src/Adapter/Http/IndexAction.php) and [Vite's output settings](client/vite.config.ts) define this
-flow. There is no frontend service or catch-all route. Prepared HTTPS previews also serve the same shell at
-`/activate` and `/sign-in`; only those previews enable its versioned account API.
+flow. There is no frontend service or catch-all route. The prepared HTTPS origin also serves the same shell at
+`/activate` and `/sign-in` and admits requests to its versioned account API.

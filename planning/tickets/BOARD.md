@@ -25,7 +25,7 @@ Requirements are not executable work; see the [requirement index](README.md). [M
 | Route | TASK | Status | Unfinished blockers |
 | --- | --- | --- | --- |
 | Needs Info / Human Action | [TASK-00013 — Prepare Fight Common 2.0 Migration](../tasks/00013-TASK.md) | needs-info | — |
-| Ready Frontier | [TASK-00019 — Activate the first administrator and sign in](../tasks/00019-TASK.md) | ready-for-agent | — |
+| Active Work | [TASK-00019 — Activate the first administrator and sign in](../tasks/00019-TASK.md) | in-progress | — |
 <!-- planning:next:end -->
 
 ## Now
@@ -103,7 +103,9 @@ archive apply/link repair has not been dynamically exercised. No actual archive 
 ## Active Work
 
 <!-- planning:active:start -->
-None.
+| Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
+| --- | --- | --- | --- | --- | --- | --- |
+| — | [TASK-00019 — Activate the first administrator and sign in](../tasks/00019-TASK.md) | [TICKET-00016](00016-TICKET.md) | in-progress | [TASK-00010](../tasks/00010-TASK.md), [TASK-00029](../tasks/00029-TASK.md) | — | live |
 <!-- planning:active:end -->
 
 ## Current Planning Handoff
@@ -134,9 +136,7 @@ This planning pause does not change TASK scopes or the implementation frontier.
 Completed edges remain history, not blockers. Readiness never grants execution authority automatically.
 
 <!-- planning:ready:start -->
-| Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
-| --- | --- | --- | --- | --- | --- | --- |
-| — | [TASK-00019 — Activate the first administrator and sign in](../tasks/00019-TASK.md) | [TICKET-00016](00016-TICKET.md) | ready-for-agent | [TASK-00010](../tasks/00010-TASK.md), [TASK-00029](../tasks/00029-TASK.md) | — | live |
+None.
 <!-- planning:ready:end -->
 
 ## Waiting

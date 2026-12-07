@@ -11,7 +11,7 @@ use SensitiveParameter;
 /**
  * Class AccountSettings
  *
- * Loads private settings for one explicitly prepared checkout.
+ * Loads private settings for one explicitly prepared runtime.
  */
 final readonly class AccountSettings
 {
@@ -23,6 +23,18 @@ final readonly class AccountSettings
         #[SensitiveParameter] public string $tokenKey,
         #[SensitiveParameter] public string $deliveryKey
     ) {
+    }
+
+    /**
+     * Requires an explicit absolute directory for private resources
+     */
+    public static function privateDirectory(#[SensitiveParameter] string $path): string
+    {
+        if (!str_starts_with($path, '/') || rtrim($path, '/') === '' || str_contains($path, "\0")) {
+            throw new InvalidArgumentException('Set the private resource directory to an absolute path.');
+        }
+
+        return rtrim($path, '/');
     }
 
     /**
@@ -39,7 +51,7 @@ final readonly class AccountSettings
         $stored = file_get_contents($path);
         $data = is_string($stored) ? json_decode($stored, true, 2, JSON_THROW_ON_ERROR) : null;
         if (!is_array($data) || !is_string($data['origin'] ?? null)) {
-            throw new RuntimeException('Invalid local account settings.');
+            throw new RuntimeException('Invalid private account settings.');
         }
 
         return new self(
@@ -81,7 +93,7 @@ final readonly class AccountSettings
 
         $settings = self::open($directory);
         if ($settings->origin !== $origin) {
-            throw new RuntimeException('This checkout already has a different account origin.');
+            throw new RuntimeException('These account settings already have a different origin.');
         }
 
         return $settings;
@@ -113,7 +125,7 @@ final readonly class AccountSettings
     private static function decodeKey(#[SensitiveParameter] mixed $value): string
     {
         if (!is_string($value) || preg_match('/\A[0-9a-f]{64}\z/', $value) !== 1) {
-            throw new RuntimeException('Invalid local account key.');
+            throw new RuntimeException('Invalid private account key.');
         }
 
         return sodium_hex2bin($value);

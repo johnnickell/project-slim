@@ -19,6 +19,15 @@ final class AccountSettingsTest extends TestCase
     private const string ORIGIN = 'https://preview.example.test';
 
     /**
+     * Rejects an explicit empty directory rather than using the root filesystem
+     */
+    public function testExplicitEmptyDirectoryIsInvalid(): void
+    {
+        $this->expectExceptionMessage('Set the private resource directory to an absolute path.');
+        AccountSettings::privateDirectory('');
+    }
+
+    /**
      * Refuses before writing secrets if native temp allocation falls back outside the private directory
      */
     public function testTemporaryFallbackDoesNotReceiveKeys(): void
@@ -79,7 +88,7 @@ final class AccountSettingsTest extends TestCase
         self::assertSame(str_repeat('b', 32), $settings->deliveryKey);
         self::assertSame(self::settings(), file_get_contents($path.'/settings.json'));
         self::assertFalse(file_exists($path.'/.staged'));
-        $this->expectExceptionMessage('This checkout already has a different account origin.');
+        $this->expectExceptionMessage('These account settings already have a different origin.');
         AccountSettings::prepare($path, 'https://other.example.test', $publication);
     }
 
@@ -130,9 +139,9 @@ final class AccountSettingsTest extends TestCase
     {
         yield 'missing' => [null, 0600, 'Private account settings have not been prepared.'];
         yield 'public' => [self::settings(), 0644, 'Private account settings have not been prepared.'];
-        yield 'non-object' => ['false', 0600, 'Invalid local account settings.'];
-        yield 'noncanonical key' => [self::settings('not-hex'), 0600, 'Invalid local account key.'];
-        yield 'missing key' => ['{"origin":"'.self::ORIGIN.'"}', 0600, 'Invalid local account key.'];
+        yield 'non-object' => ['false', 0600, 'Invalid private account settings.'];
+        yield 'noncanonical key' => [self::settings('not-hex'), 0600, 'Invalid private account key.'];
+        yield 'missing key' => ['{"origin":"'.self::ORIGIN.'"}', 0600, 'Invalid private account key.'];
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Adapter\Persistence;
 
+use App\Adapter\Mail\Account\InvitationMail;
 use App\Adapter\Persistence\Account\CapturedInvitationMail;
 use App\Adapter\Persistence\Account\PrivateFilePublication;
 use DateTimeImmutable;
@@ -31,7 +32,7 @@ final class CapturedInvitationMailTest extends TestCase
     {
         $grants = $this->createMock(ActivationGrantRepository::class);
         $grants->expects(self::never())->method('getByDeliveryId');
-        $mail = new CapturedInvitationMail($grants, '/dev/null/mail', 'https://preview.example.test');
+        $mail = new InvitationMail($grants, 'https://preview.example.test', static fn (): never => self::fail('Unexpected send.'));
         $invocation = new CredentialDeliveryInvocation(
             'password_reset', 'unused', EmailAddress::fromString('recipient@example.test'), 'synthetic', null
         );
@@ -59,7 +60,7 @@ final class CapturedInvitationMailTest extends TestCase
         $id = $grant->getDelivery()->getId();
         $grants = $this->createMock(ActivationGrantRepository::class);
         $grants->expects(self::once())->method('getByDeliveryId')->with($id)->willReturn($state === 'missing' ? null : $grant);
-        $mail = new CapturedInvitationMail($grants, '/dev/null/mail', 'https://preview.example.test');
+        $mail = new InvitationMail($grants, 'https://preview.example.test', static fn (): never => self::fail('Unexpected send.'));
         $invocation = new CredentialDeliveryInvocation(
             'activation', $id->toString(), EmailAddress::fromString($address), $credential, ActivationOrigin::PRIVATE_INVITATION
         );
@@ -125,7 +126,7 @@ final class CapturedInvitationMailTest extends TestCase
             },
             static fn (): string => $directory
         );
-        $mail = new CapturedInvitationMail($grants, $directory, 'https://preview.example.test', $publication);
+        $mail = new InvitationMail($grants, 'https://preview.example.test', new CapturedInvitationMail($directory, $publication)->send(...));
 
         self::assertSame($result, $mail->deliver($invocation));
         self::assertFalse(file_exists($directory.'/.staged'));

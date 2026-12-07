@@ -30,7 +30,7 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | — | [TASK-00015 — Establish the Requirement, Task, and Review Planning Surface](00015-TASK.md) | [TICKET-00015](../tickets/00015-TICKET.md) | wontfix | — | — | live |
 | — | [TASK-00016 — Establish the Lean Slim Pre-Submit Quality Gate](00016-TASK.md) | [TICKET-00014](../tickets/00014-TICKET.md) | wontfix | — | — | live |
 | — | [TASK-00018 — Keep Delivery Handoffs Fresh After Merge](00018-TASK.md) | Standalone bug | done | — | — | live |
-| — | [TASK-00019 — Activate the first administrator and sign in](00019-TASK.md) | [TICKET-00016](../tickets/00016-TICKET.md) | ready-for-agent | [TASK-00010](00010-TASK.md), [TASK-00029](00029-TASK.md) | — | live |
+| — | [TASK-00019 — Activate the first administrator and sign in](00019-TASK.md) | [TICKET-00016](../tickets/00016-TICKET.md) | in-progress | [TASK-00010](00010-TASK.md), [TASK-00029](00029-TASK.md) | — | live |
 | — | [TASK-00020 — Reset and change a password](00020-TASK.md) | [TICKET-00016](../tickets/00016-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | [TASK-00019](00019-TASK.md) | live |
 | — | [TASK-00021 — Review and revoke your own sessions](00021-TASK.md) | [TICKET-00016](../tickets/00016-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | [TASK-00019](00019-TASK.md) | live |
 | — | [TASK-00022 — Publish authorized catalog reads and the Permissions page](00022-TASK.md) | [TICKET-00017](../tickets/00017-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | [TASK-00019](00019-TASK.md) | live |

@@ -1,24 +1,48 @@
-# Activate the first local administrator
+# Configure accounts and invite the first administrator
 
-Use the checkout's own trusted HTTPS preview. These commands do not enroll a domain, install a CA, or change
-another checkout. Set up the [isolated runtime and HTTPS preview](LOCAL_TOOLING.md#local-qa-and-shared-https) first,
-then run this from the selected worktree:
+First-admin setup, activation and sign-in are normal Slim capabilities. The application reads process settings;
+there is no environment-name switch for the CLI or routes. Use the same values for preparation, the invitation
+CLI and HTTP. The account pages and API still require the exact configured HTTPS origin and prepared storage.
+
+| Setting | Required behavior and precedence |
+| --- | --- |
+| `DATABASE_URL` | Required for accounts. Use `sqlite:////absolute/path/to/account.sqlite` (`pdo_sqlite`); no account-specific override or fallback. An unset value leaves accounts unprepared; empty, relative, in-memory, non-SQLite, authority-bearing, encoded and query/fragment forms are not accepted. Use a dedicated regular file on durable writable storage. The separate generic starter connection's unset in-memory fallback is not used for accounts. |
+| `ACCOUNT_PRIVATE_DIR` | Absolute directory for the prepared origin, generated keys and separate `admission.sqlite`. When unset only, it defaults to `var/account` under the runtime project root. It does not select your account database or mail capture. Do not point `DATABASE_URL` at the admission file. |
+| `ACCOUNT_MAIL_CAPTURE_DIR` | Opts into private file capture at this absolute directory. Leave `MAILER_DSN` unset. There is no default mailbox or automatic fallback. |
+| `MAILER_DSN` and `ACCOUNT_MAIL_FROM` | To use the existing Common/Symfony mail transport for invitations, set one `smtp://` or `smtps://` DSN and one valid sender mailbox. Leave `ACCOUNT_MAIL_CAPTURE_DIR` unset. Empty, null, composite and conflicting transport choices fail; sending failures are not delivery success. |
+
+Inject these settings into both PHP entry points. The local Compose `web` service forwards them into the running
+container and `./bin/exec` uses that container's values. Export settings before start or reconfigure the selected
+service if they change; exporting before `./bin/exec` alone cannot change a running container. Paths in Compose
+are container paths. This account setup does not install an application dotenv loader. Never print a configured
+URL or mail DSN to diagnose a failure. MySQL, other drivers and deployment are not qualified by this slice.
+
+## Local HTTPS and private capture
+
+Use the checkout's own [isolated HTTPS preview](LOCAL_TOOLING.md#local-qa-and-shared-https). These commands
+assume the checkout's dependencies, domain and TLS trust are already prepared. They do not enroll anything.
+From the selected worktree, explicitly choose the checkout database and file sink (or change both paths to use
+other disposable resources mounted in the same checkout):
 
 ```sh
+export DATABASE_URL=sqlite:////app/var/account/account.sqlite
+export ACCOUNT_PRIVATE_DIR=/app/var/account
+export ACCOUNT_MAIL_CAPTURE_DIR=/app/var/account/mail
+unset MAILER_DSN ACCOUNT_MAIL_FROM
+./bin/up --worktree "$PWD"
 ./bin/exec php scripts/prepare-account.php https://your-exact-preview-host
 ./bin/exec php scripts/invite-first-admin.php first-admin@example.test
 ```
 
-Replace the example origin with the exact lowercase HTTPS origin shown by your preview, without a trailing slash.
-Use a synthetic mailbox address with a regular local part and domain. Preparation is repeatable on the same origin;
-it migrates the checkout-owned SQLite database and prepares separate admission storage. `var/account/` is private
-and ignored. It contains independent signing-root and delivery secrets. The access-token, CSRF and admission keys
-use separate derivation labels; none uses `APP_HMAC_SECRET`. Keep the private directory, its keys and captured
-messages out of logs, screenshots, traces and version control. Settings and captured mail are published
-atomically without replacing an existing file. Slim refuses to write private contents if PHP allocates a temporary
-file outside the intended directory.
+Replace the example origin with the exact lowercase HTTPS origin of this runtime, without a trailing slash.
+Use a synthetic address. Preparation is repeatable on the same origin; it migrates the selected SQLite file and
+prepares separate admission storage. Create any other SQLite parent directory first with private permissions.
+The local `var/` tree is ignored. Keep its private settings, keys and mail out of logs, screenshots, traces and
+version control. Access-token, CSRF and admission keys use separate derivation labels; none uses `APP_HMAC_SECRET`.
+Settings and file mail are published atomically without replacement. Slim refuses to write private contents if the
+temporary file is outside the selected directory.
 
-Open the invitation from the one captured `.eml` under `var/account/mail/` in a new browser tab. Do not print or
+Open the invitation from the one captured `.eml` in the configured sink. Do not print or
 paste the link into a terminal or a shared log. Choose a synthetic password (12–128 Unicode code points), confirm it,
 then continue to the Project Slim workspace. Sign out and use `/sign-in` to sign in again. Reload restores a usable
 session. Browser restart is supported only when “Keep me signed in on this device” is selected and the server session
@@ -26,21 +50,26 @@ has not expired.
 
 The CLI atomically saves the managed administrator Role, its pending User with that Role, the one-time setup claim,
 and the invitation with durable delivery state. The trusted Common command bus dispatches the package's delivery
-worker only after commit. If capture fails, rerun the same command with the same canonical address after delivery
-is due. It recovers the existing delivery rather than replacing keys, granting another Role, or issuing another
-invitation. A different address is refused. An expired or consumed invitation cannot activate an account; there is
-no public registration, resend, recovery, or ongoing administration in this slice.
+worker only after commit. If delivery fails, fix its configuration or availability and rerun with the same
+canonical address when delivery is due. It recovers the existing delivery rather than replacing keys, granting
+another Role, or issuing another invitation. File capture is idempotent for the same delivery ID and message;
+SMTP acceptance does not prove inbox delivery, and an ambiguous SMTP failure can result in the same link arriving
+twice. A different address is refused. An expired or consumed invitation cannot activate an account; there is no
+public registration, resend, recovery or ongoing administration in this slice.
 
 ## Request and persistence boundaries
 
 ```text
-Trusted CLI -> InviteFirstAdmin (Slim Application) -> fenced SQLite transaction
+DATABASE_URL -> configured account SQLite file <- preparation, CLI and HTTP
+ACCOUNT_PRIVATE_DIR -> private origin and keys + independently committed admission file
+
+Trusted CLI -> InviteFirstAdmin (Slim Application) -> fenced account transaction
   New claim: Role + User + private ActivationGrant + singleton claim commit together
   Same address: reuse existing grant; different address: refuse without issuance
-  After commit, when due: Common CommandBus -> AccessControl worker -> private .eml
-  Delivery failure: report stored outcome; the same address can retry when due
+  After commit, when due: CommandBus -> AccessControl worker -> configured delivery provider
+    Either private .eml capture or Common mail transport; no implicit fallback
 
-Trusted preview -> Slim browser policy and exact transport -> safe Common failure boundary
+Trusted HTTPS -> Slim browser policy and exact transport -> safe Common failure boundary
   -> Slim error translation -> same-origin policy -> router
   -> matched input -> CSRF/admission guard -> named Action
   -> AccessControl authentication/session service -> shared account transaction
@@ -74,7 +103,7 @@ browser history. The server never receives the mail fragment in a navigation req
 root remains the public shell. The prepared HTTPS root and `/sign-in` display a workspace only after fresh
 principal admission; `/activate` is a separate invitation-only frontend path.
 
-The [route source](../../config/routes/01-account.php) registers these operations. Responses use Common's JSend
+The [route source](../../config/routes/01-account.php) registers these operations without an environment-name condition. Responses use Common's JSend
 format, `Content-Type: application/json`, `Cache-Control: no-store` and a bounded `X-Correlation-ID`. Method failures
 retain `Allow`; deliberate authentication failures return a generic `401` and `WWW-Authenticate: Bearer`.
 The shell and account API use a same-origin Content Security Policy for scripts, styles and connections; it
