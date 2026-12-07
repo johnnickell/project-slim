@@ -31,7 +31,18 @@ for process in /proc/[0-9]*; do
     [ "$status" -eq 1 ] || exit 2
     for descriptor in "$process/cwd" "$process/exe" "$process"/fd/*; do
         [ -L "$descriptor" ] || continue
-        value=$(readlink "$descriptor") || { [ ! -L "$descriptor" ] && continue; exit 2; }
+        if ! value=$(readlink "$descriptor"); then
+            [ -L "$descriptor" ] || continue
+            # An unreaped process has released its files and working directory.
+            # A zombie group leader can still have live sibling threads.
+            state=$(awk '
+                /^State:/   { state = $2 }
+                /^Threads:/ { threads = $2 }
+                END         { print state, threads }
+            ' "$process/status") || exit 2
+            [ "$state" = "Z 1" ] && break
+            exit 2
+        fi
         case "$value" in "$1"|"$1"/*) exit 3 ;; esac
     done
 done
