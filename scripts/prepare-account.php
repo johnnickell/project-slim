@@ -27,6 +27,8 @@ try {
     AccountSettings::prepare($directory, $argv[1]);
     $database->prepare($root.'/migrations/001-account-sessions.sql');
     SqliteLoginThrottle::prepare($directory.'/admission.sqlite');
+    clearstatcache(true);
+    AccountDatabase::configured($container['account.database_url'], $directory, requirePrepared: true);
     fwrite(STDOUT, "Private account settings and SQLite storage are ready.\n");
 } catch (Throwable) {
     fwrite(STDERR, "Account preparation failed. Check DATABASE_URL, the exact HTTPS origin, private directory permissions and schema.\n");

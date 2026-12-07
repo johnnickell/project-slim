@@ -8,7 +8,7 @@ Adopt the reusable Fight Agent OS foundation one-to-one by default, excluding it
 Every sorted `config/{parameters,common,application}/*.php` module returns one registration callable; command/query/
 event modules own their shared pipelines. New application services extend this graph rather than replacing buses.
 
-The bootstrap exposes a public browser workspace by default. Slim owns the React shell in `client/` and uses the
+The bootstrap exposes a public browser workspace by default, even when account configuration is invalid. Slim owns the React shell in `client/` and uses the
 released React Foundation account, controls and style exports. With a prepared HTTPS origin, Slim supports
 invite-only account access backed by the configured SQLite database and invitation provider. An isolated preview
 selects its own disposable resources. See the [account setup, runtime diagram and API contract](docs/engineering/LOCAL_ACCOUNT.md).

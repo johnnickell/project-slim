@@ -35,8 +35,10 @@ unset MAILER_DSN ACCOUNT_MAIL_FROM
 ```
 
 Replace the example origin with the exact lowercase HTTPS origin of this runtime, without a trailing slash.
-Use a synthetic address. Preparation is repeatable on the same origin; it migrates the selected SQLite file and
-prepares separate admission storage. Create any other SQLite parent directory first with private permissions.
+Use a synthetic address. Preparation is repeatable on the same origin. Before writing settings or migrating,
+it rejects database entries that are symlinks (including dangling links), nonregular files, or aliases of each
+other. It reports success only after confirming that both SQLite files exist and have distinct file identities.
+Create any other SQLite parent directory first with private permissions.
 The local `var/` tree is ignored. Keep its private settings, keys and mail out of logs, screenshots, traces and
 version control. Access-token, CSRF and admission keys use separate derivation labels; none uses `APP_HMAC_SECRET`.
 Settings and file mail are published atomically without replacement. Slim refuses to write private contents if the
@@ -60,6 +62,7 @@ public registration, resend, recovery or ongoing administration in this slice.
 ## Request and persistence boundaries
 
 ```text
+Preparation -> check both SQLite paths -> create settings and migrate -> verify two distinct regular files
 DATABASE_URL -> configured account SQLite file <- preparation, CLI and HTTP
 ACCOUNT_PRIVATE_DIR -> private origin and keys + independently committed admission file
 
@@ -80,7 +83,7 @@ Refresh: recent stale -> 409, no credential or session change
 GET /me: signed claims + live SQLite snapshot of User, session and Role -> safe view or 401
 ```
 
-This view describes the [CLI](../../scripts/invite-first-admin.php), [Application use case](../../src/Application/Account/InviteFirstAdmin.php),
+This view describes [preparation](../../scripts/prepare-account.php), the [invitation CLI](../../scripts/invite-first-admin.php), [Application use case](../../src/Application/Account/InviteFirstAdmin.php),
 [SQLite transaction](../../src/Adapter/Persistence/Account/SqliteAccountUnitOfWork.php),
 [Slim pipeline](../../config/middleware.php), [browser policy](../../src/Adapter/Http/Account/AccountApiBoundary.php),
 [refresh Action](../../src/Adapter/Http/Account/RefreshAction.php) and
@@ -99,9 +102,10 @@ purpose-keyed digests, not addresses. Do not treat relay peers as production cli
 The HTTPS shell adds `data-account-schema="2"` at the root. [Slim's client](../../client/src/main.tsx) consumes the
 released `@fight-systems/react-foundation` **0.1.0** public `/account`, `/controls` and `/styles.css` exports. Activation
 intake uses the package's one-time fragment capture before theme or React setup and removes the fragment from
-browser history. The server never receives the mail fragment in a navigation request. The unprepared or loopback
-root remains the public shell. The prepared HTTPS root and `/sign-in` display a workspace only after fresh
-principal admission; `/activate` is a separate invitation-only frontend path.
+browser history. The server never receives the mail fragment in a navigation request. Loopback HTTP readiness does
+not load account settings. When account storage or settings are missing or invalid, the root remains public, account
+pages return `404`, and the account API returns a safe `403` without falling back to another store. The prepared HTTPS
+root and `/sign-in` display a workspace only after fresh principal admission; `/activate` is an invitation-only path.
 
 The [route source](../../config/routes/01-account.php) registers these operations without an environment-name condition. Responses use Common's JSend
 format, `Content-Type: application/json`, `Cache-Control: no-store` and a bounded `X-Correlation-ID`. Method failures

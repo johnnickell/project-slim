@@ -59,7 +59,22 @@ final class AccountRequestTest extends TestCase
         yield 'direct' => ['preview.example.test', ['HTTPS' => 'on'], [], true];
         yield 'relay' => ['preview.example.test', ['REMOTE_ADDR' => '192.0.2.9'], ['192.0.2.9'], true];
         yield 'http loopback' => ['preview.example.test', ['REMOTE_ADDR' => '127.0.0.1'], ['192.0.2.9'], false];
+        yield 'http untrusted peer' => ['preview.example.test', ['REMOTE_ADDR' => '192.0.2.10'], ['192.0.2.9'], false];
         yield 'unexpected host' => ['other.example.test', ['HTTPS' => 'on'], [], false];
+    }
+
+    /**
+     * Keeps readiness independent of both the account settings and relay lookup
+     */
+    public function testPlainLoopbackDoesNotResolveAccountConfiguration(): void
+    {
+        $unexpected = static fn (): never => self::fail('Loopback readiness must not resolve account transport.');
+        $transport = new AccountTransport($unexpected, $unexpected);
+        $request = new ServerRequestFactory()->createServerRequest('GET', 'http://localhost/', [
+            'REMOTE_ADDR' => '127.0.0.1'
+        ]);
+
+        self::assertNull($transport->origin($request));
     }
 
     /**

@@ -41,7 +41,8 @@ final readonly class AccountDatabase
         #[SensitiveParameter] string|false $url,
         string $privateDirectory,
         Closure $inspectFile = lstat(...),
-        Closure $resolvePath = realpath(...)
+        Closure $resolvePath = realpath(...),
+        bool $requirePrepared = false
     ): self {
         if (
             $url === false
@@ -68,7 +69,16 @@ final readonly class AccountDatabase
             throw new RuntimeException('Account storage must be a regular SQLite file.');
         }
 
-        $admissionFile = @$inspectFile($resolvePath($admission) ?: $admission);
+        // Inspect the directory entry itself; a dangling link is not an absent file.
+        $admissionFile = @$inspectFile($admission);
+        if ($admissionFile !== false && ($admissionFile['mode'] & 0170000) !== 0100000) {
+            throw new RuntimeException('Admission storage must be a regular SQLite file.');
+        }
+
+        if ($requirePrepared && ($accountFile === false || $admissionFile === false)) {
+            throw new RuntimeException('Both SQLite files must exist after preparation.');
+        }
+
         if (
             $accountFile !== false && $admissionFile !== false
             && $accountFile['dev'] === $admissionFile['dev'] && $accountFile['ino'] === $admissionFile['ino']

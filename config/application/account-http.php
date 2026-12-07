@@ -28,10 +28,17 @@ use Fight\Common\Application\Service\Container;
 
 return static function (Container $container): void {
     $container->set(AccountTransport::class, static fn (Container $c): AccountTransport => new AccountTransport(
-        static fn (): ?string => $c['account.database_url'] !== false
-            && $c->get(AccountDatabase::class)->exists()
-            && is_file($c['account.private_dir'].'/settings.json')
-            && is_file($c['account.private_dir'].'/admission.sqlite') ? $c->get(AccountSettings::class)->origin : null,
+        static function () use ($c): ?string {
+            try {
+                return $c['account.database_url'] !== false
+                    && $c->get(AccountDatabase::class)->exists()
+                    && is_file($c['account.private_dir'].'/settings.json')
+                    && is_file($c['account.private_dir'].'/admission.sqlite') ? $c->get(AccountSettings::class)->origin : null;
+            } catch (RuntimeException | InvalidArgumentException | JsonException) {
+                // Invalid account resources disable account transport, not the public workspace.
+                return null;
+            }
+        },
         static fn (): array => is_file('/.dockerenv') ? (gethostbynamel('fight-preview-relay') ?: []) : []
     ));
     $container->set(BrowserCsrf::class, static fn (Container $c): BrowserCsrf => new BrowserCsrf(

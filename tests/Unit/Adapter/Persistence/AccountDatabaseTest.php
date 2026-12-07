@@ -99,6 +99,71 @@ final class AccountDatabaseTest extends TestCase
     }
 
     /**
+     * Refuses a nonregular admission entry without following it
+     */
+    #[DataProvider('nonregularAdmissionModes')]
+    public function testNonregularAdmissionIsRejected(int $mode): void
+    {
+        $this->expectExceptionMessage('Admission storage must be a regular SQLite file.');
+        AccountDatabase::configured(
+            'sqlite:////private/selected.sqlite',
+            '/private',
+            static fn (string $path): array|false => $path === '/private/admission.sqlite'
+                ? ['dev' => 1, 'ino' => 7, 'mode' => $mode] : false,
+            static fn (string $path): string => $path
+        );
+    }
+
+    /**
+     * Supplies admission directory entries other than a regular file
+     *
+     * @return iterable<string, array{int}>
+     */
+    public static function nonregularAdmissionModes(): iterable
+    {
+        yield 'symbolic link' => [0120777];
+        yield 'directory' => [0040700];
+    }
+
+    /**
+     * Checks the preparation postcondition without opening SQLite
+     */
+    #[DataProvider('preparedIdentities')]
+    public function testPreparationRequiresTwoDistinctExistingFiles(int $account, int $admission, ?string $error): void
+    {
+        if ($error !== null) {
+            $this->expectExceptionMessage($error);
+        }
+
+        $database = AccountDatabase::configured(
+            'sqlite:////private/selected.sqlite',
+            '/private',
+            static function (string $path) use ($account, $admission): array|false {
+                $inode = $path === '/private/selected.sqlite' ? $account : $admission;
+
+                return $inode === 0 ? false : ['dev' => 1, 'ino' => $inode, 'mode' => 0100600];
+            },
+            static fn (string $path): string => $path,
+            requirePrepared: true
+        );
+        self::assertInstanceOf(AccountDatabase::class, $database);
+    }
+
+    /**
+     * Supplies the possible identities of regular SQLite files after preparation
+     *
+     * @return iterable<string, array{int, int, ?string}>
+     */
+    public static function preparedIdentities(): iterable
+    {
+        $missing = 'Both SQLite files must exist after preparation.';
+        yield 'account missing' => [0, 7, $missing];
+        yield 'admission missing' => [7, 0, $missing];
+        yield 'same file' => [7, 7, 'Account and admission storage must be separate.'];
+        yield 'distinct files' => [7, 8, null];
+    }
+
+    /**
      * Refuses to create an empty database while opening or reading a missing migration
      */
     public function testMissingStorageDoesNotOpenADriver(): void

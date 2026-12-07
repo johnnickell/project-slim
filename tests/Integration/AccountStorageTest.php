@@ -50,6 +50,29 @@ final class AccountStorageTest extends TestCase
     }
 
     /**
+     * Rejects a nonregular admission entry during preflight without creating or opening storage
+     */
+    public function testStoragePreflightRefusesDanglingAdmissionLink(): void
+    {
+        $selected = $this->directory.'/selected.sqlite';
+        $admission = $this->directory.'/admission.sqlite';
+        $unrelated = $this->directory.'/unrelated';
+        symlink($unrelated, $admission);
+
+        try {
+            AccountDatabase::configured('sqlite:///'.$selected, $this->directory);
+            self::fail('Expected preflight to refuse the admission entry.');
+        } catch (RuntimeException $failure) {
+            self::assertSame('Admission storage must be a regular SQLite file.', $failure->getMessage());
+        }
+
+        self::assertSame($unrelated, readlink($admission));
+        self::assertFileDoesNotExist($unrelated);
+        self::assertFileDoesNotExist($selected);
+        self::assertFileDoesNotExist($this->directory.'/settings.json');
+    }
+
+    /**
      * Checks that repeat setup preserves the same checkout-owned secrets
      */
     public function testRepeatPreparationKeepsKeys(): void

@@ -64,6 +64,38 @@ final class AccountAuthenticationTest extends TestCase
     }
 
     /**
+     * Keeps ordinary readiness public and refuses account routes when account storage is not supported
+     */
+    public function testInvalidAccountConfigurationDoesNotDisableReadiness(): void
+    {
+        $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
+        $container = $app->getContainer();
+        self::assertInstanceOf(Container::class, $container);
+        $container['app.public_dir'] = $this->directory;
+        $container['account.private_dir'] = $this->directory;
+        $container['account.database_url'] = 'unsupported://invalid-settings.example.test/fixture';
+        $factory = new ServerRequestFactory();
+        $base = 'https://preview.example.test';
+        $https = ['HTTPS' => 'on'];
+
+        $readiness = $app->handle($factory->createServerRequest('GET', 'http://localhost/'));
+        self::assertSame(200, $readiness->getStatusCode());
+        self::assertSame('Fight Slim starter is ready.', (string) $readiness->getBody());
+        $public = $app->handle($factory->createServerRequest('GET', $base.'/', $https));
+        self::assertSame(200, $public->getStatusCode());
+        self::assertSame('Fight Slim starter is ready.', (string) $public->getBody());
+        $page = $app->handle($factory->createServerRequest('GET', $base.'/sign-in', $https));
+        self::assertSame(404, $page->getStatusCode());
+        self::assertStringNotContainsString('invalid-settings.example.test', (string) $page->getBody());
+        $api = $app->handle($factory->createServerRequest('GET', $base.'/api/v1/auth/csrf', $https));
+        self::assertSame(403, $api->getStatusCode());
+        self::assertSame('no-store', $api->getHeaderLine('Cache-Control'));
+        self::assertSame([], $api->getHeader('Set-Cookie'));
+        self::assertStringNotContainsString('invalid-settings.example.test', (string) $api->getBody());
+        self::assertSame(['.', '..'], scandir($this->directory));
+    }
+
+    /**
      * Preserves the first administrator and expiry across package operations on real SQLite storage
      */
     public function testFirstAccessPreservesRoleAndContainsStaleAndExpiredSessions(): void
