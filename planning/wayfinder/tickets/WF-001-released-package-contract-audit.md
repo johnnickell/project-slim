@@ -2,8 +2,8 @@
 
 **Labels:** `wayfinder:research`
 **Mode:** AFK
-**Status:** Open
-**Gate:** Released baseline installed by TASK-00006; complete consumer capability inventory still required
+**Status:** Closed
+**Gate:** —
 **Map:** [Slim AccessControl Application](../slim-access-control-application-map.md)
 **Depends on:** —
 
@@ -11,8 +11,8 @@
 
 What consumer-relevant public capabilities do the qualified released Fight Common and Fight AccessControl
 packages expose, and which delivery boundary should intentionally own each capability in the Slim starter?
-The 2026-10-24 baseline is Common `v1.4.0` / AccessControl `v0.8.0`; former `v1.2.0` / `v0.2.0` assumptions
-are superseded by TASK-00006's released installation, not by a development branch.
+The current lock and installed release metadata agree on Common `v1.5.1` and AccessControl `v0.11.0`.
+TASK-00006's Common `v1.4.0` / AccessControl `v0.8.0` qualification is historical.
 
 ## Must decide
 
@@ -31,7 +31,11 @@ Research remains gated until both versions can be installed as releases; a devel
 
 ## Resolution
 
-Open. TASK-00006's bounded [released baseline](../../../docs/engineering/DEPENDENCIES.md) qualifies existing
-composition and retained integration contracts. It does not complete the full command/query/result/event/service
-inventory or boundary classification required here. WF-008 still needs that evidence; no product flow or map
-closure follows from package installation.
+The [released-package inventory](../research/wf-001-released-package-contract-audit-research.md) records the
+installed artifacts, message and capability families, prerequisites, intended delivery boundaries and deliberately
+unexposed seams. User-facing account journeys and selected authorized reads may use HTTP. Setup and policy
+reconciliation are operator actions; durable delivery belongs to workers; infrastructure and internal model
+objects stay in composition. These classifications do not authorize routes. WF-008 owns the exact operation matrix.
+
+WF-003's package and runtime decision dependencies are satisfied. Its reusable Fight Agent OS wire contract
+still needs qualification; this package audit does not establish that evidence.

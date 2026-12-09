@@ -110,7 +110,8 @@ None.
 ## Current Planning Handoff
 
 The approved alignment decomposition and the separate [shared React EPIC](../epics/00004-EPIC.md)'s requirement and
-TASK decomposition are complete. The full AccessControl map remains paused at WF-002 and is not part of this slice.
+TASK decomposition are complete. The broader AccessControl map continues at WF-004, outside this slice.
+General seeding design is deferred until after the MVP; it does not block the approved TASKs.
 TASK selection and blockers belong to the generated sections, not this decomposition handoff. Completed dependency
 edges remain history. [TASK-00009](../tasks/00009-TASK.md#post-merge-reconciliation--pr-20) records verified delivery
 and integration; its pre-publication checkpoints below are history, not current Land or human-merge requests.
@@ -125,10 +126,9 @@ final hosted gate evidence remains future work.
 ## Wayfinder Review
 
 [Slim AccessControl Application](../wayfinder/slim-access-control-application-map.md) remains active. Its one current
-frontier is [WF-002 — Local Development Runtime Contract](../wayfinder/tickets/WF-002-local-development-runtime-contract.md),
-open but paused pending Fight Agent OS direction on shared resources, worktree test isolation, and ingress
-integration. Partial decisions are recorded in WF-002; no Wayfinder review candidate is currently available.
-This planning pause does not change TASK scopes or the implementation frontier.
+frontier is [WF-004 — Doctrine Persistence and Bootstrap Contract](../wayfinder/tickets/WF-004-doctrine-persistence-and-bootstrap-contract.md).
+WF-001 through WF-003 are closed, and [ADR 0002](../adr/0002-http-and-openapi-contract.md) is accepted.
+This planning work does not change TASK scopes or the implementation frontier.
 
 ## Ready Frontier
 
