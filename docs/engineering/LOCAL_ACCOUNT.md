@@ -123,7 +123,10 @@ Account writes allow up to five seconds to acquire a database lock. A timeout ro
 no account write is reported as successful. Admission uses a separate connection and keeps its one-second lock wait.
 
 ```text
-Preparation -> PostgreSQL transaction -> create schema and optionally import SQLite snapshots -> commit
+Preparation without import -> PostgreSQL transaction -> create schema -> commit
+Preparation with import -> LegacySqliteImport -> SqliteSnapshot opens and checks both sources read-only
+  -> check account snapshot version -> PostgreSQL transaction -> create schema and copy rows -> commit
+  Snapshot rejection stops before the PostgreSQL transaction.
 DATABASE_URL -> configured PostgreSQL database <- preparation, CLI and HTTP
                 shared account connection for repositories; separate connection commits admission attempts
 ACCOUNT_PRIVATE_DIR -> private origin and keys
@@ -160,7 +163,10 @@ Catalog reads (arrows show request order):
   Denial at either grant check stops before dispatching the catalog query.
 ```
 
-This view describes [preparation](../../scripts/prepare-account.php), the [invitation CLI](../../scripts/invite-first-admin.php), [Application use case](../../src/Application/Account/InviteFirstAdmin.php),
+Arrows show runtime order. [Account preparation](../../scripts/prepare-account.php) uses
+[LegacySqliteImport](../../src/Adapter/Persistence/Account/LegacySqliteImport.php) for imports and
+[SqliteSnapshot](../../src/Adapter/Persistence/Account/SqliteSnapshot.php) for path checks, read-only opening and integrity checks.
+This view also describes the [invitation CLI](../../scripts/invite-first-admin.php), [Application use case](../../src/Application/Account/InviteFirstAdmin.php),
 [PostgreSQL transaction](../../src/Adapter/Persistence/Account/PostgresAccountUnitOfWork.php),
 [Slim pipeline](../../config/middleware.php), [browser policy](../../src/Adapter/Http/Account/AccountApiBoundary.php),
 [refresh Action](../../src/Adapter/Http/Account/RefreshAction.php),

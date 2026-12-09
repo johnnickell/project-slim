@@ -40,6 +40,14 @@ final class PostgresCatalogReadsTest extends TestCase
     private const array PERMISSION_ROW = ['id' => self::PERMISSION, 'name' => 'READ_ROLES', 'managed' => 0, 'tier' => 'ADMIN_SAFE'];
 
     /**
+     * Declares the owned membership query as the handler's registration class
+     */
+    public function test_that_query_registration_returns_expected_class(): void
+    {
+        self::assertSame(GetRoleMembership::class, PostgresCatalogReads::queryRegistration());
+    }
+
+    /**
      * Preserves database totals and drops a count-only row instead of projecting a phantom record
      *
      * @param list<array<string, mixed>> $rows
