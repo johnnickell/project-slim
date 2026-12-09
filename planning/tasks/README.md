@@ -45,6 +45,20 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | — | [TASK-00030 — Make Slim account storage and delivery configurable across environments](00030-TASK.md) | Standalone chore | needs-triage | — | — | live |
 | — | [TASK-00032 — Keep Slim account navigation in one React document](00032-TASK.md) | Standalone bug | ready-for-agent | [TASK-00019](00019-TASK.md) | — | live |
 | — | [TASK-00033 — Keep Slim startup and account setup on the enrolled checkout origin](00033-TASK.md) | Standalone bug | needs-info | — | — | live |
+| — | [TASK-00034 — Start and stop the isolated web and PostgreSQL runtime](00034-TASK.md) | [TICKET-00019](../tickets/00019-TICKET.md) | ready-for-agent | — | — | live |
+| — | [TASK-00035 — Operate the checkout's worker, scheduler, and private Redis](00035-TASK.md) | [TICKET-00019](../tickets/00019-TICKET.md) | ready-for-agent | [TASK-00034](00034-TASK.md) | [TASK-00034](00034-TASK.md) | live |
+| — | [TASK-00036 — Serve a private Mercure stream through Slim's gateway](00036-TASK.md) | [TICKET-00019](../tickets/00019-TICKET.md) | ready-for-agent | [TASK-00034](00034-TASK.md) | [TASK-00034](00034-TASK.md) | live |
+| — | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](00037-TASK.md) | [TICKET-00020](../tickets/00020-TICKET.md) | ready-for-agent | — | — | live |
+| — | [TASK-00038 — Invite the first administrator through the command bus](00038-TASK.md) | [TICKET-00020](../tickets/00020-TICKET.md) | ready-for-agent | [TASK-00037](00037-TASK.md), [TASK-00039](00039-TASK.md) | [TASK-00037](00037-TASK.md), [TASK-00039](00039-TASK.md) | live |
+| — | [TASK-00039 — Persist required audit with shipped account changes](00039-TASK.md) | [TICKET-00021](../tickets/00021-TICKET.md) | ready-for-agent | [TASK-00037](00037-TASK.md) | [TASK-00037](00037-TASK.md) | live |
+| — | [TASK-00040 — Limit password-reset requests without revealing accounts](00040-TASK.md) | [TICKET-00021](../tickets/00021-TICKET.md) | ready-for-agent | — | — | live |
+| — | [TASK-00041 — Export and check the private OpenAPI 3.1 contract](00041-TASK.md) | [TICKET-00022](../tickets/00022-TICKET.md) | ready-for-agent | — | — | live |
+| — | [TASK-00042 — Serve authorized read-only Swagger](00042-TASK.md) | [TICKET-00022](../tickets/00022-TICKET.md) | ready-for-agent | [TASK-00041](00041-TASK.md) | [TASK-00041](00041-TASK.md) | live |
+| — | [TASK-00043 — Recover credential delivery on demand](00043-TASK.md) | [TICKET-00023](../tickets/00023-TICKET.md) | ready-for-agent | — | — | live |
+| — | [TASK-00044 — Schedule credential recovery without overlap](00044-TASK.md) | [TICKET-00023](../tickets/00023-TICKET.md) | ready-for-agent | [TASK-00035](00035-TASK.md), [TASK-00043](00043-TASK.md) | [TASK-00035](00035-TASK.md), [TASK-00043](00043-TASK.md) | live |
+| — | [TASK-00045 — Qualify private account subscriptions](00045-TASK.md) | [TICKET-00024](../tickets/00024-TICKET.md) | ready-for-agent | [TASK-00036](00036-TASK.md), [TASK-00022](00022-TASK.md), [TASK-00024](00024-TASK.md) | [TASK-00036](00036-TASK.md), [TASK-00022](00022-TASK.md), [TASK-00024](00024-TASK.md) | live |
+| — | [TASK-00046 — Refresh Roles and Role–Permission views after committed changes](00046-TASK.md) | [TICKET-00024](../tickets/00024-TICKET.md) | ready-for-agent | [TASK-00045](00045-TASK.md), [TASK-00023](00023-TASK.md) | [TASK-00045](00045-TASK.md), [TASK-00023](00023-TASK.md) | live |
+| — | [TASK-00047 — Refresh Users and User–Role views after committed changes](00047-TASK.md) | [TICKET-00024](../tickets/00024-TICKET.md) | ready-for-agent | [TASK-00045](00045-TASK.md), [TASK-00025](00025-TASK.md), [TASK-00026](00026-TASK.md), [TASK-00027](00027-TASK.md) | [TASK-00045](00045-TASK.md), [TASK-00025](00025-TASK.md), [TASK-00026](00026-TASK.md), [TASK-00027](00027-TASK.md) | live |
 <!-- planning:index:end -->
 
 ## Delivery and migrated history

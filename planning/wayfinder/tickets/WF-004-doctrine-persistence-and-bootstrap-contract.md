@@ -2,7 +2,7 @@
 
 **Labels:** `wayfinder:prototype`
 **Mode:** HITL
-**Status:** Open
+**Status:** Closed
 **Gate:** —
 **Map:** [Slim AccessControl Application](../slim-access-control-application-map.md)
 **Depends on:** WF-001, WF-003
@@ -28,13 +28,14 @@ portable verification, managed policy, and a safe first-administrator bootstrap?
 
 This ticket settles persistence and bootstrap contracts and may use disposable prototypes. It does not implement the
 production adapters or migrations, select endpoint shapes, permit destructive reconciliation, or introduce public
-self-registration. Exact mappings and mechanics remain fog until closure.
+self-registration. Exact mappings and mechanics belong to the work that adopts this contract.
 
 ## Resolution
 
-Open. The maintainer selected PostgreSQL for Slim, using Fight Agent OS as the reference. This supersedes the earlier
-MySQL-only direction. [TASK-00031](../../tasks/00031-TASK.md) owns migration of the shipped account slice; the broader
-mapping, policy, audit and bootstrap decisions above remain open.
+The maintainer approved the contract below using Fight Agent OS's tested PostgreSQL approach as the reference.
+No additional prototype or planning gate is required. PostgreSQL supersedes the earlier MySQL-only direction.
+[TASK-00031](../../tasks/00031-TASK.md) delivered the shipped account migration; the implementation that adopts
+Doctrine migration history and the command-bus bootstrap owns verification against Slim's schema and grants.
 
 The [PostgreSQL and bootstrap comparison](../research/wf-004-postgresql-bootstrap-reference-research.md) shows that
 both projects use Doctrine DBAL with application-owned SQL adapters. Agent OS supplies reference patterns for
@@ -75,3 +76,45 @@ add a wildcard or runtime rule that automatically grants new Permissions. This i
 other applications. [WF-006](WF-006-principal-and-authorization-mapping.md) owns the exact catalog, existing-admin
 transition and Agent-only separation. JSON or YAML for project-specific Users, Roles and Permissions is an idea
 to revisit once the seeding process is defined.
+
+## Approved contract
+
+- **Repositories.** Use Slim-owned SQL and Doctrine DBAL adapters for the required released repository ports. Map
+  through public package contracts; no AccessControl ORM mappings, copied package code, or parallel store. Preserve
+  typed IDs and canonical keys. Store timestamps as UTC instants at the precision the public types require. Enforce
+  identity and canonical-key uniqueness in PostgreSQL. Use bounded locking or conditional writes for contested state;
+  distinguish conflicts from storage failures. Order paged reads by a stable key plus unique ID; WF-008 owns the
+  public pagination contract.
+- **Migrations.** Slim owns versioned Doctrine migrations, applied explicitly, never on startup. Generate drafts
+  where useful; review the SQL for locks and data effects. Before recording an existing baseline, check tables,
+  columns, constraints, indexes and relevant functions and triggers; the version marker alone is insufficient.
+  Validate fresh and upgraded schemas. Failed transactional migrations must leave schema and history unchanged.
+  After a committed migration, use a tested rollback where safe; otherwise document restore or forward repair.
+  No migration path silently changes grants.
+- **Writes and audit.** Each package command keeps its transaction boundary. State and any required durable audit
+  share one connection and transaction; failure of either rolls back both. Admission writes that must survive a
+  rejection remain independent. External effects follow the commit that records their durable intent. An uncertain
+  commit calls for inspection, not replay.
+- **Policy.** Defer general seeding. Later, preview changes to explicitly managed policy and recompute them inside
+  the write transaction. An identical rerun is a no-op. Abort on collisions with authored or ambiguous records;
+  do not adopt, delete or rewrite unrelated records. WF-006 owns exact grants and any transition for existing admins.
+- **Evidence.** Reuse TASK-00031 for the behavior it proved. In the owning implementation, use isolated PostgreSQL
+  with synthetic data to prove fresh migration, baseline adoption and drift refusal, unchanged upgrade authority,
+  and atomic state/audit rollback. Use two connections to prove competing writes, bounded waits and uniqueness
+  where those guarantees are new. Verify bootstrap progress without exposing credentials, links or addresses.
+
+### Bootstrap failure walkthrough
+
+[Today's setup](../../../src/Application/Account/InviteFirstAdmin.php) commits its claim, grant and assignment
+together; [schema preparation](../../../src/Adapter/Persistence/Account/AccountDatabase.php) installs a trigger for
+later first-admin session grants. Neither proves the split flow. Preserve existing grants on upgrade and verify
+that the old claim path cannot implicitly change authority in the replacement flow.
+
+| Observed state | Expected operator result |
+| --- | --- |
+| Super Admin exists, or absence cannot be established | Refuse before dispatching writes. |
+| Invitation commits; assignment fails or is uncertain | Report partial or unknown. The invite may already have gone out; activation alone does not establish administrator authority. Inspect durable state; do not rerun automatically. |
+| Assignment commits; completion evidence is missing | Report incomplete or unknown. Refuse a second bootstrap if the Super Admin exists; retain committed writes. |
+| Invitation, assignment and completion evidence are confirmed | Report success without exposing the invite or claiming unverified delivery. |
+
+This walkthrough records expected behavior. Closing the decision does not authorize implementation.

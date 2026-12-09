@@ -80,6 +80,7 @@ is open for human review and merge. The [TASK Board](tickets/BOARD.md) owns the 
 | --- | --- | --- | --- |
 | [EPIC-00003 — Fight Common Adoption Continuity](epics/00003-EPIC.md) | Existing adoption evidence; Common 2.0 authority unresolved | in-progress | live |
 | [EPIC-00004 — Adopt the shared React account and administration frontend](epics/00004-EPIC.md) | Slim-local human accounts and administration | ready-for-agent | live |
+| [EPIC-00005 — Complete Slim's local AccessControl starter](epics/00005-EPIC.md) | Complete local AccessControl starter | ready-for-agent | live |
 <!-- planning:active-epics:end -->
 
 ## Route to 1.0
@@ -100,8 +101,10 @@ is open for human review and merge. The [TASK Board](tickets/BOARD.md) owns the 
    [safe HTTP contract](../docs/engineering/HTTP.md) uses the released middleware; future versioned API decisions
    remain with [WF-003](wayfinder/tickets/WF-003-slim-adr-and-openapi-contract.md).
    [EPIC-00004](epics/00004-EPIC.md) adopts the published React account frontend for the bounded human-account slice,
-   not a copied SPA or Agent OS domain. WF-002 records the approved local runtime contract; the broader map
-   continues at WF-004 after the released-package audit and the accepted HTTP/OpenAPI ADR.
+   not a copied SPA or Agent OS domain. WF-002 records the approved local runtime contract. The broader
+   [AccessControl map](wayfinder/slim-access-control-application-map.md#implementation-handoff) links the approved
+   [follow-on EPIC](epics/00005-EPIC.md), accepted requirements and approved TASKs. The map is closed; implementation
+   remains with the Board.
 5. Revisit 2.0 only after Fight Common publishes its migration authority. This roadmap does not authorize a release.
 
 ## Completed / Released

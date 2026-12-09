@@ -111,7 +111,10 @@ None.
 ## Current Planning Handoff
 
 The approved alignment decomposition and the separate [shared React EPIC](../epics/00004-EPIC.md)'s requirement and
-TASK decomposition are complete. The broader AccessControl map continues at WF-004, outside this slice.
+TASK decomposition are complete. The broader [AccessControl map handoff](../wayfinder/slim-access-control-application-map.md#implementation-handoff)
+separately links [EPIC-00005 — Complete Slim's local AccessControl starter](../epics/00005-EPIC.md). Its six
+requirement TICKETs and their TASK decomposition are accepted and written. No planning phase remains for this
+handoff; use the generated TASK sections for execution selection.
 General seeding design is deferred until after the MVP; it does not block the approved TASKs.
 TASK selection and blockers belong to the generated sections, not this decomposition handoff. Completed dependency
 edges remain history. [TASK-00009](../tasks/00009-TASK.md#post-merge-reconciliation--pr-20) records verified delivery
@@ -126,10 +129,9 @@ final hosted gate evidence remains future work.
 
 ## Wayfinder Review
 
-[Slim AccessControl Application](../wayfinder/slim-access-control-application-map.md) remains active. Its one current
-frontier is [WF-004 — Doctrine Persistence and Bootstrap Contract](../wayfinder/tickets/WF-004-doctrine-persistence-and-bootstrap-contract.md).
-WF-001 through WF-003 are closed, and [ADR 0002](../adr/0002-http-and-openapi-contract.md) is accepted.
-This planning work does not change TASK scopes or the implementation frontier.
+[Slim AccessControl Application](../wayfinder/slim-access-control-application-map.md) is closed. WF-001 through
+WF-010 are closed and the approved EPIC, TICKETs and TASKs are linked. There is no decision frontier.
+Existing TASK priorities are unchanged.
 
 ## Ready Frontier
 
@@ -140,6 +142,11 @@ Completed edges remain history, not blockers. Readiness never grants execution a
 | --- | --- | --- | --- | --- | --- | --- |
 | — | [TASK-00022 — Publish authorized catalog reads and the Permissions page](../tasks/00022-TASK.md) | [TICKET-00017](00017-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | — | live |
 | — | [TASK-00032 — Keep Slim account navigation in one React document](../tasks/00032-TASK.md) | Standalone bug | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | — | live |
+| — | [TASK-00034 — Start and stop the isolated web and PostgreSQL runtime](../tasks/00034-TASK.md) | [TICKET-00019](00019-TICKET.md) | ready-for-agent | — | — | live |
+| — | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](../tasks/00037-TASK.md) | [TICKET-00020](00020-TICKET.md) | ready-for-agent | — | — | live |
+| — | [TASK-00040 — Limit password-reset requests without revealing accounts](../tasks/00040-TASK.md) | [TICKET-00021](00021-TICKET.md) | ready-for-agent | — | — | live |
+| — | [TASK-00041 — Export and check the private OpenAPI 3.1 contract](../tasks/00041-TASK.md) | [TICKET-00022](00022-TICKET.md) | ready-for-agent | — | — | live |
+| — | [TASK-00043 — Recover credential delivery on demand](../tasks/00043-TASK.md) | [TICKET-00023](00023-TICKET.md) | ready-for-agent | — | — | live |
 <!-- planning:ready:end -->
 
 ## Waiting
@@ -155,6 +162,15 @@ Unfinished TASK dependencies derive waiting state.
 | — | [TASK-00026 — Enable, disable, and restore users](../tasks/00026-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | [TASK-00024](../tasks/00024-TASK.md) | live |
 | — | [TASK-00027 — Assign and remove user roles](../tasks/00027-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md), [TASK-00022](../tasks/00022-TASK.md) | [TASK-00024](../tasks/00024-TASK.md), [TASK-00022](../tasks/00022-TASK.md) | live |
 | — | [TASK-00028 — Revoke another user's session with audit](../tasks/00028-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | [TASK-00024](../tasks/00024-TASK.md) | live |
+| — | [TASK-00035 — Operate the checkout's worker, scheduler, and private Redis](../tasks/00035-TASK.md) | [TICKET-00019](00019-TICKET.md) | ready-for-agent | [TASK-00034](../tasks/00034-TASK.md) | [TASK-00034](../tasks/00034-TASK.md) | live |
+| — | [TASK-00036 — Serve a private Mercure stream through Slim's gateway](../tasks/00036-TASK.md) | [TICKET-00019](00019-TICKET.md) | ready-for-agent | [TASK-00034](../tasks/00034-TASK.md) | [TASK-00034](../tasks/00034-TASK.md) | live |
+| — | [TASK-00038 — Invite the first administrator through the command bus](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | ready-for-agent | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | live |
+| — | [TASK-00039 — Persist required audit with shipped account changes](../tasks/00039-TASK.md) | [TICKET-00021](00021-TICKET.md) | ready-for-agent | [TASK-00037](../tasks/00037-TASK.md) | [TASK-00037](../tasks/00037-TASK.md) | live |
+| — | [TASK-00042 — Serve authorized read-only Swagger](../tasks/00042-TASK.md) | [TICKET-00022](00022-TICKET.md) | ready-for-agent | [TASK-00041](../tasks/00041-TASK.md) | [TASK-00041](../tasks/00041-TASK.md) | live |
+| — | [TASK-00044 — Schedule credential recovery without overlap](../tasks/00044-TASK.md) | [TICKET-00023](00023-TICKET.md) | ready-for-agent | [TASK-00035](../tasks/00035-TASK.md), [TASK-00043](../tasks/00043-TASK.md) | [TASK-00035](../tasks/00035-TASK.md), [TASK-00043](../tasks/00043-TASK.md) | live |
+| — | [TASK-00045 — Qualify private account subscriptions](../tasks/00045-TASK.md) | [TICKET-00024](00024-TICKET.md) | ready-for-agent | [TASK-00036](../tasks/00036-TASK.md), [TASK-00022](../tasks/00022-TASK.md), [TASK-00024](../tasks/00024-TASK.md) | [TASK-00036](../tasks/00036-TASK.md), [TASK-00022](../tasks/00022-TASK.md), [TASK-00024](../tasks/00024-TASK.md) | live |
+| — | [TASK-00046 — Refresh Roles and Role–Permission views after committed changes](../tasks/00046-TASK.md) | [TICKET-00024](00024-TICKET.md) | ready-for-agent | [TASK-00045](../tasks/00045-TASK.md), [TASK-00023](../tasks/00023-TASK.md) | [TASK-00045](../tasks/00045-TASK.md), [TASK-00023](../tasks/00023-TASK.md) | live |
+| — | [TASK-00047 — Refresh Users and User–Role views after committed changes](../tasks/00047-TASK.md) | [TICKET-00024](00024-TICKET.md) | ready-for-agent | [TASK-00045](../tasks/00045-TASK.md), [TASK-00025](../tasks/00025-TASK.md), [TASK-00026](../tasks/00026-TASK.md), [TASK-00027](../tasks/00027-TASK.md) | [TASK-00045](../tasks/00045-TASK.md), [TASK-00025](../tasks/00025-TASK.md), [TASK-00026](../tasks/00026-TASK.md), [TASK-00027](../tasks/00027-TASK.md) | live |
 <!-- planning:waiting:end -->
 
 Requirement-level dependencies are not automatically blockers on every child TASK. Completed TASK edges stay in
