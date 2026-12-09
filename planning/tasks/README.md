@@ -15,6 +15,7 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | 1 | [TASK-00001 — Migrate Planning to the New Schema](00001-TASK.md) | [TICKET-00007](../tickets/00007-TICKET.md) | done | — | — | live |
 | 1 | [TASK-00017 — Require and Verify the Patched PHP Runtime](00017-TASK.md) | Standalone bug | done | — | — | live |
 | 1 | [TASK-00031 — Migrate Slim account persistence to PostgreSQL](00031-TASK.md) | Standalone chore | done | [TASK-00021](00021-TASK.md) | — | live |
+| 1 | [TASK-00048 — Align Slim messaging and dependency rules with the PHP standard](00048-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
 | 2 | [TASK-00002 — Generate Planning Views Safely](00002-TASK.md) | [TICKET-00007](../tickets/00007-TICKET.md) | done | [TASK-00001](00001-TASK.md) | — | live |
 | 3 | [TASK-00003 — Establish Independent Review Handoffs](00003-TASK.md) | [TICKET-00007](../tickets/00007-TICKET.md) | done | [TASK-00001](00001-TASK.md) | — | live |
 | 4 | [TASK-00004 — Establish Ownership and PHP Conventions](00004-TASK.md) | [TICKET-00008](../tickets/00008-TICKET.md) | done | [TASK-00001](00001-TASK.md) | — | live |
@@ -34,12 +35,12 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | — | [TASK-00019 — Activate the first administrator and sign in](00019-TASK.md) | [TICKET-00016](../tickets/00016-TICKET.md) | done | [TASK-00010](00010-TASK.md), [TASK-00029](00029-TASK.md) | — | live |
 | — | [TASK-00020 — Reset and change a password](00020-TASK.md) | [TICKET-00016](../tickets/00016-TICKET.md) | done | [TASK-00019](00019-TASK.md) | — | live |
 | — | [TASK-00021 — Review and revoke your own sessions](00021-TASK.md) | [TICKET-00016](../tickets/00016-TICKET.md) | done | [TASK-00019](00019-TASK.md) | — | live |
-| — | [TASK-00022 — Publish authorized catalog reads and the Permissions page](00022-TASK.md) | [TICKET-00017](../tickets/00017-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — | live |
-| — | [TASK-00023 — Manage custom Roles and their Permissions](00023-TASK.md) | [TICKET-00017](../tickets/00017-TICKET.md) | ready-for-agent | [TASK-00022](00022-TASK.md) | [TASK-00022](00022-TASK.md) | live |
+| — | [TASK-00022 — Publish authorized catalog reads and the Permissions page](00022-TASK.md) | [TICKET-00017](../tickets/00017-TICKET.md) | done | [TASK-00019](00019-TASK.md) | — | live |
+| — | [TASK-00023 — Manage custom Roles and their Permissions](00023-TASK.md) | [TICKET-00017](../tickets/00017-TICKET.md) | ready-for-agent | [TASK-00022](00022-TASK.md) | — | live |
 | — | [TASK-00024 — Browse the Users directory](00024-TASK.md) | [TICKET-00018](../tickets/00018-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md), [TASK-00032](00032-TASK.md) | [TASK-00032](00032-TASK.md) | live |
 | — | [TASK-00025 — Invite users and recover pending invitations](00025-TASK.md) | [TICKET-00018](../tickets/00018-TICKET.md) | ready-for-agent | [TASK-00024](00024-TASK.md) | [TASK-00024](00024-TASK.md) | live |
 | — | [TASK-00026 — Enable, disable, and restore users](00026-TASK.md) | [TICKET-00018](../tickets/00018-TICKET.md) | ready-for-agent | [TASK-00024](00024-TASK.md) | [TASK-00024](00024-TASK.md) | live |
-| — | [TASK-00027 — Assign and remove user roles](00027-TASK.md) | [TICKET-00018](../tickets/00018-TICKET.md) | ready-for-agent | [TASK-00024](00024-TASK.md), [TASK-00022](00022-TASK.md) | [TASK-00024](00024-TASK.md), [TASK-00022](00022-TASK.md) | live |
+| — | [TASK-00027 — Assign and remove user roles](00027-TASK.md) | [TICKET-00018](../tickets/00018-TICKET.md) | ready-for-agent | [TASK-00024](00024-TASK.md), [TASK-00022](00022-TASK.md) | [TASK-00024](00024-TASK.md) | live |
 | — | [TASK-00028 — Revoke another user's session with audit](00028-TASK.md) | [TICKET-00018](../tickets/00018-TICKET.md) | ready-for-agent | [TASK-00024](00024-TASK.md) | [TASK-00024](00024-TASK.md) | live |
 | — | [TASK-00029 — Build the branded Project Slim application shell](00029-TASK.md) | [TICKET-00016](../tickets/00016-TICKET.md) | done | — | — | live |
 | — | [TASK-00030 — Make Slim account storage and delivery configurable across environments](00030-TASK.md) | Standalone chore | needs-triage | — | — | live |
@@ -56,7 +57,7 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | — | [TASK-00042 — Serve authorized read-only Swagger](00042-TASK.md) | [TICKET-00022](../tickets/00022-TICKET.md) | ready-for-agent | [TASK-00041](00041-TASK.md) | [TASK-00041](00041-TASK.md) | live |
 | — | [TASK-00043 — Recover credential delivery on demand](00043-TASK.md) | [TICKET-00023](../tickets/00023-TICKET.md) | ready-for-agent | — | — | live |
 | — | [TASK-00044 — Schedule credential recovery without overlap](00044-TASK.md) | [TICKET-00023](../tickets/00023-TICKET.md) | ready-for-agent | [TASK-00035](00035-TASK.md), [TASK-00043](00043-TASK.md) | [TASK-00035](00035-TASK.md), [TASK-00043](00043-TASK.md) | live |
-| — | [TASK-00045 — Qualify private account subscriptions](00045-TASK.md) | [TICKET-00024](../tickets/00024-TICKET.md) | ready-for-agent | [TASK-00036](00036-TASK.md), [TASK-00022](00022-TASK.md), [TASK-00024](00024-TASK.md) | [TASK-00036](00036-TASK.md), [TASK-00022](00022-TASK.md), [TASK-00024](00024-TASK.md) | live |
+| — | [TASK-00045 — Qualify private account subscriptions](00045-TASK.md) | [TICKET-00024](../tickets/00024-TICKET.md) | ready-for-agent | [TASK-00036](00036-TASK.md), [TASK-00022](00022-TASK.md), [TASK-00024](00024-TASK.md) | [TASK-00036](00036-TASK.md), [TASK-00024](00024-TASK.md) | live |
 | — | [TASK-00046 — Refresh Roles and Role–Permission views after committed changes](00046-TASK.md) | [TICKET-00024](../tickets/00024-TICKET.md) | ready-for-agent | [TASK-00045](00045-TASK.md), [TASK-00023](00023-TASK.md) | [TASK-00045](00045-TASK.md), [TASK-00023](00023-TASK.md) | live |
 | — | [TASK-00047 — Refresh Users and User–Role views after committed changes](00047-TASK.md) | [TICKET-00024](../tickets/00024-TICKET.md) | ready-for-agent | [TASK-00045](00045-TASK.md), [TASK-00025](00025-TASK.md), [TASK-00026](00026-TASK.md), [TASK-00027](00027-TASK.md) | [TASK-00045](00045-TASK.md), [TASK-00025](00025-TASK.md), [TASK-00026](00026-TASK.md), [TASK-00027](00027-TASK.md) | live |
 <!-- planning:index:end -->
