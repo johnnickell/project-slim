@@ -41,7 +41,7 @@ final readonly class RevokeOwnedSessionAction
      */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $principal = OwnSessionActionSecurity::principal($request);
+        $principal = AccountActionSecurity::principal($request);
         $targetArgument = RouteContext::fromRequest($request)->getRoute()?->getArgument('sessionId') ?? '';
         $canonicalUuid = '/\A[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/';
         if (preg_match($canonicalUuid, $targetArgument) !== 1) {

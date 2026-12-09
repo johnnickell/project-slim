@@ -12,10 +12,12 @@ use Throwable;
 /**
  * Class ActionAccess
  *
- * Inspects a matched own-session Action without constructing it
+ * Inspects a matched protected account Action without constructing it
  */
 final readonly class ActionAccess
 {
+    private const array PERMISSIONS = ['READ_OWN_SESSIONS', 'DELETE_OWN_SESSIONS', 'READ_ROLES', 'READ_PERMISSIONS'];
+
     /**
      * Requires valid class-level permission declarations on the executed Action
      *
@@ -44,7 +46,7 @@ final readonly class ActionAccess
             $permissions = [];
             foreach ($declarations as $declaration) {
                 $permission = $declaration->newInstance()->name;
-                if (!in_array($permission, ['READ_OWN_SESSIONS', 'DELETE_OWN_SESSIONS'], true)) {
+                if (!in_array($permission, self::PERMISSIONS, true)) {
                     throw new LogicException();
                 }
                 $permissions[] = $permission;
@@ -52,7 +54,7 @@ final readonly class ActionAccess
 
             return $permissions;
         } catch (Throwable) {
-            throw new LogicException('Invalid own-session Action access declaration.');
+            throw new LogicException('Invalid protected account Action access declaration.');
         }
     }
 }

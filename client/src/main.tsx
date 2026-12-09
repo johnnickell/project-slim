@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  AccountLinksProvider, ActivationJourney, LoginPage, OwnedSessionsPage, PasswordChangePage, ResetCompletionJourney,
+  AccountLinksProvider, ActivationJourney, LoginPage, OwnedSessionsPage, PasswordChangePage, PermissionsPage, ResetCompletionJourney,
   ResetRequestJourney, captureActivation, captureReset, createAccountSession, discardActivationFragment,
   discardResetFragment, evaluateAccess, takeActivation, takeReset, useAccountSession, useAuthority,
   type AccountSession, type ApiConfiguration, type ResolveAccountLink,
@@ -55,7 +55,11 @@ const destinations = [
   { id: 'local-workflow', label: 'Local workflow', icon: 'details' },
 ] satisfies { id: string; label: string; icon: PresentationIconName }[];
 
-function WorkspaceLinks({ current, onNavigate }: { current: string; onNavigate?: () => void }) {
+function WorkspaceLinks({ current, canReadPermissions, onNavigate }: {
+  current: string;
+  canReadPermissions?: boolean;
+  onNavigate?: () => void;
+}) {
   return (
     <nav aria-label="Primary" className="workspace-links">
       <details open>
@@ -63,11 +67,17 @@ function WorkspaceLinks({ current, onNavigate }: { current: string; onNavigate?:
         <ul>
           {destinations.map(({ id, label, icon }) => (
             <li key={id}>
-              <a href={`#${id}`} aria-current={current === id ? 'location' : undefined} onClick={onNavigate}>
+              <a href={`${location.pathname === '/permissions' ? '/' : ''}#${id}`}
+                aria-current={current === id ? 'location' : undefined} onClick={onNavigate}>
                 <PresentationIcon name={icon} /> {label}
               </a>
             </li>
           ))}
+          {canReadPermissions && <li>
+            <a href="/permissions" aria-current={current === 'permissions' ? 'page' : undefined} onClick={onNavigate}>
+              <PresentationIcon name="permissions" /> Permissions
+            </a>
+          </li>}
         </ul>
       </details>
     </nav>
@@ -75,10 +85,16 @@ function WorkspaceLinks({ current, onNavigate }: { current: string; onNavigate?:
 }
 
 function currentDestination() {
+  if (location.pathname === '/permissions') return 'permissions';
   return location.hash === '#local-workflow' ? 'local-workflow' : 'overview';
 }
 
-function Workspace({ onSignOut, canReadSessions }: { onSignOut?: () => void; canReadSessions?: boolean }) {
+function Workspace({ onSignOut, canReadSessions, canReadPermissions, children }: {
+  onSignOut?: () => void;
+  canReadSessions?: boolean;
+  canReadPermissions?: boolean;
+  children?: React.ReactNode;
+}) {
   const { effective } = useSyncExternalStore(theme.subscribe, theme.getSnapshot);
   const brand = {
     name: 'Project Slim',
@@ -120,7 +136,7 @@ function Workspace({ onSignOut, canReadSessions }: { onSignOut?: () => void; can
       <a className="skip-link" href="#main-content">Skip to content</a>
       <aside className="desktop-rail" ref={wideRail}>
         <BrandLink brand={brand} href="/" />
-        <WorkspaceLinks current={current} />
+        <WorkspaceLinks current={current} canReadPermissions={canReadPermissions} />
       </aside>
       <dialog id="navigation-drawer" className="navigation-drawer" ref={drawer} aria-label="Application navigation"
         onClose={() => setDrawerOpen(false)}>
@@ -130,7 +146,7 @@ function Workspace({ onSignOut, canReadSessions }: { onSignOut?: () => void; can
             <PresentationIcon name="collapse" />
           </button>
         </div>
-        <WorkspaceLinks current={current} onNavigate={closeDrawer} />
+        <WorkspaceLinks current={current} canReadPermissions={canReadPermissions} onNavigate={closeDrawer} />
       </dialog>
       <div className="workspace-body">
         <header className="workspace-toolbar">
@@ -151,7 +167,7 @@ function Workspace({ onSignOut, canReadSessions }: { onSignOut?: () => void; can
           </>}
         </header>
         <main className="workspace-content" id="main-content" tabIndex={-1}>
-          <section id="overview" tabIndex={-1} aria-label="Overview">
+          {children ?? <section id="overview" tabIndex={-1} aria-label="Overview">
             <PageHeading>Project Slim workspace</PageHeading>
             <ContentPanel title="Your local workspace">
               <p>Build and verify your changes, find your local URL, or stop this isolated checkout.</p>
@@ -166,7 +182,7 @@ function Workspace({ onSignOut, canReadSessions }: { onSignOut?: () => void; can
                 </dl>
               </section>
             </ContentPanel>
-          </section>
+          </section>}
         </main>
         <footer className="workspace-footer">Project Slim</footer>
       </div>
@@ -199,6 +215,8 @@ function SignedInWorkspace({ session }: { session: AccountSession }) {
   const signedIn = authority.status === 'authenticated' && state.status === 'authenticated';
   const changing = location.pathname === '/change-password' && !session.passwordChange.completed();
   const sessions = location.pathname === '/sessions';
+  const permissions = location.pathname === '/permissions';
+  const canReadPermissions = evaluateAccess(authority, [{ kind: 'permissions', all: ['READ_PERMISSIONS'] }]) === 'allowed';
   const canReadSessions = evaluateAccess(authority, [{ kind: 'permissions', all: ['READ_OWN_SESSIONS'] }]) === 'allowed';
   const signOut = () => { void session.coordinator.logout(); };
   useEffect(() => {
@@ -212,7 +230,11 @@ function SignedInWorkspace({ session }: { session: AccountSession }) {
     if (sessions) return (
       <AccountShell><OwnedSessionsPage service={session.sessions} cache={session.authority} logout={signOut} /></AccountShell>
     );
-    return <Workspace onSignOut={signOut} canReadSessions={canReadSessions} />;
+    return (
+      <Workspace onSignOut={signOut} canReadSessions={canReadSessions} canReadPermissions={canReadPermissions}>
+        {permissions ? <PermissionsPage cache={session.authority} catalog={session.authorityCatalog} /> : undefined}
+      </Workspace>
+    );
   }
 
   return (

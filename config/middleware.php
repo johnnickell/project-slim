@@ -21,7 +21,7 @@ use Slim\App;
 /** @var App $app */
 /** @var ContainerInterface $container */
 // Slim runs last-in first: headers/transport -> safe failures -> translation -> origin -> routing.
-// Own-session routes check the matched Action's permission before input validation and dispatch.
+// Own-session and catalog routes check each matched Action permission before input validation and dispatch.
 // Other account mutations run their existing input validation, endpoint guard and Action.
 $app->addRoutingMiddleware();
 $app->add(new SameOriginAccount());

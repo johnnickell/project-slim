@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Http\Account\AccountInput;
+use App\Adapter\Http\Account\AccountActionSecurity;
 use App\Adapter\Http\Account\ActionAccess;
 use App\Adapter\Http\Account\AccountResponder;
 use App\Adapter\Http\Account\ChangePasswordAction;
 use App\Adapter\Http\Account\CurrentPrincipalAction;
 use App\Adapter\Http\Account\ListOwnedSessionsAction;
-use App\Adapter\Http\Account\OwnSessionActionSecurity;
 use App\Adapter\Http\Account\OwnedSessionsResponder;
 use App\Adapter\Http\Account\RevokeOwnedSessionAction;
 use App\Adapter\Http\Attribute\RequiresPermission;
@@ -391,7 +391,7 @@ final class CurrentAccountPrincipalTest extends TestCase
         $handler = $this->createMock(RequestHandlerInterface::class);
         $handler->expects($allowed ? self::once() : self::never())->method('handle')->willReturnCallback(
             static function (ServerRequestInterface $request): ResponseInterface {
-                $principal = OwnSessionActionSecurity::principal($request);
+                $principal = AccountActionSecurity::principal($request);
                 self::assertSame(self::USER, $principal->userId->toString());
                 self::assertSame(self::SESSION, $principal->sessionId->toString());
 
@@ -402,7 +402,7 @@ final class CurrentAccountPrincipalTest extends TestCase
             $this->expectException(PermissionDenied::class);
         }
 
-        self::assertSame(200, new OwnSessionActionSecurity($principal)->process($request, $handler)->getStatusCode());
+        self::assertSame(200, new AccountActionSecurity($principal)->process($request, $handler)->getStatusCode());
     }
 
     /** @return iterable<array{list<string>, bool}> */
@@ -419,7 +419,7 @@ final class CurrentAccountPrincipalTest extends TestCase
     public function testInvalidActionAccessFailsClosed(string $callable): void
     {
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('Invalid own-session Action access declaration.');
+        $this->expectExceptionMessage('Invalid protected account Action access declaration.');
 
         ActionAccess::inspect($callable);
     }

@@ -48,7 +48,7 @@ final class AccountDatabaseTest extends TestCase
     public function testOpeningChecksThatSetupCommitted(): void
     {
         $connection = $this->createStub(Connection::class);
-        $connection->method('fetchOne')->with('SELECT version FROM account_schema')->willReturn(1);
+        $connection->method('fetchOne')->with('SELECT version FROM account_schema')->willReturn(2);
 
         self::assertSame($connection, new AccountDatabase(static fn (): Connection => $connection)->open());
     }
@@ -59,7 +59,7 @@ final class AccountDatabaseTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $schema = $connection->method('fetchOne');
         if ($wrongVersion) {
-            $schema->willReturn(2);
+            $schema->willReturn(1);
         } else {
             $schema->willThrowException(new RuntimeException('private driver detail'));
         }
@@ -73,7 +73,7 @@ final class AccountDatabaseTest extends TestCase
     public function testSetupMarksTheSchemaReadyAfterImport(): void
     {
         $pdo = $this->createMock(PDO::class);
-        $pdo->expects(self::once())->method('exec')->with('fixture DDL')->willReturn(0);
+        $pdo->expects(self::exactly(2))->method('exec')->with('fixture DDL')->willReturn(0);
         $connection = $this->createMock(Connection::class);
         $connection->method('getNativeConnection')->willReturn($pdo);
         $connection->method('fetchOne')->willReturn(null);
@@ -124,7 +124,7 @@ final class AccountDatabaseTest extends TestCase
     public function testSetupRefusesToReuseAnUnsupportedSchema(): void
     {
         $connection = $this->createMock(Connection::class);
-        $connection->method('fetchOne')->willReturn('account_schema', 2);
+        $connection->method('fetchOne')->willReturn('account_schema', 3);
         $connection->method('transactional')->willReturnCallback(static fn (Closure $operation) => $operation($connection));
         $connection->expects(self::never())->method('getNativeConnection');
         $connection->expects(self::never())->method('insert');
@@ -135,10 +135,23 @@ final class AccountDatabaseTest extends TestCase
         new AccountDatabase(static fn (): Connection => $connection, static fn (): string => 'fixture DDL')->prepare();
     }
 
+    public function testSetupUpgradesAnExistingSchemaWithoutRecreatingIt(): void
+    {
+        $pdo = $this->createMock(PDO::class);
+        $pdo->expects(self::once())->method('exec')->with('postgresql-catalog.sql')->willReturn(0);
+        $connection = $this->createMock(Connection::class);
+        $connection->method('fetchOne')->willReturn('account_schema', 1);
+        $connection->method('getNativeConnection')->willReturn($pdo);
+        $connection->method('transactional')->willReturnCallback(static fn (Closure $operation) => $operation($connection));
+        $connection->expects(self::never())->method('insert');
+
+        new AccountDatabase(static fn (): Connection => $connection, basename(...))->prepare();
+    }
+
     public function testPreparedSchemaNeedsNoNewWrite(): void
     {
         $connection = $this->createMock(Connection::class);
-        $connection->method('fetchOne')->willReturn('account_schema', 1);
+        $connection->method('fetchOne')->willReturn('account_schema', 2);
         $connection->method('transactional')->willReturnCallback(static fn (Closure $operation) => $operation($connection));
         $connection->expects(self::never())->method('insert');
         $connection->expects(self::once())->method('close');

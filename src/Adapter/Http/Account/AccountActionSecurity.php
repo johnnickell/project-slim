@@ -15,14 +15,14 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Slim\Routing\RouteContext;
 
 /**
- * Class OwnSessionActionSecurity
+ * Class AccountActionSecurity
  *
- * Guards the matched own-session Action before input validation or dispatch
+ * Guards the matched protected account Action before input validation or dispatch
  */
-final readonly class OwnSessionActionSecurity implements MiddlewareInterface
+final readonly class AccountActionSecurity implements MiddlewareInterface
 {
     /**
-     * Constructs OwnSessionActionSecurity
+     * Constructs AccountActionSecurity
      */
     public function __construct(private CurrentAccountPrincipal $principals)
     {
