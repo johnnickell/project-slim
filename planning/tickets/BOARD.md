@@ -27,7 +27,7 @@ Requirements are not executable work; see the [requirement index](README.md). [M
 | Needs Info / Human Action | [TASK-00013 — Prepare Fight Common 2.0 Migration](../tasks/00013-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00030 — Make Slim account storage and delivery configurable across environments](../tasks/00030-TASK.md) | needs-triage | — |
 | Needs Info / Human Action | [TASK-00033 — Keep Slim startup and account setup on the enrolled checkout origin](../tasks/00033-TASK.md) | needs-info | — |
-| Ready Frontier | [TASK-00022 — Publish authorized catalog reads and the Permissions page](../tasks/00022-TASK.md) | ready-for-agent | — |
+| Ready Frontier | [TASK-00048 — Align Slim messaging and dependency rules with the PHP standard](../tasks/00048-TASK.md) | ready-for-agent | — |
 <!-- planning:next:end -->
 
 ## Now
@@ -140,6 +140,7 @@ Completed edges remain history, not blockers. Readiness never grants execution a
 <!-- planning:ready:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
+| 1 | [TASK-00048 — Align Slim messaging and dependency rules with the PHP standard](../tasks/00048-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
 | — | [TASK-00022 — Publish authorized catalog reads and the Permissions page](../tasks/00022-TASK.md) | [TICKET-00017](00017-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | — | live |
 | — | [TASK-00032 — Keep Slim account navigation in one React document](../tasks/00032-TASK.md) | Standalone bug | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | — | live |
 | — | [TASK-00034 — Start and stop the isolated web and PostgreSQL runtime](../tasks/00034-TASK.md) | [TICKET-00019](00019-TICKET.md) | ready-for-agent | — | — | live |
