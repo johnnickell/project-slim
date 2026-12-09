@@ -20,7 +20,8 @@ The [current planning handoff](tickets/BOARD.md#current-planning-handoff) owns d
 [TASK-00009's canonical gate](tasks/00009-TASK.md#post-merge-reconciliation--pr-20) is integrated through PR #20.
 Accepted A retains its independent Review/QA and hosted proof; metadata-only B passed final delivery CI before
 human merge. The gate's read-only host planning, running-service PHP phases and single attributed PHPUnit run
-are delivered. Future product scope remains separate; WF-002's external prerequisite is unchanged.
+are delivered. Future product scope remains separate; the broader local runtime contract stays with
+[WF-002](wayfinder/tickets/WF-002-local-development-runtime-contract.md).
 
 ### Historical TASK-00008 host-boundary closeout
 
@@ -98,7 +99,8 @@ is open for human review and merge. The [TASK Board](tickets/BOARD.md) owns the 
    [safe HTTP contract](../docs/engineering/HTTP.md) uses the released middleware; future versioned API decisions
    remain with [WF-003](wayfinder/tickets/WF-003-slim-adr-and-openapi-contract.md).
    [EPIC-00004](epics/00004-EPIC.md) adopts the published React account frontend for the bounded human-account slice,
-   not a copied SPA or Agent OS domain. WF-002's broader shared-resource and ingress decision remains paused.
+   not a copied SPA or Agent OS domain. WF-002 records the approved local runtime contract; the broader map
+   continues at WF-004 after the released-package audit and the accepted HTTP/OpenAPI ADR.
 5. Revisit 2.0 only after Fight Common publishes its migration authority. This roadmap does not authorize a release.
 
 ## Completed / Released
