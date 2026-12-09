@@ -44,6 +44,7 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | — | [TASK-00029 — Build the branded Project Slim application shell](00029-TASK.md) | [TICKET-00016](../tickets/00016-TICKET.md) | done | — | — | live |
 | — | [TASK-00030 — Make Slim account storage and delivery configurable across environments](00030-TASK.md) | Standalone chore | needs-triage | — | — | live |
 | — | [TASK-00032 — Keep Slim account navigation in one React document](00032-TASK.md) | Standalone bug | ready-for-agent | [TASK-00019](00019-TASK.md) | — | live |
+| — | [TASK-00033 — Keep Slim startup and account setup on the enrolled checkout origin](00033-TASK.md) | Standalone bug | needs-info | — | — | live |
 <!-- planning:index:end -->
 
 ## Delivery and migrated history
