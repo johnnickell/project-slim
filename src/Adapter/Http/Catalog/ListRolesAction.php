@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Catalog;
 
+use App\Adapter\Http\Account\AccountActionSecurity;
 use App\Adapter\Http\Attribute\RequiresPermission;
+use App\Application\Account\CatalogReads;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\ListRoles;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
-use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Repository\ResultSet;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -21,7 +22,7 @@ final readonly class ListRolesAction
     /**
      * Constructs ListRolesAction
      */
-    public function __construct(private QueryBus $queries, private CatalogResponder $response)
+    public function __construct(private CatalogReads $catalog, private CatalogResponder $response)
     {
     }
 
@@ -31,7 +32,10 @@ final readonly class ListRolesAction
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         /** @var ResultSet<RoleView> $page */
-        $page = $this->queries->fetch(new ListRoles(CatalogInput::pagination($request)));
+        $page = $this->catalog->read(
+            AccountActionSecurity::principal($request),
+            new ListRoles(CatalogInput::pagination($request))
+        );
 
         return $this->response->respond($page);
     }

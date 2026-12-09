@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Persistence\Account;
+namespace App\Application\Account;
 
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
@@ -10,7 +10,7 @@ use Fight\AccessControl\Domain\AccessControl\User\UserId;
 /**
  * Class AccountPrincipal
  *
- * Carries live identity and public authority from one account snapshot
+ * Carries live identity and public authority resolved by a trusted entry from one account snapshot
  */
 final readonly class AccountPrincipal
 {

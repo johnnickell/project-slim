@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Catalog;
 
+use App\Adapter\Http\Account\AccountActionSecurity;
 use App\Adapter\Http\Attribute\RequiresPermission;
+use App\Application\Account\CatalogReads;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
-use Fight\Common\Application\Messaging\Query\QueryBus;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -21,7 +22,7 @@ final readonly class GetRoleAction
     /**
      * Constructs GetRoleAction
      */
-    public function __construct(private QueryBus $queries, private CatalogResponder $response)
+    public function __construct(private CatalogReads $catalog, private CatalogResponder $response)
     {
     }
 
@@ -30,9 +31,11 @@ final readonly class GetRoleAction
      */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $id = RoleId::fromString(CatalogInput::id($request, 'roleId'));
         /** @var RoleView $role */
-        $role = $this->queries->fetch(new GetRoleById($id));
+        $role = $this->catalog->read(
+            AccountActionSecurity::principal($request),
+            new GetRoleById(RoleId::fromString(CatalogInput::id($request, 'roleId')))
+        );
 
         return $this->response->respond($role);
     }

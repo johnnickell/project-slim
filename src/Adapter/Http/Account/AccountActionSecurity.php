@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Account;
 
-use App\Adapter\Persistence\Account\AccountPrincipal;
 use App\Adapter\Persistence\Account\CurrentAccountPrincipal;
+use App\Application\Account\AccountPrincipal;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Psr\Http\Message\ResponseInterface;

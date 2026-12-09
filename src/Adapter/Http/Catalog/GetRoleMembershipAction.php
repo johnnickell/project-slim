@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Catalog;
 
+use App\Adapter\Http\Account\AccountActionSecurity;
 use App\Adapter\Http\Attribute\RequiresPermission;
+use App\Application\Account\CatalogReads;
 use App\Application\Account\GetRoleMembership;
 use App\Application\Account\RoleMembership;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
-use Fight\Common\Application\Messaging\Query\QueryBus;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -22,7 +23,7 @@ final readonly class GetRoleMembershipAction
     /**
      * Constructs GetRoleMembershipAction
      */
-    public function __construct(private QueryBus $queries, private CatalogResponder $response)
+    public function __construct(private CatalogReads $catalog, private CatalogResponder $response)
     {
     }
 
@@ -31,9 +32,11 @@ final readonly class GetRoleMembershipAction
      */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $id = RoleId::fromString(CatalogInput::id($request, 'roleId'));
         /** @var RoleMembership $membership */
-        $membership = $this->queries->fetch(new GetRoleMembership($id));
+        $membership = $this->catalog->read(
+            AccountActionSecurity::principal($request),
+            new GetRoleMembership(RoleId::fromString(CatalogInput::id($request, 'roleId')))
+        );
 
         return $this->response->respond($membership);
     }

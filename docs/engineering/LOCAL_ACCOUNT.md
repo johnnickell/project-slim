@@ -151,8 +151,13 @@ Own sessions: matched Action's declared permission + live PostgreSQL principal s
   GET /me/sessions: QueryBus -> safe page from AccessControl views
   DELETE /me/sessions/{sessionId}: CommandBus -> PostgreSQL writer fence
     -> AccessControl checks target usability, ownership and current-session exclusion -> commit -> safe response
-Catalog reads: matched Action's declared grant(s) -> live PostgreSQL principal -> bounded input
-  -> shared QueryBus -> PostgreSQL statement snapshot -> safe package Views -> no-store JSON
+Catalog reads (arrows show request order):
+  1. AccountActionSecurity -> resolve live PostgreSQL principal and check the matched Action's grants
+  2. Catalog Action -> validate bounded input and pass the query and admitted principal to CatalogReads
+  3. CatalogReads -> enforce the query's grant(s), then dispatch through the private in-process QueryBus
+  4. QueryBus (configured handler dispatch) -> PostgresCatalogReads -> PostgreSQL statement snapshot
+  5. Safe Views -> CatalogResponder -> no-store JSON
+  Denial at either grant check stops before dispatching the catalog query.
 ```
 
 This view describes [preparation](../../scripts/prepare-account.php), the [invitation CLI](../../scripts/invite-first-admin.php), [Application use case](../../src/Application/Account/InviteFirstAdmin.php),
@@ -163,8 +168,11 @@ This view describes [preparation](../../scripts/prepare-account.php), the [invit
 [password composition](../../config/application/account-passwords.php),
 [recovery storage](../../src/Adapter/Persistence/Account/PostgresPasswordResetGrants.php),
 [live principal reader](../../src/Adapter/Persistence/Account/CurrentAccountPrincipal.php),
-[protected Action admission](../../src/Adapter/Http/Account/AccountActionSecurity.php), and
-[shared-bus session registration](../../config/application/account-owned-sessions.php) at this document's revision.
+[protected Action admission](../../src/Adapter/Http/Account/AccountActionSecurity.php),
+[shared-bus session registration](../../config/application/account-owned-sessions.php),
+[the catalog use case](../../src/Application/Account/CatalogReads.php), and
+[shared-bus catalog registration](../../config/application/account-catalog.php) at this document's revision.
+This is a source trace, not an observation of live HTTPS ingress or browser behavior.
 
 The existing private Compose TLS gateway validates Host and SNI and connects to a Unix socket; its checkout relay
 is the network peer seen by the local PHP service. Slim accepts that single named relay's address on this isolated
@@ -238,8 +246,11 @@ token cannot read the principal because `/me` checks live authority.
 ## Catalog reads
 
 The [Slim routes](../../config/routes/03-catalog.php) and [protected Action admission](../../src/Adapter/Http/Account/AccountActionSecurity.php)
-check the live Bearer and every declared grant before validating list options or path IDs. Neither a role label nor a refresh
-cookie admits the request. On a prepared HTTPS origin, missing or stale authority returns a generic `401` with
+check the live Bearer and every declared grant before validating list options or path IDs. The Action passes the server-resolved
+principal, not an identity or grants supplied in the input, to [CatalogReads](../../src/Application/Account/CatalogReads.php).
+That use case checks the exact query's grants again before dispatch. Other trusted in-process entries must resolve current
+actor authority and use this boundary; the raw QueryBus is storage dispatch infrastructure, not an authenticated API.
+Neither a role label nor a refresh cookie admits the request. On a prepared HTTPS origin, missing or stale authority returns a generic `401` with
 `WWW-Authenticate: Bearer`. A live caller missing a required grant gets a generic `403`. Neither denial includes
 records or tells the caller whether a target exists. Responses are no-store JSend JSON, with the same safe error
 and correlation headers as the other account operations.

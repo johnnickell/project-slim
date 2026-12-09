@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Catalog;
 
+use App\Adapter\Http\Account\AccountActionSecurity;
 use App\Adapter\Http\Attribute\RequiresPermission;
+use App\Application\Account\CatalogReads;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\GetPermissionById;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\PermissionView;
-use Fight\Common\Application\Messaging\Query\QueryBus;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -21,7 +22,7 @@ final readonly class GetPermissionAction
     /**
      * Constructs GetPermissionAction
      */
-    public function __construct(private QueryBus $queries, private CatalogResponder $response)
+    public function __construct(private CatalogReads $catalog, private CatalogResponder $response)
     {
     }
 
@@ -30,9 +31,11 @@ final readonly class GetPermissionAction
      */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $id = PermissionId::fromString(CatalogInput::id($request, 'permissionId'));
         /** @var PermissionView $permission */
-        $permission = $this->queries->fetch(new GetPermissionById($id));
+        $permission = $this->catalog->read(
+            AccountActionSecurity::principal($request),
+            new GetPermissionById(PermissionId::fromString(CatalogInput::id($request, 'permissionId')))
+        );
 
         return $this->response->respond($permission);
     }
