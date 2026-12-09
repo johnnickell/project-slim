@@ -6,10 +6,14 @@ none is available, offer to chart a new feature.
 
 ## Active maps
 
-- [Slim AccessControl Application](slim-access-control-application-map.md) — charts the complete local Docker,
-  AccessControl delivery, OpenAPI, Mercure, and independently owned React SPA contract. Current frontier:
-  [WF-004 — Doctrine Persistence and Bootstrap Contract](tickets/WF-004-doctrine-persistence-and-bootstrap-contract.md).
-  WF-001 through WF-003 are closed; [ADR 0002](../adr/0002-http-and-openapi-contract.md) is accepted.
+None.
+
+## Closed maps
+
+- [Slim AccessControl Application](slim-access-control-application-map.md) — WF-001 through WF-010 are closed;
+  no decision frontier remains. The [planning handoff](slim-access-control-application-map.md#implementation-handoff)
+  links [EPIC-00005](../epics/00005-EPIC.md), its six accepted requirements, and their approved TASKs.
+  Use the [Board](../tickets/BOARD.md) for execution selection.
 
 Use `_MAP_TEMPLATE.md` and `tickets/_WAYFINDER_TICKET_TEMPLATE.md` for new work. `research/` holds linked
 evidence, never a parallel decision record. Archive only on an explicit request after a map is Closed, its decisions
