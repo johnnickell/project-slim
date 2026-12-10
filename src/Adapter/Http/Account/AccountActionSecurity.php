@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Account;
 
-use App\Adapter\Persistence\Account\AccountPrincipal;
 use App\Adapter\Persistence\Account\CurrentAccountPrincipal;
+use App\Application\Account\AccountPrincipal;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Psr\Http\Message\ResponseInterface;
@@ -15,14 +15,14 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Slim\Routing\RouteContext;
 
 /**
- * Class OwnSessionActionSecurity
+ * Class AccountActionSecurity
  *
- * Guards the matched own-session Action before input validation or dispatch
+ * Guards the matched protected account Action before input validation or dispatch
  */
-final readonly class OwnSessionActionSecurity implements MiddlewareInterface
+final readonly class AccountActionSecurity implements MiddlewareInterface
 {
     /**
-     * Constructs OwnSessionActionSecurity
+     * Constructs AccountActionSecurity
      */
     public function __construct(private CurrentAccountPrincipal $principals)
     {

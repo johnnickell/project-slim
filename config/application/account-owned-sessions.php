@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 use App\Adapter\Http\Account\AccountResponder;
 use App\Adapter\Http\Account\ListOwnedSessionsAction;
-use App\Adapter\Http\Account\OwnSessionActionSecurity;
 use App\Adapter\Http\Account\OwnedSessionsResponder;
 use App\Adapter\Http\Account\RevokeOwnedSessionAction;
-use App\Adapter\Persistence\Account\CurrentAccountPrincipal;
 use App\Adapter\Persistence\Account\PostgresAccountUnitOfWork;
 use App\Adapter\Persistence\Account\PostgresRefreshSessions;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\CommandHandler\RevokeSessionHandler;
@@ -33,8 +31,6 @@ return static function (Container $services): void {
             throw new SessionAdministrationAuthorizationException('The Slim self-service routes never act for another user.');
         }
     };
-    $services->set(OwnSessionActionSecurity::class, static fn (Container $container): OwnSessionActionSecurity =>
-        new OwnSessionActionSecurity($container->get(CurrentAccountPrincipal::class)));
     $services->set(ListActiveSessionsHandler::class, static fn (Container $container): ListActiveSessionsHandler =>
         new ListActiveSessionsHandler($container->get(PostgresRefreshSessions::class), $container->get(Clock::class), $selfOnly));
     $services->set(RevokeSessionHandler::class, static fn (Container $container): RevokeSessionHandler => new RevokeSessionHandler(

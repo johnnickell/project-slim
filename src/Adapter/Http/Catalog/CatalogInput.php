@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Adapter\Http\Catalog;
+
+use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
+use Fight\Common\Domain\Repository\Pagination;
+use Psr\Http\Message\ServerRequestInterface;
+use Slim\Routing\RouteContext;
+
+/**
+ * Class CatalogInput
+ */
+final readonly class CatalogInput
+{
+    /**
+     * Validates canonical, bounded catalog paging and ordering fields
+     */
+    public static function pagination(ServerRequestInterface $request): Pagination
+    {
+        $query = $request->getUri()->getQuery();
+        $fields = [];
+        foreach ($query === '' ? [] : explode('&', $query) as $field) {
+            if (
+                preg_match('/\A(page|per_page|sort|order)=([a-zA-Z0-9]{1,7})\z/', $field, $parts) !== 1
+                || isset($fields[$parts[1]])
+            ) {
+                throw SafeHttpFailure::badRequest();
+            }
+
+            $fields[$parts[1]] = $parts[2];
+        }
+
+        $page = self::positive($fields['page'] ?? '1', 1000);
+        $size = self::positive($fields['per_page'] ?? '25', 100);
+        $sort = $fields['sort'] ?? 'Name';
+        $order = $fields['order'] ?? 'asc';
+        if (!in_array($sort, ['Name', 'ID', 'Created'], true) || !in_array($order, ['asc', 'desc'], true)) {
+            throw SafeHttpFailure::badRequest();
+        }
+
+        return Pagination::strict($page, $size, [$sort => strtoupper($order)]);
+    }
+
+    /**
+     * Validates one canonical identifier from a matched route
+     */
+    public static function id(ServerRequestInterface $request, string $parameter): string
+    {
+        $id = RouteContext::fromRequest($request)->getRoute()?->getArgument($parameter) ?? '';
+        if (preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/', $id) !== 1) {
+            throw SafeHttpFailure::badRequest();
+        }
+
+        return $id;
+    }
+
+    /**
+     * Validates a canonical positive decimal field before converting it
+     */
+    private static function positive(string $value, int $max): int
+    {
+        if (preg_match('/\A[1-9][0-9]{0,3}\z/', $value) !== 1 || (int) $value > $max) {
+            throw SafeHttpFailure::badRequest();
+        }
+
+        return (int) $value;
+    }
+}

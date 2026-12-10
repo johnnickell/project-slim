@@ -21,7 +21,7 @@ use Throwable;
  */
 final readonly class AccountDatabase
 {
-    private const int SCHEMA = 1;
+    private const int SCHEMA = 2;
 
     /**
      * Constructs AccountDatabase
@@ -82,29 +82,29 @@ final readonly class AccountDatabase
      */
     public function prepare(?Closure $import = null): void
     {
-        $migration = dirname(__DIR__, 4).'/migrations/postgresql-account.sql';
-        $sql = ($this->readSql)($migration);
+        $directory = dirname(__DIR__, 4).'/migrations/';
+        $sql = ($this->readSql)($directory.'postgresql-account.sql');
+        $catalog = ($this->readSql)($directory.'postgresql-catalog.sql');
         $connection = null;
         try {
             $connection = ($this->connect)();
-            $connection->transactional(static function (Connection $connection) use ($sql, $import): void {
+            $connection->transactional(static function (Connection $connection) use ($sql, $catalog, $import): void {
                 // Serialize setup even before any application table exists.
                 $connection->executeQuery('SELECT pg_advisory_xact_lock(739121, 1)');
                 if ($connection->fetchOne("SELECT to_regclass('account_schema')") !== null) {
-                    if (
-                        $import !== null
-                        || $connection->fetchOne('SELECT version FROM account_schema') !== self::SCHEMA
-                    ) {
+                    $version = $connection->fetchOne('SELECT version FROM account_schema');
+                    if ($import !== null || !in_array($version, [1, self::SCHEMA], true)) {
                         throw new RuntimeException('Import requires a new store; setup requires a supported schema.');
+                    }
+
+                    if ($version === 1) {
+                        self::applySql($connection, $catalog);
                     }
 
                     return;
                 }
 
-                $native = $connection->getNativeConnection();
-                if ($sql === false || !$native instanceof PDO || $native->exec($sql) === false) {
-                    throw new RuntimeException('Account schema setup failed.');
-                }
+                self::applySql($connection, $sql);
 
                 if ($import !== null) {
                     $import($connection);
@@ -113,7 +113,8 @@ final readonly class AccountDatabase
                 // Import copies actual grants; only later first-admin claims should create new grants.
                 $connection->executeStatement('CREATE TRIGGER account_first_admin_owned_session_permissions
                     AFTER INSERT ON account_first_admin FOR EACH ROW EXECUTE FUNCTION grant_first_admin_sessions()');
-                $connection->insert('account_schema', ['version' => self::SCHEMA]);
+                $connection->insert('account_schema', ['version' => 1]);
+                self::applySql($connection, $catalog);
             });
         } catch (Throwable) {
             throw new RuntimeException(
@@ -121,6 +122,17 @@ final readonly class AccountDatabase
             );
         } finally {
             $connection?->close();
+        }
+    }
+
+    /**
+     * Applies the owned DDL in the current preparation transaction
+     */
+    private static function applySql(Connection $connection, string|false $sql): void
+    {
+        $native = $connection->getNativeConnection();
+        if ($sql === false || !$native instanceof PDO || $native->exec($sql) === false) {
+            throw new RuntimeException('Account schema setup failed.');
         }
     }
 }

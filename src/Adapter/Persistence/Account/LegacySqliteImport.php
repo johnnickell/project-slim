@@ -8,7 +8,6 @@ use Closure;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use PDO;
-use Pdo\Sqlite;
 use RuntimeException;
 
 /**
@@ -46,7 +45,7 @@ final class LegacySqliteImport
         string $admissionPath,
         ?Closure $openSnapshot = null
     ): void {
-        $openSnapshot ??= self::openSnapshot(...);
+        $openSnapshot ??= new SqliteSnapshot()->open(...);
         $account = $openSnapshot($accountPath);
         $admission = $openSnapshot($admissionPath);
         $version = $account->query('PRAGMA user_version');
@@ -65,29 +64,6 @@ final class LegacySqliteImport
                     GREATEST(COALESCE(MAX(sequence), 0), 1), COALESCE(MAX(sequence) > 0, FALSE)) FROM $table");
             }
         });
-    }
-
-    /**
-     * Opens a regular snapshot read-only and refuses journals requiring SQLite recovery
-     */
-    private static function openSnapshot(string $path): PDO
-    {
-        if (!str_starts_with($path, '/') || !is_file($path) || is_link($path)) {
-            throw new RuntimeException('Supply absolute paths to regular SQLite snapshots.');
-        }
-        foreach (['-wal', '-shm', '-journal'] as $suffix) {
-            if (file_exists($path.$suffix) || is_link($path.$suffix)) {
-                throw new RuntimeException('Close legacy writers and create standalone SQLite snapshots.');
-            }
-        }
-
-        $source = new PDO('sqlite:'.$path, options: [Sqlite::ATTR_OPEN_FLAGS => Sqlite::OPEN_READONLY]);
-        $integrity = $source->query('PRAGMA quick_check');
-        if ($integrity === false || $integrity->fetchAll(PDO::FETCH_COLUMN) !== ['ok']) {
-            throw new RuntimeException('SQLite snapshot integrity check failed.');
-        }
-
-        return $source;
     }
 
     /**

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Adapter\Http\Account\AccountActionSecurity;
 use App\Adapter\Http\Account\AccountMutationGuard;
 use App\Adapter\Http\Account\AccountResponder;
 use App\Adapter\Http\Account\AccountTransport;
@@ -75,6 +76,8 @@ return static function (Container $container): void {
             $c->get(PostgresRefreshSessions::class),
             $c->get(PostgresFirstAdminRole::class)
         ));
+    $container->set(AccountActionSecurity::class, static fn (Container $c): AccountActionSecurity =>
+        new AccountActionSecurity($c->get(CurrentAccountPrincipal::class)));
     $container->set(CurrentPrincipalAction::class, static fn (Container $c): CurrentPrincipalAction =>
         new CurrentPrincipalAction($c->get(CurrentAccountPrincipal::class), $c->get(AccountResponder::class)));
 };

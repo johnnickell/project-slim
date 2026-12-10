@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Persistence\Account;
 
+use App\Application\Account\AccountPrincipal;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
@@ -108,8 +109,9 @@ final readonly class CurrentAccountPrincipal
                 'email'       => $user->getEmail()->canonical(),
                 'roles'       => [$role->getName()->toString()],
                 'permissions' => array_values(array_filter($this->connection->fetchFirstColumn(
-                    'SELECT permission FROM account_owned_session_permission WHERE user_id = ? ORDER BY permission',
-                    [$userId->toString()]
+                    'SELECT permission FROM account_owned_session_permission WHERE user_id = ?
+                     UNION SELECT permission FROM account_catalog_read_grant WHERE user_id = ? ORDER BY permission',
+                    [$userId->toString(), $userId->toString()]
                 ), is_string(...)))
             ]);
         });

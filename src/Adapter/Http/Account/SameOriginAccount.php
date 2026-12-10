@@ -37,7 +37,9 @@ final class SameOriginAccount implements MiddlewareInterface
             || $request->hasHeader('Sec-Fetch-User') || $request->hasHeader('X-HTTP-Method-Override')
             || $request->hasHeader('X-Method-Override')
             || ($request->getUri()->getQuery() !== '' && !(
-                $request->getMethod() === 'GET' && $request->getUri()->getPath() === '/api/v1/me/sessions'
+                $request->getMethod() === 'GET' && in_array($request->getUri()->getPath(), [
+                    '/api/v1/me/sessions', '/api/v1/roles', '/api/v1/permissions'
+                ], true)
             ))
         ) {
             throw SafeHttpFailure::fromNative(403);

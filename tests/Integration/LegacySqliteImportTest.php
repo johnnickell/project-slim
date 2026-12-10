@@ -93,9 +93,11 @@ final class LegacySqliteImportTest extends PostgresTestCase
                 'account_refresh_history' => 'session_id, revision', 'account_activation_grant' => 'sequence',
                 'account_password_reset' => 'sequence'
             ] as $table => $order) {
-                $sql = 'SELECT * FROM '.$table.' ORDER BY '.$order;
+                $columns = $table === 'account_role' ? 'id, name, revision, created_at, updated_at' : '*';
+                $sql = 'SELECT '.$columns.' FROM '.$table.' ORDER BY '.$order;
                 self::assertTrue($source->query($sql)->fetchAll(PDO::FETCH_ASSOC) === $target->fetchAllAssociative($sql), $table);
             }
+            self::assertSame(1, $target->fetchOne('SELECT COUNT(*) FROM account_role WHERE managed'));
             $attempts = 'SELECT * FROM attempt ORDER BY bucket, at';
             self::assertTrue(new PDO('sqlite:'.$admission)->query($attempts)->fetchAll(PDO::FETCH_ASSOC)
                 === $target->fetchAllAssociative($attempts), 'Admission attempts must match the snapshot exactly.');
@@ -144,6 +146,8 @@ final class LegacySqliteImportTest extends PostgresTestCase
             self::assertSame($this->user, $data['user_id']);
             self::assertContains('READ_OWN_SESSIONS', $data['permissions']);
             self::assertNotContains('DELETE_OWN_SESSIONS', $data['permissions']);
+            self::assertContains('READ_ROLES', $data['permissions']);
+            self::assertContains('READ_PERMISSIONS', $data['permissions']);
 
             $read = $request->withUri($request->getUri()->withPath('/api/v1/me/sessions'));
             self::assertSame(200, $app->handle($read)->getStatusCode());

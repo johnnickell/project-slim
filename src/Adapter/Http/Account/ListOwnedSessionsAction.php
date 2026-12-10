@@ -38,7 +38,7 @@ final readonly class ListOwnedSessionsAction
      */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $principal = OwnSessionActionSecurity::principal($request);
+        $principal = AccountActionSecurity::principal($request);
         $pagination = $this->pagination($request->getUri()->getQuery());
         /** @var ResultSet<SessionView> $page */
         $page = $this->queries->fetch(new ListActiveSessions(

@@ -123,7 +123,10 @@ Account writes allow up to five seconds to acquire a database lock. A timeout ro
 no account write is reported as successful. Admission uses a separate connection and keeps its one-second lock wait.
 
 ```text
-Preparation -> PostgreSQL transaction -> create schema and optionally import SQLite snapshots -> commit
+Preparation without import -> PostgreSQL transaction -> create schema -> commit
+Preparation with import -> LegacySqliteImport -> SqliteSnapshot opens and checks both sources read-only
+  -> check account snapshot version -> PostgreSQL transaction -> create schema and copy rows -> commit
+  Snapshot rejection stops before the PostgreSQL transaction.
 DATABASE_URL -> configured PostgreSQL database <- preparation, CLI and HTTP
                 shared account connection for repositories; separate connection commits admission attempts
 ACCOUNT_PRIVATE_DIR -> private origin and keys
@@ -151,9 +154,19 @@ Own sessions: matched Action's declared permission + live PostgreSQL principal s
   GET /me/sessions: QueryBus -> safe page from AccessControl views
   DELETE /me/sessions/{sessionId}: CommandBus -> PostgreSQL writer fence
     -> AccessControl checks target usability, ownership and current-session exclusion -> commit -> safe response
+Catalog reads (arrows show request order):
+  1. AccountActionSecurity -> resolve live PostgreSQL principal and check the matched Action's grants
+  2. Catalog Action -> validate bounded input and pass the query and admitted principal to CatalogReads
+  3. CatalogReads -> enforce the query's grant(s), then dispatch through the private in-process QueryBus
+  4. QueryBus (configured handler dispatch) -> PostgresCatalogReads -> PostgreSQL statement snapshot
+  5. Safe Views -> CatalogResponder -> no-store JSON
+  Denial at either grant check stops before dispatching the catalog query.
 ```
 
-This view describes [preparation](../../scripts/prepare-account.php), the [invitation CLI](../../scripts/invite-first-admin.php), [Application use case](../../src/Application/Account/InviteFirstAdmin.php),
+Arrows show runtime order. [Account preparation](../../scripts/prepare-account.php) uses
+[LegacySqliteImport](../../src/Adapter/Persistence/Account/LegacySqliteImport.php) for imports and
+[SqliteSnapshot](../../src/Adapter/Persistence/Account/SqliteSnapshot.php) for path checks, read-only opening and integrity checks.
+This view also describes the [invitation CLI](../../scripts/invite-first-admin.php), [Application use case](../../src/Application/Account/InviteFirstAdmin.php),
 [PostgreSQL transaction](../../src/Adapter/Persistence/Account/PostgresAccountUnitOfWork.php),
 [Slim pipeline](../../config/middleware.php), [browser policy](../../src/Adapter/Http/Account/AccountApiBoundary.php),
 [refresh Action](../../src/Adapter/Http/Account/RefreshAction.php),
@@ -161,8 +174,11 @@ This view describes [preparation](../../scripts/prepare-account.php), the [invit
 [password composition](../../config/application/account-passwords.php),
 [recovery storage](../../src/Adapter/Persistence/Account/PostgresPasswordResetGrants.php),
 [live principal reader](../../src/Adapter/Persistence/Account/CurrentAccountPrincipal.php),
-[own-session Action admission](../../src/Adapter/Http/Account/OwnSessionActionSecurity.php), and
-[shared-bus session registration](../../config/application/account-owned-sessions.php) at this document's revision.
+[protected Action admission](../../src/Adapter/Http/Account/AccountActionSecurity.php),
+[shared-bus session registration](../../config/application/account-owned-sessions.php),
+[the catalog use case](../../src/Application/Account/CatalogReads.php), and
+[shared-bus catalog registration](../../config/application/account-catalog.php) at this document's revision.
+This is a source trace, not an observation of live HTTPS ingress or browser behavior.
 
 The existing private Compose TLS gateway validates Host and SNI and connects to a Unix socket; its checkout relay
 is the network peer seen by the local PHP service. Slim accepts that single named relay's address on this isolated
@@ -181,7 +197,7 @@ browser history. Reset completion uses the corresponding public `captureReset`/`
 `/reset-password/complete` and also removes later fragments without reactivating the form. The server never
 receives the mail fragment in a navigation request. Loopback HTTP readiness does
 not load account settings. If account transport admission rejects the configured settings or database, the HTTPS
-root stays public; `/activate`, `/sign-in`, `/sessions` and the password pages return `404`. The account API returns a safe,
+root stays public; `/activate`, `/sign-in`, `/sessions`, `/permissions` and the password pages return `404`. The account API returns a safe,
 no-store `403`.
 
 Account transport checks that the configured database opens with the required schema. This only proves readiness
@@ -207,7 +223,7 @@ same-origin browsing and resource access. This local policy does not set HSTS.
 | `POST /api/v1/auth/password-reset` | `{email}`, valid account email syntax | `{accepted: true}` for both known and unknown addresses; issues only for an eligible active account, with local post-commit capture. |
 | `POST /api/v1/auth/password-reset/complete` | `{user_id, credential, password, password_confirmation}` from the reset journey; matching new password fields | `{completed: true}`; consumes the one-time grant, revokes active sessions and creates none. Malformed identifiers or credentials return `400`; well-formed but refused credentials, including consumed ones, return a generic `401`. |
 | `POST /api/v1/auth/password/change` | Live `Authorization: Bearer <access JWT>` and `{current_password, password, password_confirmation}`; no target field | `{changed: true}`; changes the caller's password, cancels any outstanding reset, revokes active sessions and clears this browser's account cookies. A wrong current password returns a safe `400`; stale access returns `401`. |
-| `GET /api/v1/me` | `Authorization: Bearer <access JWT>` | `{user_id, email, roles, permissions}` from live persisted authority. Only explicit own-session grants are included; the role label is not authority. |
+| `GET /api/v1/me` | `Authorization: Bearer <access JWT>` | `{user_id, email, roles, permissions}` from live persisted authority. Only explicit own-session and catalog-read grants are included; the role label is not authority. |
 | `GET /api/v1/me/sessions` | Live Bearer with `READ_OWN_SESSIONS`; optional `page` (1–1000, default 1), `per_page` (1–100, default 25). No other or duplicate parameters. | `{page, per_page, total_pages, total_records, records}`; usable owned sessions ordered by creation time and ID ascending. Each row has `session_id`, `browser_family`, `device_class`, `created_at`, `last_activity_at`, `idle_expires_at`, `absolute_expires_at`, `remembered`, `current`. Timestamps use UTC and second precision. No owner, secret, digest, or internal revision is returned. |
 | `DELETE /api/v1/me/sessions/{sessionId}` | Live Bearer with `DELETE_OWN_SESSIONS`, exact Origin, canonical UUID and `{}` JSON. | `null` after commit. A current target returns `409` with `data.intent` set to `use_logout`; absent, foreign or no longer usable targets return the same generic `409`. No cookies or credentials are returned. |
 
@@ -232,6 +248,51 @@ used digests. Ordinary sessions are bounded by one day idle/two days absolute; r
 idle/one year absolute. The package allows a five-second latest-credential contention window; stale replay outside
 that policy can revoke the affected session family, but never authorizes another rotation. After sign-out, an old access
 token cannot read the principal because `/me` checks live authority.
+
+## Catalog reads
+
+The [Slim routes](../../config/routes/03-catalog.php) and [protected Action admission](../../src/Adapter/Http/Account/AccountActionSecurity.php)
+check the live Bearer and every declared grant before validating list options or path IDs. The Action passes the server-resolved
+principal, not an identity or grants supplied in the input, to [CatalogReads](../../src/Application/Account/CatalogReads.php).
+That use case checks the exact query's grants again before dispatch. Other trusted in-process entries must resolve current
+actor authority and use this boundary; the raw QueryBus is storage dispatch infrastructure, not an authenticated API.
+Neither a role label nor a refresh cookie admits the request. On a prepared HTTPS origin, missing or stale authority returns a generic `401` with
+`WWW-Authenticate: Bearer`. A live caller missing a required grant gets a generic `403`. Neither denial includes
+records or tells the caller whether a target exists. Responses are no-store JSend JSON, with the same safe error
+and correlation headers as the other account operations.
+
+| GET operation (route name) | Required grants | Successful `data` |
+| --- | --- | --- |
+| `/api/v1/roles` (`api.v1.roles.list`) | `READ_ROLES` | Page of Role records |
+| `/api/v1/roles/{roleId}` (`api.v1.roles.show`) | `READ_ROLES` | One Role record |
+| `/api/v1/permissions` (`api.v1.permissions.list`) | `READ_PERMISSIONS` | Page of Permission records |
+| `/api/v1/permissions/{permissionId}` (`api.v1.permissions.show`) | `READ_PERMISSIONS` | One Permission record |
+| `/api/v1/roles/{roleId}/permissions` (`api.v1.roles.membership`) | Both | `{role_id, revision, permissions}`; safe Permission records ordered by ID or an empty list |
+
+A Role record contains `{role_id, name, managed, revision}`. It never includes membership. A Permission record
+contains `{permission_id, name, tier, managed}`. Detail and membership paths require a lowercase canonical UUID
+and take no query fields. An invalid ID returns `400`; an authorized lookup for an absent target returns `404`.
+Query strings on detail and membership requests are refused by the account input boundary with `403`.
+
+Lists accept only `page` (1–1000, default 1), `per_page` (1–100, default 25), `sort` (`Name`, `ID`, `Created`,
+default `Name`), and `order` (`asc`, `desc`, default `asc`). Duplicate, malformed, or unsupported fields return
+`400`, including search or filter input. A page contains `{page, per_page, total_pages, total_records, records}`.
+[PostgreSQL](../../src/Adapter/Persistence/Account/PostgresCatalogReads.php) orders the full installation catalog,
+with ascending ID ties, before it selects the requested page. The page and its total come from one statement
+snapshot. Out-of-range requests echo their requested page and return no records. An empty catalog reports zero
+records and one total page. The Users role picker can call the locked package's `session.authorityCatalog.roles()`
+with these options. It needs `READ_ROLES`, not permission to create or edit roles. There is no Slim Roles page yet.
+
+Open **Permissions** (`/permissions`) in Slim navigation. The locked shared page restores table-owned options
+from the URL and handles table history without retaining rows across a query or authority change. It does not
+search or filter. Authority is checked on requests and through the session lifecycle, not through realtime delivery.
+
+Existing PostgreSQL schema 1 stores must rerun the same `prepare-account.php` command at their existing origin
+before serving accounts. [The catalog migration](../../migrations/postgresql-catalog.sql) runs in the preparation
+transaction. It seeds the supported permission definitions and grants the two new catalog reads to the explicit
+first-admin claim, if present. Subsequent first-admin claims get both grants in the claim transaction. Existing
+users do not inherit authority from their Role name. Direct grants are not Role membership and are not listed in
+the membership response. No Role or Permission management operation is introduced here.
 
 ## Locked PHP contracts
 
