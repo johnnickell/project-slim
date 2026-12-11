@@ -54,8 +54,11 @@ Do not exclude future uncovered behavior merely to improve percentages.
 The current reporter checks 100% meaningful Domain/Application executable lines across the single run and
 reports separate Unit attribution. The [required policy](STANDARDS.md#behavior-tests-and-coverage) now requires
 100% Unit-only lines for all owned unit-testable behavior, including Adapters; the current combined threshold
-does not enforce it. Domain and Application currently do not exist: both are **N/A**, not 100%. Record Unit gaps
-as unmet requirements. Semantic ownership and meaningful tests still require independent review.
+does not enforce it per class. Domain is **N/A** while `src/Domain/` is absent; `src/Application/` is now part of the
+measured source alongside Adapter. Use the `files` entries in `summary.json` to compare `Unit` with `executable`
+for each class file, and inspect `uncovered_lines.Unit`. If a file contains multiple classes, map line numbers to
+class declarations before making a per-class claim. Record Unit gaps as unmet requirements. Semantic ownership
+and meaningful tests still require independent review.
 
 TASK-00008's initial verified source denominator is 10 executable Adapter lines:
 
