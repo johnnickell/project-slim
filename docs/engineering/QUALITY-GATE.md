@@ -46,27 +46,23 @@ outputs: serialize them, or use separate checkout-owned runtimes.
 
 ## Scan scope and limits
 
-PHPCS, PHPStan and Rector inspect **every `src/` PHP file**, currently the two HTTP adapters. PHPCS additionally
-checks the new `scripts/build.php`, `deptrac.php` and `rector.php`. They do not scan upstream `vendor/`, test fixtures
-or composition as application behavior. This initial scope avoids turning gate delivery into a repository-wide
-legacy formatting/refactoring change. Syntax still covers all owned PHP, and Deptrac also inspects `config/`,
-`bootstrap/` and `public/` as composition. This is not a claim that style/static analysis is enforced on tests,
-composition or legacy tooling. There are no per-source exclusions, suppressed errors, baselines or disabled Fight
-sniffs; PHPCS ignores suppression annotations. New application source belongs
-under `src/`, not an excluded directory.
+PHPCS, PHPStan and Rector inspect **`src/` PHP**. PHPCS additionally checks `scripts/build.php`, `deptrac.php` and
+`rector.php`, and ignores suppression annotations. This does not establish formatter coverage of composition,
+legacy tooling or tests. The [PHP standard checks](PHP-STANDARD.md#repeatable-checks) show how to inspect all maintained
+PHP without introducing a second gate.
 
-Deptrac models inward `Adapter → Application → Domain` dependencies and corresponding released Fight package layers.
-Only Adapter/composition may depend on package adapters and named infrastructure namespaces. Composition may know
-all layers. PHP internals are allowed; unknown external dependencies fail rather than fall into a catch-all layer.
-Domain/Application have no owned source today: configured boundaries are not evidence of implemented business layers.
-Deptrac's file emitter includes top-level composition references. Dependency graphs cannot establish that a use case
-is justified, service location is appropriate, authorization is authoritative or an integration is secure; those
-remain semantic review responsibilities. Dependencies inside `vendor/` are not analyzed as owned code.
+Deptrac scans `src/`, `config/`, `bootstrap/` and `public/`. Application can use PSR interfaces, not framework
+infrastructure or concrete PSR types. It can use Fight Common and AccessControl Domain/Application, but not
+AccessControl adapters. The composition root may know all configured layers. PHP internals are allowed; uncovered
+dependencies fail rather than fall into a catch-all layer. Deptrac's file emitter includes top-level composition
+references. It does not analyze supplier implementation inside `vendor/` or prove semantic ownership, appropriate
+service location or authoritative permission checks. See the [boundary walkthrough](PHP-STANDARD.md#dependency-probe).
+Slim has owned Application code but no owned Domain code.
 
 Coverage currently uses the [single-run reporter and denominator](TESTING.md#denominator-and-interpretation).
-It does not yet enforce the required 100% Unit-only line threshold. Domain/Application are N/A; Adapter Unit
-gaps remain unmet requirements. Combined hits are not Unit coverage. This guidance adds no execution phase. Reports are `var/coverage/full/{junit.xml,clover.xml,coverage.php,summary.json}`; never execute an
-uploaded PHP coverage artifact.
+It does not yet enforce the required 100% Unit-only line threshold per class. Domain is N/A while absent;
+any Application or Adapter Unit gap remains an unmet requirement even if the combined gate passes. Reports are
+`var/coverage/full/{junit.xml,clover.xml,coverage.php,summary.json}`. Never execute an uploaded PHP coverage artifact.
 
 ## Qualified development tools
 

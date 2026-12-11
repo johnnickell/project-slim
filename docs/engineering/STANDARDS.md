@@ -18,9 +18,16 @@ package source, namespace aliases or forwarding wrappers. Owned orchestration re
 real Slim policy or multiple ownership boundaries, observable input/outcomes/failures and injected inward contracts.
 Do not reconstruct entity policy from getters or introduce speculative Service/Manager/Helper buckets.
 
-Name capabilities for behavior, without an Interface suffix; preserve public PSR and package names. Organize by
-cohesive responsibility, then capability/transport as useful, not class counts or one-class diagram layers. Prefer
-small domain-facing interfaces that hide coordination without hiding authorization, failure or transaction guarantees.
+Name capabilities for behavior, without an Interface suffix; preserve public PSR and package names. Group adapters
+by capability, then transport or aggregate where useful. Organize Application by bounded context, responsibility
+and aggregate, and keep each Domain aggregate with its typed identity, values, repository and messages under its
+bounded context. Apply these boundaries whether state is saved directly or rebuilt from events. Prefer small
+inward-facing interfaces; do not introduce layers or classes merely to match a diagram.
+
+Domain may use public Fight Common contracts and AccessControl Domain. Application may also use owned Domain,
+public AccessControl Application and PSR interfaces. Adapters may additionally use owned Application,
+AccessControl adapters and needed third-party infrastructure. Review whether each dependency respects ownership;
+static allowance for a package does not make its concrete framework or storage implementations appropriate inward.
 
 ## Composition and messaging
 
@@ -62,12 +69,22 @@ exception messages, request bodies, credentials, tokens, configuration values or
 
 ## PHP and naming
 
-Use strict types, constructor injection, guard clauses, final classes and readonly properties/value objects, with
-justified Doctrine entity exceptions. Name messages for intent/fact and handlers with Handler. Use Fight helpers
-where clearer, not to hide contracts. Multiline docblocks use capitalized active-verb summaries without terminal
-periods; constructors say `Constructs ClassName`, inherited behavior uses multiline `@inheritDoc`.
+Apply the released Fight formatter to maintained PHP, including bootstrap, routes, provider bindings, tooling
+and tests, not vendor or regenerated files. Prefer PHP for scripts and infrastructure where practical; retain
+thin shell entry points and platform tools where they serve a distinct purpose.
 
-When applicable, order API attributes: OpenAPI, input source, Validation, access requirements, other metadata.
+Use strict types, guard clauses, final classes and constructor injection with descriptive dependency names.
+Prefer private properties with getters and readonly properties and value objects where appropriate, with justified
+Doctrine entity exceptions. Preserve public APIs, including named arguments. Name messages for intent/fact and
+handlers with Handler. Reuse Fight types and import applicable namespaced helpers with `use function`; do not
+hide contracts. Multiline docblocks use capitalized active-verb summaries without terminal periods; constructors
+say `Constructs ClassName`, and inherited behavior uses multiline `@inheritDoc`.
+
+For applicable HTTP, console and MCP entries, check the caller's permission before bus dispatch. Dispatch the
+appropriate message once for the ordinary interaction, and generate a typed create ID at the entry and pass it into
+a creation command. Keep explicit exceptions, such as trusted first-admin bootstrap, scoped and documented.
+For HTTP, declare the operation and responses in OpenAPI metadata and use `RequiresPermission` for protected
+operations. When applicable, order API attributes: OpenAPI, input source, Validation, access requirements, other metadata.
 Keep each attribute in its own block on a supported target; source order is not execution/authorization order.
 Pi/TypeScript capability files use kebab-case, functions camelCase and exported types PascalCase. Only manifest-loaded
 Pi entrypoints use `-extension.ts`; internal integrations and reusable logic keep their actual capability names.
@@ -90,8 +107,9 @@ not a pass. Preserve existing stronger gates; identify missing enforcement and i
 This guidance alone does not change the gate or establish a coverage result.
 
 The current single-run reporter enforces combined Domain/Application coverage, reports Unit attribution and
-leaves Adapter gaps visible. That gate does not yet enforce the required Unit-only line threshold for all owned
-behavior. Preserve its reports and single execution; qualify a bounded enforcement correction separately.
+leaves Adapter gaps visible. Apply the Unit-only line threshold per class and mirror `src/` paths in Unit tests.
+The gate does not yet enforce that threshold for all owned behavior. Preserve its reports and single execution;
+qualify a bounded enforcement correction separately.
 The [denominator and recorded gaps](TESTING.md#denominator-and-interpretation) remain explicit. Absent business
 layers are N/A, not fabricated code or a claimed 100% result. Earlier all-suite policy is historical provenance.
 
