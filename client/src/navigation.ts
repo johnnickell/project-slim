@@ -1,4 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { authorityCatalogTablePolicy, permissionTablePolicy } from '@fight-systems/react-foundation/account';
+import { readTableQuery, writeTableQuery } from '@fight-systems/react-foundation/controls';
 
 const pages = new Set(['/', '/sign-in', '/sessions', '/change-password', '/roles', '/permissions']);
 export const usesAccountSession = (pathname: string) => pages.has(pathname);
@@ -22,6 +24,18 @@ function sameAddress(target: URL, current: URL) {
   targetQuery.sort();
   currentQuery.sort();
   return targetQuery.toString() === currentQuery.toString();
+}
+
+function effectiveTableAddress(url: URL) {
+  const policy = url.pathname === '/roles' ? authorityCatalogTablePolicy
+    : url.pathname === '/permissions' ? permissionTablePolicy : undefined;
+  if (!policy) return url;
+  const { query, invalid } = readTableQuery(url.search, policy);
+  // Keep invalid input for the table's own restoration and notice.
+  if (invalid) return url;
+  const effective = new URL(url);
+  effective.search = writeTableQuery(url.searchParams, query).toString();
+  return effective;
 }
 
 export function navigate(target: URL, replace = false) {
@@ -53,11 +67,12 @@ export function useNavigation(accountEnabled: boolean) {
       const samePage = target.pathname === current.pathname;
       // A bare link to the active page leaves the table's URL state alone.
       if (samePage && !target.search && !target.hash && anchor.getAttribute('aria-current') === 'page') return;
-      if (sameAddress(target, current)) return;
-      if (samePage && target.search !== current.search) {
+      const destination = samePage ? effectiveTableAddress(target) : target;
+      if (sameAddress(destination, samePage ? effectiveTableAddress(current) : current)) return;
+      if (samePage && destination.search !== current.search) {
         setTableRestoration({ invalid: false });
       }
-      navigate(target);
+      navigate(destination);
     };
     document.addEventListener('click', click);
     return () => document.removeEventListener('click', click);

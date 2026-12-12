@@ -135,6 +135,17 @@ try {
   await page.getByRole('complementary').getByRole('link', { name: 'Roles', exact: true }).click();
   assert.equal(await page.evaluate(() => history.length), normalizedHistory, 'Active Roles added a duplicate history entry');
   assert.equal(page.url(), normalizedAddress, 'Active Roles changed the normalized URL');
+  await page.evaluate(() => {
+    const link = document.createElement('a');
+    link.href = '/roles?fixture=keep&page=1';
+    link.textContent = 'First Roles page';
+    document.body.append(link);
+  });
+  const firstPage = page.getByRole('link', { name: 'First Roles page' });
+  await firstPage.click();
+  await page.waitForURL(normalizedAddress);
+  assert.equal(await page.evaluate(() => history.length), normalizedHistory,
+    'A sparse link to the active Roles query added a duplicate history entry');
 
   const nextPage = page.getByRole('button', { name: 'Next page' });
   await nextPage.waitFor();
@@ -142,6 +153,17 @@ try {
   await nextPage.click();
   await tableQuery;
   assert.equal(new URL(page.url()).searchParams.get('fixture'), 'keep', 'Table paging dropped an unrelated query option');
+
+  const sparseTransition = seesPage('1');
+  await firstPage.click();
+  await sparseTransition;
+  assert.equal(page.url(), normalizedAddress, 'A distinct sparse destination did not restore the first Roles page');
+  const beforeSparse = seesPage('2');
+  await page.goBack();
+  await beforeSparse;
+  const afterSparse = seesPage('1');
+  await page.goForward();
+  await afterSparse;
 
   const coldQuery = seesPage('2');
   await page.goto(`${origin}/roles?page=2&per_page=25&sort=Name&order=asc&fixture=keep`);
@@ -210,7 +232,7 @@ try {
   await page.goto(`${origin}/nested/missing-page`);
   await Promise.all([script, stylesheet]);
   await page.getByRole('heading', { name: /not found/i }).waitFor();
-  console.log('Navigation passed: one document and session owner, sign-out and password-change retirement, fresh form reopening, active Roles history, table query retention and restoration, React not-found.');
+  console.log('Navigation passed: one document and session owner, sign-out and password-change retirement, fresh form reopening, active Roles and sparse query history, table query retention and restoration, React not-found.');
 } finally {
   await browser.close();
 }
