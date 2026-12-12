@@ -147,7 +147,6 @@ Completed edges remain history, not blockers. Readiness never grants execution a
 | — | [TASK-00040 — Limit password-reset requests without revealing accounts](../tasks/00040-TASK.md) | [TICKET-00021](00021-TICKET.md) | ready-for-agent | — | — | live |
 | — | [TASK-00041 — Export and check the private OpenAPI 3.1 contract](../tasks/00041-TASK.md) | [TICKET-00022](00022-TICKET.md) | ready-for-agent | — | — | live |
 | — | [TASK-00043 — Recover credential delivery on demand](../tasks/00043-TASK.md) | [TICKET-00023](00023-TICKET.md) | ready-for-agent | — | — | live |
-| — | [TASK-00051 — Batch macOS worktree cleanup checks](../tasks/00051-TASK.md) | Standalone bug | ready-for-agent | — | — | live |
 <!-- planning:ready:end -->
 
 ## Waiting
@@ -224,6 +223,7 @@ preserved as historical narrative, not a second status authority.
 | — | [TASK-00022 — Publish authorized catalog reads and the Permissions page](../tasks/00022-TASK.md) | [TICKET-00017](00017-TICKET.md) | done | [TASK-00019](../tasks/00019-TASK.md) | — | live |
 | — | [TASK-00023 — Manage custom Roles and their Permissions](../tasks/00023-TASK.md) | [TICKET-00017](00017-TICKET.md) | done | [TASK-00022](../tasks/00022-TASK.md) | — | live |
 | — | [TASK-00029 — Build the branded Project Slim application shell](../tasks/00029-TASK.md) | [TICKET-00016](00016-TICKET.md) | done | — | — | live |
+| — | [TASK-00051 — Batch macOS worktree cleanup checks](../tasks/00051-TASK.md) | Standalone bug | done | — | — | live |
 <!-- planning:closed:end -->
 
 ### Historical outcome inventory before TASK-00002

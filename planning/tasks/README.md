@@ -62,7 +62,7 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | — | [TASK-00045 — Qualify private account subscriptions](00045-TASK.md) | [TICKET-00024](../tickets/00024-TICKET.md) | ready-for-agent | [TASK-00036](00036-TASK.md), [TASK-00022](00022-TASK.md), [TASK-00024](00024-TASK.md) | [TASK-00036](00036-TASK.md), [TASK-00024](00024-TASK.md) | live |
 | — | [TASK-00046 — Refresh Roles and Role–Permission views after committed changes](00046-TASK.md) | [TICKET-00024](../tickets/00024-TICKET.md) | ready-for-agent | [TASK-00045](00045-TASK.md), [TASK-00023](00023-TASK.md) | [TASK-00045](00045-TASK.md) | live |
 | — | [TASK-00047 — Refresh Users and User–Role views after committed changes](00047-TASK.md) | [TICKET-00024](../tickets/00024-TICKET.md) | ready-for-agent | [TASK-00045](00045-TASK.md), [TASK-00025](00025-TASK.md), [TASK-00026](00026-TASK.md), [TASK-00027](00027-TASK.md) | [TASK-00045](00045-TASK.md), [TASK-00025](00025-TASK.md), [TASK-00026](00026-TASK.md), [TASK-00027](00027-TASK.md) | live |
-| — | [TASK-00051 — Batch macOS worktree cleanup checks](00051-TASK.md) | Standalone bug | ready-for-agent | — | — | live |
+| — | [TASK-00051 — Batch macOS worktree cleanup checks](00051-TASK.md) | Standalone bug | done | — | — | live |
 <!-- planning:index:end -->
 
 ## Delivery and migrated history
