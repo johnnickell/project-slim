@@ -28,7 +28,7 @@ final class SameOriginAccount implements MiddlewareInterface
         $origin = $request->getHeader('Origin');
         $site = $request->getHeader('Sec-Fetch-Site');
         if (
-            ($origin !== [] || in_array($request->getMethod(), ['POST', 'DELETE'], true))
+            ($origin !== [] || in_array($request->getMethod(), ['POST', 'PUT', 'PATCH', 'DELETE'], true))
             && $origin !== [$request->getAttribute(AccountTransport::class)]
             || ($site !== [] && $site !== ['same-origin'])
             || ($request->hasHeader('Sec-Fetch-Mode')

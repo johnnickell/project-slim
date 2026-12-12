@@ -34,6 +34,8 @@ final readonly class RefreshAction
 
         try {
             $result = $this->sessions->refresh($credential);
+        // AccessControl v0.12.0 omits the terminal refusal from its refresh() @throws declaration.
+        // @phpstan-ignore catch.neverThrown
         } catch (AuthenticationRequired) {
             return $this->response->signedOut(false);
         }

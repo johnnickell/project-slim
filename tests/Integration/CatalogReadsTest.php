@@ -8,7 +8,9 @@ use App\Adapter\Persistence\Account\AccountDatabase;
 use App\Adapter\Persistence\Account\AccountSettings;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
+use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\ListRoles;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Messaging\Query\QueryBus;
@@ -18,6 +20,7 @@ use Fight\Common\Domain\Repository\ResultSet;
 use SensitiveParameter;
 use Slim\App;
 use Slim\Psr7\Factory\ServerRequestFactory;
+use Slim\Psr7\Factory\StreamFactory;
 
 /**
  * Class CatalogReadsTest
@@ -59,13 +62,7 @@ final class CatalogReadsTest extends PostgresTestCase
      */
     public function testCatalogContract(): void
     {
-        $database = $this->postgres();
-        AccountSettings::prepare($this->directory, self::ORIGIN);
-        $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
-        $container = $app->getContainer();
-        self::assertInstanceOf(Container::class, $container);
-        $container['account.private_dir'] = $this->directory;
-        $container->set(AccountDatabase::class, static fn (): AccountDatabase => $database);
+        [$app, $container] = $this->application();
         $connection = $container->get(Connection::class);
         $emptyRoles = $container->get(QueryBus::class)->fetch(new ListRoles(Pagination::strict()));
         self::assertInstanceOf(ResultSet::class, $emptyRoles);
@@ -139,6 +136,237 @@ final class CatalogReadsTest extends PostgresTestCase
     }
 
     /**
+     * Applies confirmed Role intent and rejects stale or ineligible intent without a committed change
+     */
+    public function testCustomRoleDefinitionWrites(): void
+    {
+        [$app, $container] = $this->application();
+        $connection = $container->get(Connection::class);
+        $admin = UserId::generate()->toString();
+        $peer = UserId::generate()->toString();
+        $password = bin2hex(random_bytes(24));
+        $this->seed($connection, $admin, $peer, password_hash($password, PASSWORD_BCRYPT));
+        $authentication = $container->get(UserAuthentication::class);
+        $session = $authentication->login('reader@example.test', $password);
+        $access = $session->getAccessToken()->toString();
+        $peerAccess = $authentication->login('peer@example.test', $password)->getAccessToken()->toString();
+        $roles = '/api/v1/roles';
+        $create = ['name' => 'ROLE_CUSTOM'];
+        $connection->insert('account_catalog_read_grant', ['user_id' => $peer, 'permission' => 'READ_ROLES']);
+        $this->request($app, $roles, 200, $peerAccess);
+        $this->request($app, $roles, 403, $peerAccess, 'POST', $create);
+        $this->request($app, $roles, 401, null, 'POST', $create);
+        $this->request($app, $roles, 400, $access, 'POST', ['name' => 'Invalid']);
+        self::assertFalse($connection->fetchOne('SELECT id FROM account_role WHERE name = ?', [$create['name']]));
+
+        // Creation does not require read admission.
+        $connection->delete('account_catalog_read_grant', ['user_id' => $admin, 'permission' => 'READ_ROLES']);
+        $this->request($app, $roles, 403, $access);
+        $created = $this->request($app, $roles, 201, $access, 'POST', $create);
+        self::assertSame(['role_id'], array_keys($created));
+        $id = $created['role_id'];
+        $role = $roles.'/'.$id;
+        $revision = $connection->fetchOne('SELECT revision FROM account_role WHERE id = ?', [$id]);
+        self::assertTrue(RoleRevision::fromString($revision)->isInitial());
+        $this->request($app, $roles, 409, $access, 'POST', $create);
+
+        $rename = ['name' => 'ROLE_RENAMED', 'expected_revision' => $revision];
+        $renamed = $this->request($app, $role, 200, $access, 'PATCH', $rename);
+        $current = RoleRevision::fromString($revision)->next()->toString();
+        self::assertSame(
+            ['role_id' => $id, 'name' => 'ROLE_RENAMED', 'managed' => false, 'revision' => $current],
+            $renamed
+        );
+        $this->request($app, $role, 409, $access, 'PATCH', ['name' => 'ROLE_STALE', 'expected_revision' => $revision]);
+        $this->request($app, $role, 409, $access, 'DELETE', ['expected_revision' => $revision, 'confirm' => true]);
+        $this->request($app, $role, 400, $access, 'DELETE', ['expected_revision' => $current, 'confirm' => false]);
+        self::assertSame('ROLE_RENAMED', $connection->fetchOne('SELECT name FROM account_role WHERE id = ?', [$id]));
+        self::assertSame($current, $connection->fetchOne('SELECT revision FROM account_role WHERE id = ?', [$id]));
+
+        $managedRevision = $connection->fetchOne('SELECT revision FROM account_role WHERE id = ?', [self::ADMIN_ROLE]);
+        $this->request($app, $roles.'/'.self::ADMIN_ROLE, 409, $access, 'DELETE', [
+            'expected_revision' => $managedRevision, 'confirm' => true
+        ]);
+        $this->request($app, $roles.'/'.RoleId::generate()->toString(), 404, $access, 'PATCH', $rename);
+
+        $connection->delete('account_role_write_grant', ['user_id' => $admin, 'permission' => 'UPDATE_ROLES']);
+        $this->request($app, $role, 403, $access, 'PATCH', ['name' => 'ROLE_DENIED', 'expected_revision' => $current]);
+        $connection->update('account_refresh_session', ['revoked' => 1], [
+            'id' => $session->getRefreshSessionId()->toString()
+        ]);
+        $confirmedRemoval = ['expected_revision' => $current, 'confirm' => true];
+        $this->request($app, $role, 401, $access, 'DELETE', $confirmedRemoval);
+        self::assertSame($current, $connection->fetchOne('SELECT revision FROM account_role WHERE id = ?', [$id]));
+        $fresh = $authentication->login('reader@example.test', $password)->getAccessToken()->toString();
+        self::assertNull($this->request($app, $role, 200, $fresh, 'DELETE', $confirmedRemoval));
+        self::assertFalse($connection->fetchOne('SELECT id FROM account_role WHERE id = ?', [$id]));
+        self::assertSame($id, $connection->fetchOne('SELECT id FROM account_retired_role WHERE id = ?', [$id]));
+        $this->assertRoleEvidence($connection, $admin, $id, [
+            'role.created' => [null, $revision],
+            'role.renamed' => [$revision, $current],
+            'role.removed' => [$current, null]
+        ]);
+    }
+
+    /**
+     * Checks confirmed membership changes, exact outcomes and safe refusals against committed storage
+     */
+    public function testCustomRolePermissionWrites(): void
+    {
+        [$app, $container] = $this->application();
+        $connection = $container->get(Connection::class);
+        $admin = UserId::generate()->toString();
+        $peer = UserId::generate()->toString();
+        $password = bin2hex(random_bytes(24));
+        $revision = $this->seed($connection, $admin, $peer, password_hash($password, PASSWORD_BCRYPT));
+        $authentication = $container->get(UserAuthentication::class);
+        $session = $authentication->login('reader@example.test', $password);
+        $access = $session->getAccessToken()->toString();
+        $peerAccess = $authentication->login('peer@example.test', $password)->getAccessToken()->toString();
+        $roles = '/api/v1/roles/';
+        $path = $roles.self::ALPHA_ROLE.'/permissions/';
+        $held = $path.self::READ_OWN_SESSIONS;
+        $intent = ['confirm' => true, 'expected_revision' => $revision];
+        $grantName = 'MANAGE_ROLE_PERMISSIONS';
+
+        $connection->insert('account_catalog_read_grant', ['user_id' => $peer, 'permission' => 'READ_ROLES']);
+        $this->request($app, $roles.self::ALPHA_ROLE, 200, $peerAccess);
+        $this->request($app, $held, 403, $peerAccess, 'DELETE', $intent);
+        $this->request($app, $held, 401, null, 'DELETE', $intent);
+        $this->request($app, $held, 400, $access, 'DELETE', ['confirm' => true]);
+        $this->request($app, $held, 400, $access, 'DELETE', ['confirm' => false, 'expected_revision' => $revision]);
+        $this->request($app, $path.'invalid', 400, $access, 'PUT', $intent);
+        $this->request($app, $path.RoleId::generate()->toString(), 404, $access, 'PUT', $intent);
+        $this->request($app, $path.self::READ_ROLES, 409, $access, 'PUT', $intent);
+        $managed = $this->request($app, $roles.self::ADMIN_ROLE, 200, $access);
+        $this->request($app, $roles.self::ADMIN_ROLE.'/permissions/'.self::READ_OWN_SESSIONS, 409, $access, 'PUT', [
+            'confirm' => true, 'expected_revision' => $managed['revision']
+        ]);
+        $absent = $roles.RoleId::generate()->toString().'/permissions/'.self::READ_OWN_SESSIONS;
+        $this->request($app, $absent, 404, $access, 'PUT', $intent);
+        self::assertSame([$revision, [self::READ_OWN_SESSIONS]], $this->permissionState($connection));
+
+        $successor = RoleRevision::fromString($revision)->next()->toString();
+        self::assertSame(['revision' => $revision], $this->request($app, $held, 200, $access, 'PUT', $intent));
+        self::assertSame(['revision' => $successor], $this->request($app, $held, 200, $access, 'DELETE', $intent));
+        $this->request($app, $held, 409, $access, 'PUT', $intent);
+        $this->request($app, $held, 409, $access, 'DELETE', $intent);
+        self::assertSame([$successor, []], $this->permissionState($connection));
+        $intent['expected_revision'] = $successor;
+        self::assertSame(['revision' => $successor], $this->request($app, $held, 200, $access, 'DELETE', $intent));
+
+        $connection->delete('account_role_write_grant', ['user_id' => $admin, 'permission' => $grantName]);
+        $this->request($app, $held, 403, $access, 'PUT', $intent);
+        $connection->insert('account_role_write_grant', ['user_id' => $admin, 'permission' => $grantName]);
+        $connection->update('account_refresh_session', ['revoked' => 1], [
+            'id' => $session->getRefreshSessionId()->toString()
+        ]);
+        $this->request($app, $held, 401, $access, 'PUT', $intent);
+        self::assertSame([$successor, []], $this->permissionState($connection));
+
+        $fresh = $authentication->login('reader@example.test', $password)->getAccessToken()->toString();
+        $connection->delete('account_catalog_read_grant', ['user_id' => $admin]);
+        $this->request($app, $roles.self::ALPHA_ROLE, 403, $fresh);
+        $granted = RoleRevision::fromString($successor)->next()->toString();
+        self::assertSame(['revision' => $granted], $this->request($app, $held, 200, $fresh, 'PUT', $intent));
+        self::assertSame([$granted, [self::READ_OWN_SESSIONS]], $this->permissionState($connection));
+        $this->assertRoleEvidence($connection, $admin, self::ALPHA_ROLE, [
+            'role.permission_revoked' => [$revision, $successor],
+            'role.permission_granted' => [$successor, $granted]
+        ], self::READ_OWN_SESSIONS);
+    }
+
+    /**
+     * Rolls back a real membership change when PostgreSQL refuses the required audit insert
+     */
+    public function testAuditStorageFailureRollsBackRoleAndMembership(): void
+    {
+        [$app, $container] = $this->application();
+        $connection = $container->get(Connection::class);
+        $password = bin2hex(random_bytes(24));
+        $revision = $this->seed(
+            $connection,
+            UserId::generate()->toString(),
+            UserId::generate()->toString(),
+            password_hash($password, PASSWORD_BCRYPT)
+        );
+        $access = $container->get(UserAuthentication::class)->login('reader@example.test', $password)
+            ->getAccessToken()->toString();
+        $connection->executeStatement('ALTER TABLE account_role_audit ADD CHECK (false)');
+        $path = '/api/v1/roles/'.self::ALPHA_ROLE.'/permissions/'.self::READ_OWN_SESSIONS;
+        self::assertNull($this->request($app, $path, 500, $access, 'DELETE', [
+            'expected_revision' => $revision, 'confirm' => true
+        ]));
+        self::assertSame([$revision, [self::READ_OWN_SESSIONS]], $this->permissionState($connection));
+        self::assertSame(0, $connection->fetchOne('SELECT count(*) FROM account_role_audit'));
+    }
+
+    /**
+     * Checks the package facts in committed storage without trusting the HTTP projection
+     *
+     * @phpstan-param array<string, array{?string, ?string}> $expected
+     */
+    private function assertRoleEvidence(
+        Connection $connection,
+        string $actor,
+        string $role,
+        array $expected,
+        ?string $permission = null
+    ): void {
+        $records = $connection->fetchAllAssociative('SELECT id, evidence FROM account_role_audit');
+        self::assertCount(count($expected), $records);
+        foreach ($records as $record) {
+            $data = json_decode($record['evidence'], true, 8, JSON_THROW_ON_ERROR);
+            $evidence = AuditEvidence::fromArray($data);
+            self::assertEquals($data, $evidence->toArray());
+            self::assertSame($record['id'], $data['id']);
+            self::assertEquals(['kind' => 'user', 'id' => $actor], $data['actor']);
+            self::assertEquals(['kind' => 'role', 'id' => $role], $data['subject']);
+            self::assertNotNull($evidence->getCorrelation());
+            $action = $data['action'];
+            self::assertArrayHasKey($action, $expected);
+            $revisions = $permission === null ? $data['facts'] : $data['facts']['revisions'];
+            self::assertSame($expected[$action], [$revisions['before'], $revisions['after']]);
+            if ($permission !== null) {
+                self::assertSame($permission, $data['facts']['permission_id']);
+            }
+            unset($expected[$action]);
+        }
+    }
+
+    /**
+     * Reads the committed Role revision and membership without using the response projection
+     *
+     * @return array{mixed, list<mixed>}
+     */
+    private function permissionState(Connection $connection): array
+    {
+        return [
+            $connection->fetchOne('SELECT revision FROM account_role WHERE id = ?', [self::ALPHA_ROLE]),
+            $connection->fetchFirstColumn('SELECT permission_id FROM account_role_permission WHERE role_id = ?
+                                           ORDER BY permission_id', [self::ALPHA_ROLE])
+        ];
+    }
+
+    /**
+     * Configures Slim with a prepared, isolated PostgreSQL fixture
+     *
+     * @return array{App<Container>, Container}
+     */
+    private function application(): array
+    {
+        $database = $this->postgres();
+        AccountSettings::prepare($this->directory, self::ORIGIN);
+        $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
+        $container = $app->getContainer();
+        self::assertInstanceOf(Container::class, $container);
+        $container['account.private_dir'] = $this->directory;
+        $container->set(AccountDatabase::class, static fn (): AccountDatabase => $database);
+
+        return [$app, $container];
+    }
+
+    /**
      * Seeds tied creation times and two synthetic accounts sharing a Role, not direct grants
      */
     private function seed(Connection $connection, string $admin, string $peer, #[SensitiveParameter] string $hash): string
@@ -173,11 +401,23 @@ final class CatalogReadsTest extends PostgresTestCase
      * Exercises the actual Slim app with the documented HTTPS request metadata
      *
      * @phpstan-param App<Container> $app
-     * @phpstan-return array<string, mixed>
+     * @phpstan-param array<string, mixed> $body
+     *
+     * @phpstan-return array<string, mixed>|null
      */
-    private function request(App $app, string $path, int $status, #[SensitiveParameter] ?string $bearer = null): array
-    {
-        $request = new ServerRequestFactory()->createServerRequest('GET', self::ORIGIN.$path, ['HTTPS' => 'on']);
+    private function request(
+        App $app,
+        string $path,
+        int $status,
+        #[SensitiveParameter] ?string $bearer = null,
+        string $method = 'GET',
+        array $body = []
+    ): ?array {
+        $request = new ServerRequestFactory()->createServerRequest($method, self::ORIGIN.$path, ['HTTPS' => 'on']);
+        if ($method !== 'GET') {
+            $request = $request->withHeader('Origin', self::ORIGIN)->withHeader('Content-Type', 'application/json')
+                ->withBody(new StreamFactory()->createStream(json_encode($body, JSON_THROW_ON_ERROR)));
+        }
         if ($bearer !== null) {
             $request = $request->withHeader('Authorization', 'Bearer '.$bearer);
         }
@@ -190,6 +430,12 @@ final class CatalogReadsTest extends PostgresTestCase
             self::assertSame('Bearer', $response->getHeaderLine('WWW-Authenticate'));
         }
 
-        return json_decode((string) $response->getBody(), true, 8, JSON_THROW_ON_ERROR)['data'];
+        $envelope = json_decode((string) $response->getBody(), true, 8, JSON_THROW_ON_ERROR);
+        if ($status === 500) {
+            self::assertSame('error', $envelope['status']);
+            self::assertSame('Internal server error.', $envelope['message']);
+        }
+
+        return $envelope['data'] ?? null;
     }
 }

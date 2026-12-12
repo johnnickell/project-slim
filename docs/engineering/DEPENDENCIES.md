@@ -2,9 +2,9 @@
 
 ## First local account profile
 
-The [account guide](LOCAL_ACCOUNT.md#locked-php-contracts) records the current Common v1.5.1 and AccessControl v0.11.0
-locks and the contracts exercised by the first-account integration. The npm package stays locked to React Foundation
-0.1.0. The earlier qualification is retained below as history, not as evidence for this lock or production use.
+The [account guide](LOCAL_ACCOUNT.md#locked-php-contracts) records Common v1.5.1 and AccessControl v0.12.0.
+The browser uses React Foundation 0.4.0. The earlier qualification is history, not evidence for these locks or
+for production use.
 
 ## Historical qualification on 2026-10-24
 

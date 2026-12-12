@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Catalog;
 
+use Fight\AccessControl\Domain\AccessControl\Role\Exception\RoleNameException;
+use Fight\AccessControl\Domain\AccessControl\Role\Exception\RoleRevisionException;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
 use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
 use Fight\Common\Domain\Repository\Pagination;
 use Psr\Http\Message\ServerRequestInterface;
@@ -54,6 +58,30 @@ final readonly class CatalogInput
         }
 
         return $id;
+    }
+
+    /**
+     * Validates a name with the package contract without exposing rejected input
+     */
+    public static function roleName(string $name): RoleName
+    {
+        try {
+            return RoleName::fromString($name);
+        } catch (RoleNameException) {
+            throw SafeHttpFailure::badRequest();
+        }
+    }
+
+    /**
+     * Validates the exact Role revision supplied by the caller
+     */
+    public static function roleRevision(string $revision): RoleRevision
+    {
+        try {
+            return RoleRevision::fromString($revision);
+        } catch (RoleRevisionException) {
+            throw SafeHttpFailure::badRequest();
+        }
     }
 
     /**

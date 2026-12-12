@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   AccountLinksProvider, ActivationJourney, LoginPage, OwnedSessionsPage, PasswordChangePage, PermissionsPage, ResetCompletionJourney,
-  ResetRequestJourney, captureActivation, captureReset, createAccountSession, discardActivationFragment,
+  ResetRequestJourney, RolesPage, captureActivation, captureReset, createAccountSession, discardActivationFragment,
   discardResetFragment, evaluateAccess, takeActivation, takeReset, useAccountSession, useAuthority,
-  type AccountSession, type ApiConfiguration, type ResolveAccountLink,
+  type AccountSession, type AdministrationNotice, type ApiConfiguration, type AuthorityState, type ResolveAccountLink,
 } from '@fight-systems/react-foundation/account';
 import {
   BrandLink,
@@ -55,8 +55,9 @@ const destinations = [
   { id: 'local-workflow', label: 'Local workflow', icon: 'details' },
 ] satisfies { id: string; label: string; icon: PresentationIconName }[];
 
-function WorkspaceLinks({ current, canReadPermissions, onNavigate }: {
+function WorkspaceLinks({ current, canReadRoles, canReadPermissions, onNavigate }: {
   current: string;
+  canReadRoles?: boolean;
   canReadPermissions?: boolean;
   onNavigate?: () => void;
 }) {
@@ -67,12 +68,17 @@ function WorkspaceLinks({ current, canReadPermissions, onNavigate }: {
         <ul>
           {destinations.map(({ id, label, icon }) => (
             <li key={id}>
-              <a href={`${location.pathname === '/permissions' ? '/' : ''}#${id}`}
+              <a href={`${location.pathname === '/' ? '' : '/'}#${id}`}
                 aria-current={current === id ? 'location' : undefined} onClick={onNavigate}>
                 <PresentationIcon name={icon} /> {label}
               </a>
             </li>
           ))}
+          {canReadRoles && <li>
+            <a href="/roles" aria-current={current === 'roles' ? 'page' : undefined} onClick={onNavigate}>
+              <PresentationIcon name="roles" /> Roles
+            </a>
+          </li>}
           {canReadPermissions && <li>
             <a href="/permissions" aria-current={current === 'permissions' ? 'page' : undefined} onClick={onNavigate}>
               <PresentationIcon name="permissions" /> Permissions
@@ -85,13 +91,15 @@ function WorkspaceLinks({ current, canReadPermissions, onNavigate }: {
 }
 
 function currentDestination() {
+  if (location.pathname === '/roles') return 'roles';
   if (location.pathname === '/permissions') return 'permissions';
   return location.hash === '#local-workflow' ? 'local-workflow' : 'overview';
 }
 
-function Workspace({ onSignOut, canReadSessions, canReadPermissions, children }: {
+function Workspace({ onSignOut, canReadSessions, canReadRoles, canReadPermissions, children }: {
   onSignOut?: () => void;
   canReadSessions?: boolean;
+  canReadRoles?: boolean;
   canReadPermissions?: boolean;
   children?: React.ReactNode;
 }) {
@@ -136,7 +144,7 @@ function Workspace({ onSignOut, canReadSessions, canReadPermissions, children }:
       <a className="skip-link" href="#main-content">Skip to content</a>
       <aside className="desktop-rail" ref={wideRail}>
         <BrandLink brand={brand} href="/" />
-        <WorkspaceLinks current={current} canReadPermissions={canReadPermissions} />
+        <WorkspaceLinks current={current} canReadRoles={canReadRoles} canReadPermissions={canReadPermissions} />
       </aside>
       <dialog id="navigation-drawer" className="navigation-drawer" ref={drawer} aria-label="Application navigation"
         onClose={() => setDrawerOpen(false)}>
@@ -146,7 +154,8 @@ function Workspace({ onSignOut, canReadSessions, canReadPermissions, children }:
             <PresentationIcon name="collapse" />
           </button>
         </div>
-        <WorkspaceLinks current={current} canReadPermissions={canReadPermissions} onNavigate={closeDrawer} />
+        <WorkspaceLinks current={current} canReadRoles={canReadRoles} canReadPermissions={canReadPermissions}
+          onNavigate={closeDrawer} />
       </dialog>
       <div className="workspace-body">
         <header className="workspace-toolbar">
@@ -209,30 +218,86 @@ function AccountShell({ children }: { children: React.ReactNode }) {
   );
 }
 
+function LiveRoles({ session, authority, canRead }: {
+  session: AccountSession; authority: AuthorityState; canRead: boolean;
+}) {
+  const activeApply = useRef<(() => boolean) | undefined>(undefined);
+  const [applying, setApplying] = useState<(() => boolean) | undefined>(undefined);
+  const [outcome, setOutcome] = useState<{
+    notice: AdministrationNotice; current: () => boolean; actorId: string; membership: boolean;
+  }>();
+  const actorId = authority.status === 'authenticated' ? authority.principal.userId : undefined;
+  const canReadPermissions = evaluateAccess(authority, [{ kind: 'permissions', all: ['READ_PERMISSIONS'] }]) === 'allowed';
+  const applyPending = applying?.() === true;
+  const notice = outcome?.current() && outcome.actorId === actorId && (!outcome.membership || canReadPermissions)
+    ? outcome.notice : undefined;
+
+  useEffect(() => {
+    if (authority.status === 'authenticated' && (!canRead || (outcome?.membership && !canReadPermissions))) {
+      setOutcome(undefined);
+    }
+  }, [authority, canRead, canReadPermissions, outcome]);
+
+  if (!canRead || !actorId) {
+    return <section>
+      <PageHeading>Roles</PageHeading>
+      {authority.status === 'authenticated' ? <p role="alert">You do not have access to the Role catalog.</p>
+        : <p role="status">{applyPending ? 'Waiting for the server to confirm the operation.' : 'Checking Role access…'}</p>}
+      {session.authority.canRetry() && <button type="button" onClick={() => { void session.authority.load(); }}>Retry</button>}
+    </section>;
+  }
+
+  return <RolesPage cache={session.authority} catalog={session.authorityCatalog} mutations={session.customRoles}
+    notice={notice} applyPending={applyPending}
+    onOutcome={(notice) => setOutcome({ notice, actorId, membership: false,
+      current: session.authority.captureAuthenticationContext() })}
+    beginPermissionApply={(current) => {
+      if (activeApply.current?.()) return undefined;
+      activeApply.current = current;
+      setApplying(() => current);
+      return (notice) => {
+        if (activeApply.current !== current) return;
+        activeApply.current = undefined;
+        setApplying(undefined);
+        if (notice && current()) setOutcome({ notice, current, actorId, membership: true });
+      };
+    }} />;
+}
+
 function SignedInWorkspace({ session }: { session: AccountSession }) {
   const authority = useAuthority(session.authority);
   const state = useSyncExternalStore(session.coordinator.subscribe, session.coordinator.getSnapshot);
   const signedIn = authority.status === 'authenticated' && state.status === 'authenticated';
   const changing = location.pathname === '/change-password' && !session.passwordChange.completed();
   const sessions = location.pathname === '/sessions';
+  const roles = location.pathname === '/roles';
   const permissions = location.pathname === '/permissions';
+  // Retain only the host's outcome state while live Role access is being checked.
+  const refreshingRoles = roles && state.status === 'authenticated'
+    && ['loading', 'stale', 'error'].includes(authority.status);
+  const canReadRoles = evaluateAccess(authority, [{ kind: 'permissions', all: ['READ_ROLES'] }]) === 'allowed';
   const canReadPermissions = evaluateAccess(authority, [{ kind: 'permissions', all: ['READ_PERMISSIONS'] }]) === 'allowed';
   const canReadSessions = evaluateAccess(authority, [{ kind: 'permissions', all: ['READ_OWN_SESSIONS'] }]) === 'allowed';
   const signOut = () => { void session.coordinator.logout(); };
+  const showWorkspace = signedIn || refreshingRoles;
   useEffect(() => {
     if (session.passwordChange.completed()) history.replaceState(null, '', signedIn ? '/' : '/sign-in');
     if (signedIn && location.pathname === '/sign-in') history.replaceState(null, '', '/');
-    if (signedIn && !changing) document.getElementById(sessions ? 'sessions-heading' : 'main-content')?.focus();
-  }, [changing, session, sessions, signedIn]);
+  }, [session, signedIn]);
+  useEffect(() => {
+    if (showWorkspace && !changing) document.getElementById(sessions ? 'sessions-heading' : 'main-content')?.focus();
+  }, [changing, sessions, showWorkspace]);
 
-  if (signedIn) {
+  if (showWorkspace) {
     if (changing) return <AccountShell><PasswordChangePage service={session.passwordChange} schemas={session.schemas} /></AccountShell>;
     if (sessions) return (
       <AccountShell><OwnedSessionsPage service={session.sessions} cache={session.authority} logout={signOut} /></AccountShell>
     );
     return (
-      <Workspace onSignOut={signOut} canReadSessions={canReadSessions} canReadPermissions={canReadPermissions}>
-        {permissions ? <PermissionsPage cache={session.authority} catalog={session.authorityCatalog} /> : undefined}
+      <Workspace onSignOut={signOut} canReadSessions={canReadSessions} canReadRoles={canReadRoles}
+        canReadPermissions={canReadPermissions}>
+        {roles ? <LiveRoles session={session} authority={authority} canRead={canReadRoles} />
+          : permissions ? <PermissionsPage cache={session.authority} catalog={session.authorityCatalog} /> : undefined}
       </Workspace>
     );
   }
