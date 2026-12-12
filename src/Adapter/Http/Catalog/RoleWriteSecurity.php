@@ -49,6 +49,8 @@ final readonly class RoleWriteSecurity implements MiddlewareInterface
         }
 
         $bearer = AccountInput::bearer($request);
+        // Refuse stale credentials before waiting, but only trust the principal resolved under the fence.
+        ($this->resolvePrincipal)($bearer);
         try {
             return $this->roleWriteTransaction->withAdmission(
                 function () use ($bearer, $permissions): AccountPrincipal {

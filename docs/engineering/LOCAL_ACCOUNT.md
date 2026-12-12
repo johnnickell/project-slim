@@ -318,8 +318,9 @@ returned by the catalog, not a sequence computed by the client. No request accep
 request targets only the Permission in its path. A grant requires an existing `ADMIN_SAFE` Permission. A managed
 Role is never editable; a managed Permission definition may still be eligible for assignment by tier.
 
-[Role write admission](../../src/Adapter/Http/Catalog/RoleWriteSecurity.php) takes the account writer fence,
-authenticates the live caller and checks the matched Action's grant once, before input validation. The Action
+[Role write admission](../../src/Adapter/Http/Catalog/RoleWriteSecurity.php) rejects stale authentication before
+waiting for the account writer fence. Once it holds the fence, it resolves the live caller again and checks
+the matched Action's grant once, before input validation. The Action
 uses its Common validation metadata and dispatches directly through the shared command bus.
 [AccessControl handlers](../../config/application/account-custom-roles.php) commit the admitted transaction and
 publish their canonical events for real changes after commit. The [Role store](../../src/Adapter/Persistence/Account/PostgresRoleRepository.php)
@@ -338,8 +339,9 @@ paging, or browser rendering. The command bus hop is indirect, through the regis
 
 ```text
 Browser -> Slim: Origin, matched Role write
+        -> Authenticate the live caller; missing or stale bearer returns 401 here
         -> Begin PostgreSQL transaction and take the account writer fence
-        -> Authenticate the live actor and check the Action's declared grant once
+        -> Resolve the live actor again; check the Action's declared grant once
         -> Validate bounded JSON from Action metadata and map typed intent
         -> Action -> Common command bus -> AccessControl Role handler
              -> Package checks target, eligibility and expected revision

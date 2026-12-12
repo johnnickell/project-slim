@@ -11,6 +11,7 @@ use App\Application\Account\AccountPrincipal;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Fight\Common\Application\Error\Exception\PreconditionFailed;
 use Fight\Common\Application\Error\Exception\StateConflict;
@@ -80,6 +81,58 @@ final class RoleWriteSecurityTest extends TestCase
         yield ['denied'];
         yield ['conflict'];
         yield ['allowed'];
+    }
+
+    /**
+     * Refuses an unauthenticated bearer before waiting for the account writer fence
+     */
+    public function testRejectsUnauthenticatedBearerBeforeWriterFence(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects(self::never())->method('beginTransaction');
+        $connection->expects(self::never())->method('fetchOne');
+        $security = new RoleWriteSecurity(static function (): never {
+            throw new AuthenticationRequired();
+        }, new PostgresRoleWriteTransaction($connection), $connection);
+        $handler = $this->createMock(RequestHandlerInterface::class);
+        $handler->expects(self::never())->method('handle');
+        $this->expectException(AuthenticationRequired::class);
+
+        $security->process(self::request(CreateCustomRoleAction::class), $handler);
+    }
+
+    /**
+     * Refuses a session lost while waiting even if it was live before the writer fence
+     */
+    public function testRejectsSessionLostWhileWaitingForWriterFence(): void
+    {
+        $actor = UserId::generate();
+        $principal = new AccountPrincipal($actor, RefreshSessionId::generate(), [
+            'user_id' => $actor->toString(), 'email' => 'actor@example.test', 'roles' => [], 'permissions' => []
+        ]);
+        $fenced = false;
+        $connection = $this->createMock(Connection::class);
+        $connection->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$fenced): int {
+            if ($sql === 'LOCK TABLE account_write_fence IN EXCLUSIVE MODE') {
+                $fenced = true;
+            }
+
+            return 0;
+        });
+        $connection->expects(self::never())->method('fetchOne');
+        $connection->expects(self::once())->method('rollBack');
+        $security = new RoleWriteSecurity(static function () use ($principal, &$fenced): AccountPrincipal {
+            if ($fenced) {
+                throw new AuthenticationRequired();
+            }
+
+            return $principal;
+        }, new PostgresRoleWriteTransaction($connection), $connection);
+        $handler = $this->createMock(RequestHandlerInterface::class);
+        $handler->expects(self::never())->method('handle');
+        $this->expectException(AuthenticationRequired::class);
+
+        $security->process(self::request(CreateCustomRoleAction::class), $handler);
     }
 
     /**
