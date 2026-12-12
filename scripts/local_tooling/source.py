@@ -109,13 +109,14 @@ def check_acl_batch(batch, safe):
     if result.returncode == 0 and not result.stderr and listing.endswith(b'\n') and b'\\' not in listing:
         rows = [PLAIN_LISTING.fullmatch(line) for line in listing[:-1].split(b'\n')]
         if len(rows) == len(batch) and all(rows):
-            expected = []
+            expected = set()
             for path, kind in batch.items():
                 name = os.fsencode(path)
                 if kind == b'l':
                     name += b' -> ' + os.readlink(os.fsencode(path))
-                expected.append((kind, name))
-            if sorted(row.groups() for row in rows) == sorted(expected):
+                expected.add((kind, name))
+            # Different symlinks can share a combined "name -> target" display.
+            if len(expected) == len(batch) and {row.groups() for row in rows} == expected:
                 return
 
     # A non-clean batch is not evidence about any individual entry.
