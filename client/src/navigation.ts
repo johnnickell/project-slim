@@ -49,8 +49,12 @@ export function useNavigation(accountEnabled: boolean) {
       if (target.hash && (!workspaceAnchor || location.pathname === '/')) return;
 
       event.preventDefault();
-      if (sameAddress(target, new URL(location.href))) return;
-      if (target.pathname === location.pathname && target.search !== location.search) {
+      const current = new URL(location.href);
+      const samePage = target.pathname === current.pathname;
+      // A bare link to the active page leaves the table's URL state alone.
+      if (samePage && !target.search && !target.hash && anchor.getAttribute('aria-current') === 'page') return;
+      if (sameAddress(target, current)) return;
+      if (samePage && target.search !== current.search) {
         setTableRestoration({ invalid: false });
       }
       navigate(target);

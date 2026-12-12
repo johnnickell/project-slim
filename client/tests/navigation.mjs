@@ -15,6 +15,8 @@ try {
   assert.match(shell, /<div id="root"><\/div>/);
   let restorations = 0;
   let signedOut = false;
+  let passwordChanges = 0;
+  let logins = 0;
   const queries = [];
   await page.route(`${origin}/**`, async (route) => {
     const url = new URL(route.request().url());
@@ -25,11 +27,28 @@ try {
       const expiry = Math.floor(Date.now() / 1000) + 900;
       return json({ proof: `${expiry}.${'a'.repeat(64)}`, expires_at: expiry });
     }
-    if (path === '/api/v1/auth/refresh') {
-      restorations++;
-      if (signedOut) return route.fulfill({ headers, status: 401, json: { status: 'fail', data: { message: 'Authentication required.' } } });
+    if (path === '/api/v1/auth/refresh' || path === '/api/v1/auth/login') {
+      if (path.endsWith('/refresh')) {
+        restorations++;
+        if (signedOut) return route.fulfill({ headers, status: 401, json: { status: 'fail', data: { message: 'Authentication required.' } } });
+      } else {
+        logins++;
+        signedOut = false;
+      }
       const now = Math.floor(Date.now() / 1000);
       return json({ access_token: 'synthetic.fixture.token', issued_at: now, expires_at: now + 900 });
+    }
+    if (path === '/api/v1/auth/password/change') {
+      passwordChanges++;
+      signedOut = true;
+      return json({ changed: true });
+    }
+    if (path === '/api/v1/validations/login' || path === '/api/v1/validations/password_change') {
+      const field = (client_field) => ({ client_field, rules: [{ type: 'Required', args: [], message: 'Required', depends_on: [] }] });
+      const name = path.split('/').at(-1);
+      return json({ schema_version: 1, revision: 'a'.repeat(64), form_name: name, fields: name === 'login'
+        ? { email: field('email'), password: field('password') }
+        : { current_password: field('currentPassword'), password: field('password'), password_confirmation: field('passwordConfirmation') } });
     }
     if (path === '/api/v1/auth/logout') {
       signedOut = true;
@@ -42,9 +61,11 @@ try {
     if (path === '/api/v1/me/sessions') return json({ page: 1, per_page: 25, total_pages: 1, total_records: 0, records: [] });
     if (path === '/api/v1/roles') {
       queries.push(url.searchParams);
-      return json({ page: Number(url.searchParams.get('page')), per_page: Number(url.searchParams.get('per_page')),
-        total_pages: 10, total_records: 100, records: [] });
+      const perPage = Number(url.searchParams.get('per_page'));
+      return json({ page: Number(url.searchParams.get('page')), per_page: perPage,
+        total_pages: Math.ceil(250 / perPage), total_records: 250, records: [] });
     }
+    if (path.startsWith('/api/')) return route.abort();
     if (route.request().isNavigationRequest()) return route.fulfill({
       headers: browserPolicy, contentType: 'text/html', body: shell.replace('<div id="root"></div>', '<div id="root" data-account-schema="2"></div>'),
     });
@@ -107,6 +128,21 @@ try {
   const seesPage = (pageNumber) => page.waitForRequest((request) => request.url().includes('/api/v1/roles?')
     && new URL(request.url()).searchParams.get('page') === pageNumber);
   signedOut = false;
+  await page.goto(`${origin}/roles?fixture=keep`);
+  await page.waitForURL((url) => url.searchParams.get('page') === '1');
+  const normalizedAddress = page.url();
+  const normalizedHistory = await page.evaluate(() => history.length);
+  await page.getByRole('complementary').getByRole('link', { name: 'Roles', exact: true }).click();
+  assert.equal(await page.evaluate(() => history.length), normalizedHistory, 'Active Roles added a duplicate history entry');
+  assert.equal(page.url(), normalizedAddress, 'Active Roles changed the normalized URL');
+
+  const nextPage = page.getByRole('button', { name: 'Next page' });
+  await nextPage.waitFor();
+  const tableQuery = seesPage('2');
+  await nextPage.click();
+  await tableQuery;
+  assert.equal(new URL(page.url()).searchParams.get('fixture'), 'keep', 'Table paging dropped an unrelated query option');
+
   const coldQuery = seesPage('2');
   await page.goto(`${origin}/roles?page=2&per_page=25&sort=Name&order=asc&fixture=keep`);
   assert.deepEqual(Object.fromEntries(new URL((await coldQuery).url()).searchParams), {
@@ -139,12 +175,42 @@ try {
   assert.ok(queries.some((query) => query.get('page') === '3' && query.get('per_page') === '50'
     && query.get('sort') === 'ID' && query.get('order') === 'desc'));
 
+  await page.goto(origin);
+  await workspace.waitFor();
+  const passwordDocument = await page.evaluate(() => window.__slimDocument = crypto.randomUUID());
+  const passwordRestorations = restorations;
+  const changeLink = page.getByRole('link', { name: 'Change password', exact: true });
+  await changeLink.click();
+  const currentPassword = page.getByLabel('Current password (required)', { exact: true });
+  await currentPassword.fill('Synthetic example 0001');
+  await page.getByLabel('New password (required)', { exact: true }).fill('Synthetic example 0002');
+  await page.getByLabel('Confirm new password (required)', { exact: true }).fill('Synthetic example 0002');
+  await page.getByRole('button', { name: 'Change password and sign out' }).click();
+  await page.waitForURL(`${origin}/sign-in`);
+  await login.waitFor();
+  await page.getByText('Password changed. Sign in with your new password.', { exact: true }).waitFor();
+  assert.equal(passwordChanges, 1);
+  await page.goBack();
+  await login.waitFor();
+  await page.goForward();
+  await login.waitFor();
+  assert.equal(restorations, passwordRestorations, 'History tried to restore the retired password-change session');
+  await page.getByLabel('Email (required)', { exact: true }).fill('runner@example.test');
+  await page.getByLabel('Password (required)', { exact: true }).fill('Synthetic example 0002');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await workspace.waitFor();
+  await changeLink.click();
+  await currentPassword.waitFor();
+  assert.equal(logins, 1);
+  assert.equal(restorations, passwordRestorations, 'Fresh sign-in and form reopening created another session owner');
+  assert.equal(await page.evaluate(() => window.__slimDocument), passwordDocument);
+
   const script = page.waitForResponse((response) => response.ok() && /\/build\/assets\/[^/]+\.js$/.test(response.url()));
   const stylesheet = page.waitForResponse((response) => response.ok() && /\/build\/assets\/[^/]+\.css$/.test(response.url()));
   await page.goto(`${origin}/nested/missing-page`);
   await Promise.all([script, stylesheet]);
   await page.getByRole('heading', { name: /not found/i }).waitFor();
-  console.log('Navigation passed: same document and session, retirement, table query history/reload, React not-found.');
+  console.log('Navigation passed: one document and session owner, sign-out and password-change retirement, fresh form reopening, active Roles history, table query retention and restoration, React not-found.');
 } finally {
   await browser.close();
 }

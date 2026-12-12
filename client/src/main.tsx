@@ -268,7 +268,8 @@ function SignedInWorkspace({ session, url, tableRestoration }: {
   const state = useSyncExternalStore(session.coordinator.subscribe, session.coordinator.getSnapshot);
   const signedIn = authority.status === 'authenticated' && state.status === 'authenticated';
   const { pathname, hash } = url;
-  const changing = pathname === '/change-password' && !session.passwordChange.completed();
+  const changing = pathname === '/change-password';
+  const passwordChanged = !signedIn && session.passwordChange.completed();
   const sessions = pathname === '/sessions';
   const roles = pathname === '/roles';
   const permissions = pathname === '/permissions';
@@ -281,11 +282,13 @@ function SignedInWorkspace({ session, url, tableRestoration }: {
   const signOut = () => { void session.coordinator.logout(); };
   const showWorkspace = signedIn || refreshingRoles;
   useEffect(() => {
-    if (pathname === '/change-password' && session.passwordChange.completed()) {
-      navigate(new URL(signedIn ? '/' : '/sign-in', url), true);
+    if (signedIn) {
+      session.passwordChange.clearCompletion();
+      if (pathname === '/sign-in') navigate(new URL('/', url), true);
+    } else if (changing && passwordChanged) {
+      navigate(new URL('/sign-in', url), true);
     }
-    if (signedIn && pathname === '/sign-in') navigate(new URL('/', url), true);
-  }, [session, signedIn, pathname, url]);
+  }, [session, signedIn, changing, passwordChanged, pathname, url]);
   useEffect(() => {
     if (!showWorkspace || changing) return;
     const section = pathname === '/' && ['#overview', '#local-workflow'].includes(hash)
@@ -310,7 +313,7 @@ function SignedInWorkspace({ session, url, tableRestoration }: {
 
   return (
     <AccountShell>
-      {session.passwordChange.completed() && <p role="status">Password changed. Sign in with your new password.</p>}
+      {passwordChanged && <p role="status">Password changed. Sign in with your new password.</p>}
       {state.signOutUnconfirmed && <p role="alert">Local access was cleared. Server sign-out could not be confirmed.</p>}
       {state.status === 'unknown' || state.status === 'restoring' || state.status === 'conflict'
         ? <p role="status">Checking this browser’s session…</p>
