@@ -10,12 +10,9 @@ use App\Adapter\Http\Account\AccountInput;
 use App\Adapter\Http\Account\AccountTransport;
 use App\Adapter\Http\Account\BrowserCsrf;
 use App\Adapter\Http\Account\SameOriginAccount;
-use App\Adapter\Http\IndexAction;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
-use Fight\Common\Application\Error\Exception\ResourceNotFound;
-use org\bovigo\vfs\vfsStream;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
@@ -91,42 +88,6 @@ final class AccountRequestTest extends TestCase
     }
 
     /**
-     * Presents the shell with account boot enabled only on trusted transport
-     */
-    public function testAccountShellIsScopedToPreparedTransport(): void
-    {
-        $shell = '<div id="root"></div>';
-        $root = vfsStream::setup('web', 0700, ['index.html' => $shell]);
-        $transport = new AccountTransport(static fn (): string => self::ORIGIN, static fn (): array => []);
-        $action = new IndexAction($root->url().'/index.html', $transport);
-        $factory = new ServerRequestFactory();
-        $public = $action->handle($factory->createServerRequest('GET', '/'), new Response());
-        $account = $action->handle(
-            $factory->createServerRequest('GET', '/sign-in', ['HTTPS' => 'on'])->withHeader('Host', 'preview.example.test'),
-            new Response()
-        );
-
-        self::assertSame($shell, (string) $public->getBody());
-        self::assertSame('no-cache', $public->getHeaderLine('Cache-Control'));
-        self::assertSame('<div id="root" data-account-schema="2"></div>', (string) $account->getBody());
-        self::assertSame('no-store', $account->getHeaderLine('Cache-Control'));
-    }
-
-    /**
-     * Reports readiness without a frontend build
-     */
-    public function testUnbuiltShellFallsBackToPlainReadiness(): void
-    {
-        $root = vfsStream::setup('web');
-        $request = new ServerRequestFactory()->createServerRequest('GET', '/');
-        $response = new IndexAction($root->url().'/missing.html')->handle($request, new Response());
-
-        self::assertSame('Fight Slim starter is ready.', (string) $response->getBody());
-        self::assertSame('text/plain; charset=UTF-8', $response->getHeaderLine('Content-Type'));
-        self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
-    }
-
-    /**
      * Leaves non-account requests untouched by the account-only origin check
      */
     public function testOriginCheckDoesNotInterceptPublicRoutes(): void
@@ -137,17 +98,6 @@ final class AccountRequestTest extends TestCase
             ->with(self::identicalTo($request))->willReturn(new Response(204));
 
         self::assertSame(204, new SameOriginAccount()->process($request, $handler)->getStatusCode());
-    }
-
-    /**
-     * Hides the account shell before any filesystem read on an unprepared origin
-     */
-    public function testAccountPageRequiresPreparedTransport(): void
-    {
-        $request = new ServerRequestFactory()->createServerRequest('GET', '/sign-in');
-        $this->expectException(ResourceNotFound::class);
-
-        new IndexAction('unused-build-path')->handle($request, new Response());
     }
 
     /**

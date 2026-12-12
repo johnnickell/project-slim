@@ -16,13 +16,20 @@ mail uses private file capture; invitations use their configured provider. An is
 selects its own disposable resources. See the [account setup, runtime diagram and API contract](docs/engineering/LOCAL_ACCOUNT.md).
 
 ```text
-Build: web image's npm -> client/ (Slim source + public package lock) -> public/build/ (generated)
-1. Browser GET / -> Slim router -> IndexAction reads public/build/index.html and returns HTML
-2. Browser GET /build/assets/... -> web serves the generated assets -> React renders the workspace
+Build: web image's npm -> Vite -> public/build/ (JavaScript, CSS and asset manifest)
+1. Browser GET / or eligible unmatched GET -> Slim routing -> HomeAction reads the manifest
+2. HomeResponder -> Fight Common TemplateEngine -> Slim index HTML with root-relative asset URLs
+3. Browser -> generated assets -> React selects the page; ordinary links and history keep the account owner mounted
 ```
 
-The arrows show build and request order. [The Slim route](config/routes/02-web.php),
-[the HTTP Action](src/Adapter/Http/IndexAction.php) and [Vite's output settings](client/vite.config.ts) define this
-flow. There is no frontend service or catch-all route. The prepared HTTPS origin also serves the same shell at
-`/activate`, `/sign-in`, `/reset-password`, `/reset-password/complete`, `/change-password`, `/sessions`, `/roles` and `/permissions`, and admits
-requests to its versioned account API.
+The arrows show build and request order. The [root route](config/routes/02-web.php) returns plain readiness before
+there is a build. For other paths, the [routing middleware](config/middleware.php) tries the shell only after Slim
+finds no route for a GET. [HomeAction](src/Adapter/Http/Action/Web/HomeAction.php) requires the prepared HTTPS
+origin and an explicit HTML preference, and excludes API, MCP, asset and operational paths. Those paths, wrong
+methods and requests that prefer JSON keep Slim's existing safe error behavior. There is no frontend service or
+server-side list of React pages.
+
+[HomeResponder](src/Adapter/Http/Responder/Web/HomeResponder.php) renders the [index](templates/index.html.twig)
+from [Vite's manifest](client/vite.config.ts). [Slim's React host](client/src/main.tsx) renders unknown pages as
+not found, keeps the active account owner through in-page navigation, and leaves activation and reset-completion
+entry links as full document loads for one-time credential intake.
