@@ -45,9 +45,12 @@ final class AccountBoundaryTest extends TestCase
     public function testShellHeadersDoNotSpillIntoOtherRoutes(): void
     {
         $handler = $this->createStub(RequestHandlerInterface::class);
-        $handler->method('handle')->willReturn(new Response(200));
+        $handler->method('handle')->willReturnOnConsecutiveCalls(
+            new Response(200)->withHeader('Content-Type', 'text/html; charset=UTF-8'),
+            new Response(404)->withHeader('Content-Type', 'application/json')
+        );
         $boundary = $this->boundary();
-        $shell = $boundary->process($this->request('GET', '/activate'), $handler);
+        $shell = $boundary->process($this->request('GET', '/nested/page'), $handler);
         $other = $boundary->process($this->request('GET', '/api/v10/other'), $handler);
 
         self::assertSame('no-referrer', $shell->getHeaderLine('Referrer-Policy'));

@@ -4,10 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Project Slim</title>
+    {% for stylesheet in styles %}
+    <link rel="stylesheet" href="/build/{{ stylesheet }}" />
+    {% endfor %}
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"{% if accountEnabled %} data-account-schema="2"{% endif %}></div>
     <noscript>Project Slim needs JavaScript to show the workspace.</noscript>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/build/{{ script }}"></script>
   </body>
 </html>

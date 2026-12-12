@@ -197,8 +197,10 @@ browser history. Reset completion uses the corresponding public `captureReset`/`
 `/reset-password/complete` and also removes later fragments without reactivating the form. The server never
 receives the mail fragment in a navigation request. Loopback HTTP readiness does
 not load account settings. If account transport admission rejects the configured settings or database, the HTTPS
-root stays public; `/activate`, `/sign-in`, `/sessions`, `/roles`, `/permissions` and the password pages return `404`. The account API returns a safe,
-no-store `403`.
+root stays public and non-root browser pages return `404`. The account API returns a safe, no-store `403`.
+On a prepared origin, eligible HTML page requests share one shell. React chooses the view or shows a not-found
+page; unmatched requests that prefer JSON still return JSend `404`. Internal page navigation does not recreate the
+account session owner. Activation and reset-completion entry links still load a new document for credential intake.
 
 Account transport checks that the configured database opens with the required schema. This only proves readiness
 at the time of that check, not successful authentication. Operations never fall back to another store. The HTTPS

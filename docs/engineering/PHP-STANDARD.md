@@ -118,8 +118,9 @@ explicit private readonly properties), or treat renaming parameters as a separat
   promoted fields consumed by account authorization and response code. Plan moves and visibility changes with
   callers, autoloading and public use checked first. There is no owned `src/Domain/` to assess for aggregate layout.
   Do not add a forwarding layer or invent a Slim aggregate to satisfy the layout.
-- **Coverage review:** For `src/Adapter/Http/IndexAction.php`, compare the `summary.json` result with
-  [`AccountRequestTest`](../../tests/Unit/Adapter/Http/AccountRequestTest.php). The tests check public vs. account
+- **Coverage review:** For the [Home Action](../../src/Adapter/Http/Action/Web/HomeAction.php) and
+  [Home Responder](../../src/Adapter/Http/Responder/Web/HomeResponder.php), compare the `summary.json` result with
+  [`HomeActionTest`](../../tests/Unit/Adapter/Http/Action/Web/HomeActionTest.php). The tests check public vs. account
   shell output, a missing bundle and unprepared transport. Line hits do not prove that every branch has a meaningful
   assertion. Address any missing outcome tests and per-class enforcement separately; do not count other suites as Unit.
 - **Unit layout gap:** `InviteFirstAdmin` has outcome tests under `tests/Unit/Adapter/Persistence/` rather than

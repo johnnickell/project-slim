@@ -10,6 +10,7 @@ import {
   BrandLink,
   BrandProvider,
   ContentPanel,
+  NotFoundPage,
   PageHeading,
   PresentationIcon,
   ThemePreferenceStore,
@@ -21,6 +22,7 @@ import '@fight-systems/react-foundation/styles.css';
 import fightMarkDark from './fight-mark-one-color-dark.svg?no-inline';
 import fightMarkLight from './fight-mark-one-color-light.svg?no-inline';
 import './workspace.css';
+import { navigate, useNavigation, usesAccountSession } from './navigation';
 
 const accountEnabled = document.getElementById('root')?.dataset.accountSchema === '2';
 const activation = accountEnabled && location.pathname === '/activate';
@@ -46,7 +48,7 @@ const credential = activation ? takeActivation(window) : undefined;
 const runtime = { schemaVersion: 2, apiBasePath: '/api/v1' } satisfies ApiConfiguration;
 const accountLinks: ResolveAccountLink = (destination) =>
   destination === 'home' || destination === 'account' ? { href: '/', requirements: [] }
-    : destination === 'signIn' ? { href: '/sign-in', requirements: [] }
+    : destination === 'signIn' ? { href: '/sign-in', requirements: [{ kind: 'public' }] }
     : destination === 'requestReset' ? { href: '/reset-password', requirements: [] } : null;
 const theme = new ThemePreferenceStore(browserThemeEnvironment());
 const compactViewport = '(max-width: 860px)';
@@ -55,8 +57,9 @@ const destinations = [
   { id: 'local-workflow', label: 'Local workflow', icon: 'details' },
 ] satisfies { id: string; label: string; icon: PresentationIconName }[];
 
-function WorkspaceLinks({ current, canReadRoles, canReadPermissions, onNavigate }: {
+function WorkspaceLinks({ current, pathname, canReadRoles, canReadPermissions, onNavigate }: {
   current: string;
+  pathname: string;
   canReadRoles?: boolean;
   canReadPermissions?: boolean;
   onNavigate?: () => void;
@@ -68,7 +71,7 @@ function WorkspaceLinks({ current, canReadRoles, canReadPermissions, onNavigate 
         <ul>
           {destinations.map(({ id, label, icon }) => (
             <li key={id}>
-              <a href={`${location.pathname === '/' ? '' : '/'}#${id}`}
+              <a href={`${pathname === '/' ? '' : '/'}#${id}`}
                 aria-current={current === id ? 'location' : undefined} onClick={onNavigate}>
                 <PresentationIcon name={icon} /> {label}
               </a>
@@ -90,13 +93,8 @@ function WorkspaceLinks({ current, canReadRoles, canReadPermissions, onNavigate 
   );
 }
 
-function currentDestination() {
-  if (location.pathname === '/roles') return 'roles';
-  if (location.pathname === '/permissions') return 'permissions';
-  return location.hash === '#local-workflow' ? 'local-workflow' : 'overview';
-}
-
-function Workspace({ onSignOut, canReadSessions, canReadRoles, canReadPermissions, children }: {
+function Workspace({ url, onSignOut, canReadSessions, canReadRoles, canReadPermissions, children }: {
+  url: URL;
   onSignOut?: () => void;
   canReadSessions?: boolean;
   canReadRoles?: boolean;
@@ -108,7 +106,9 @@ function Workspace({ onSignOut, canReadSessions, canReadRoles, canReadPermission
     name: 'Project Slim',
     logo: { src: effective === 'dark' ? fightMarkDark : fightMarkLight, alt: 'Fight logo' },
   };
-  const [current, setCurrent] = useState(currentDestination);
+  const current = url.pathname === '/roles' ? 'roles'
+    : url.pathname === '/permissions' ? 'permissions'
+      : url.hash === '#local-workflow' ? 'local-workflow' : 'overview';
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -117,7 +117,6 @@ function Workspace({ onSignOut, canReadSessions, canReadRoles, canReadPermission
 
   useEffect(() => {
     const viewport = matchMedia(compactViewport);
-    const syncDestination = () => setCurrent(currentDestination());
     const moveFocus = () => {
       if (viewport.matches && wideRail.current?.contains(document.activeElement)) {
         menuButton.current?.focus();
@@ -129,12 +128,8 @@ function Workspace({ onSignOut, canReadSessions, canReadRoles, canReadPermission
         target?.focus();
       }
     };
-    window.addEventListener('hashchange', syncDestination);
     viewport.addEventListener('change', moveFocus);
-    return () => {
-      window.removeEventListener('hashchange', syncDestination);
-      viewport.removeEventListener('change', moveFocus);
-    };
+    return () => viewport.removeEventListener('change', moveFocus);
   }, []);
 
   const closeDrawer = () => drawer.current?.close();
@@ -144,7 +139,7 @@ function Workspace({ onSignOut, canReadSessions, canReadRoles, canReadPermission
       <a className="skip-link" href="#main-content">Skip to content</a>
       <aside className="desktop-rail" ref={wideRail}>
         <BrandLink brand={brand} href="/" />
-        <WorkspaceLinks current={current} canReadRoles={canReadRoles} canReadPermissions={canReadPermissions} />
+        <WorkspaceLinks current={current} pathname={url.pathname} canReadRoles={canReadRoles} canReadPermissions={canReadPermissions} />
       </aside>
       <dialog id="navigation-drawer" className="navigation-drawer" ref={drawer} aria-label="Application navigation"
         onClose={() => setDrawerOpen(false)}>
@@ -154,8 +149,8 @@ function Workspace({ onSignOut, canReadSessions, canReadRoles, canReadPermission
             <PresentationIcon name="collapse" />
           </button>
         </div>
-        <WorkspaceLinks current={current} canReadRoles={canReadRoles} canReadPermissions={canReadPermissions}
-          onNavigate={closeDrawer} />
+        <WorkspaceLinks current={current} pathname={url.pathname} canReadRoles={canReadRoles}
+          canReadPermissions={canReadPermissions} onNavigate={closeDrawer} />
       </dialog>
       <div className="workspace-body">
         <header className="workspace-toolbar">
@@ -218,8 +213,10 @@ function AccountShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function LiveRoles({ session, authority, canRead }: {
-  session: AccountSession; authority: AuthorityState; canRead: boolean;
+type TableRestoration = { invalid: boolean } | undefined;
+
+function LiveRoles({ session, authority, canRead, tableRestoration }: {
+  session: AccountSession; authority: AuthorityState; canRead: boolean; tableRestoration: TableRestoration;
 }) {
   const activeApply = useRef<(() => boolean) | undefined>(undefined);
   const [applying, setApplying] = useState<(() => boolean) | undefined>(undefined);
@@ -248,7 +245,7 @@ function LiveRoles({ session, authority, canRead }: {
   }
 
   return <RolesPage cache={session.authority} catalog={session.authorityCatalog} mutations={session.customRoles}
-    notice={notice} applyPending={applyPending}
+    notice={notice} applyPending={applyPending} locationRestoration={tableRestoration}
     onOutcome={(notice) => setOutcome({ notice, actorId, membership: false,
       current: session.authority.captureAuthenticationContext() })}
     beginPermissionApply={(current) => {
@@ -264,14 +261,18 @@ function LiveRoles({ session, authority, canRead }: {
     }} />;
 }
 
-function SignedInWorkspace({ session }: { session: AccountSession }) {
+function SignedInWorkspace({ session, url, tableRestoration }: {
+  session: AccountSession; url: URL; tableRestoration: TableRestoration;
+}) {
   const authority = useAuthority(session.authority);
   const state = useSyncExternalStore(session.coordinator.subscribe, session.coordinator.getSnapshot);
   const signedIn = authority.status === 'authenticated' && state.status === 'authenticated';
-  const changing = location.pathname === '/change-password' && !session.passwordChange.completed();
-  const sessions = location.pathname === '/sessions';
-  const roles = location.pathname === '/roles';
-  const permissions = location.pathname === '/permissions';
+  const { pathname, hash } = url;
+  const changing = pathname === '/change-password';
+  const passwordChanged = !signedIn && session.passwordChange.completed();
+  const sessions = pathname === '/sessions';
+  const roles = pathname === '/roles';
+  const permissions = pathname === '/permissions';
   // Retain only the host's outcome state while live Role access is being checked.
   const refreshingRoles = roles && state.status === 'authenticated'
     && ['loading', 'stale', 'error'].includes(authority.status);
@@ -281,12 +282,19 @@ function SignedInWorkspace({ session }: { session: AccountSession }) {
   const signOut = () => { void session.coordinator.logout(); };
   const showWorkspace = signedIn || refreshingRoles;
   useEffect(() => {
-    if (session.passwordChange.completed()) history.replaceState(null, '', signedIn ? '/' : '/sign-in');
-    if (signedIn && location.pathname === '/sign-in') history.replaceState(null, '', '/');
-  }, [session, signedIn]);
+    if (signedIn) {
+      session.passwordChange.clearCompletion();
+      if (pathname === '/sign-in') navigate(new URL('/', url), true);
+    } else if (changing && passwordChanged) {
+      navigate(new URL('/sign-in', url), true);
+    }
+  }, [session, signedIn, changing, passwordChanged, pathname, url]);
   useEffect(() => {
-    if (showWorkspace && !changing) document.getElementById(sessions ? 'sessions-heading' : 'main-content')?.focus();
-  }, [changing, sessions, showWorkspace]);
+    if (!showWorkspace || changing) return;
+    const section = pathname === '/' && ['#overview', '#local-workflow'].includes(hash)
+      ? document.getElementById(hash.slice(1)) : null;
+    (section ?? document.getElementById(sessions ? 'sessions-heading' : 'main-content'))?.focus();
+  }, [changing, sessions, showWorkspace, pathname, hash]);
 
   if (showWorkspace) {
     if (changing) return <AccountShell><PasswordChangePage service={session.passwordChange} schemas={session.schemas} /></AccountShell>;
@@ -294,17 +302,18 @@ function SignedInWorkspace({ session }: { session: AccountSession }) {
       <AccountShell><OwnedSessionsPage service={session.sessions} cache={session.authority} logout={signOut} /></AccountShell>
     );
     return (
-      <Workspace onSignOut={signOut} canReadSessions={canReadSessions} canReadRoles={canReadRoles}
+      <Workspace url={url} onSignOut={signOut} canReadSessions={canReadSessions} canReadRoles={canReadRoles}
         canReadPermissions={canReadPermissions}>
-        {roles ? <LiveRoles session={session} authority={authority} canRead={canReadRoles} />
-          : permissions ? <PermissionsPage cache={session.authority} catalog={session.authorityCatalog} /> : undefined}
+        {roles ? <LiveRoles session={session} authority={authority} canRead={canReadRoles} tableRestoration={tableRestoration} />
+          : permissions ? <PermissionsPage cache={session.authority} catalog={session.authorityCatalog}
+            locationRestoration={tableRestoration} /> : undefined}
       </Workspace>
     );
   }
 
   return (
     <AccountShell>
-      {session.passwordChange.completed() && <p role="status">Password changed. Sign in with your new password.</p>}
+      {passwordChanged && <p role="status">Password changed. Sign in with your new password.</p>}
       {state.signOutUnconfirmed && <p role="alert">Local access was cleared. Server sign-out could not be confirmed.</p>}
       {state.status === 'unknown' || state.status === 'restoring' || state.status === 'conflict'
         ? <p role="status">Checking this browser’s session…</p>
@@ -315,21 +324,33 @@ function SignedInWorkspace({ session }: { session: AccountSession }) {
   );
 }
 
-function AccountWorkspace() {
+function AccountWorkspace({ url, tableRestoration }: { url: URL; tableRestoration: TableRestoration }) {
   const { session, retired } = useAccountSession(() => createAccountSession(runtime, () => ({
     clear() {},
     dispose() {},
   })));
-  if (session) return <SignedInWorkspace session={session} />;
+  if (!usesAccountSession(url.pathname)) return null;
+  if (session) return <SignedInWorkspace session={session} url={url} tableRestoration={tableRestoration} />;
   return <AccountShell><p role="status">{retired ? 'Reload this page to sign in again.' : 'Preparing sign in…'}</p></AccountShell>;
 }
 
-createRoot(document.getElementById('root')!).render(!accountEnabled
-  ? <Workspace />
-  : activation
-    ? <AccountShell><ActivationJourney runtime={runtime} credential={credential} /></AccountShell>
-    : resetCompletion
-      ? <AccountShell><ResetCompletionJourney runtime={runtime} credential={resetCredential} /></AccountShell>
-      : location.pathname === '/reset-password'
-        ? <AccountShell><ResetRequestJourney runtime={runtime} /></AccountShell>
-        : <AccountWorkspace />);
+function Application() {
+  const { url, tableRestoration } = useNavigation(accountEnabled);
+  const sessionPage = accountEnabled && usesAccountSession(url.pathname);
+  const [ownsSession, setOwnsSession] = useState(sessionPage);
+  // Public entry pages do not restore a session, but must not remount an owner already in use.
+  if (sessionPage && !ownsSession) setOwnsSession(true);
+  if (!accountEnabled) return <Workspace url={url} />;
+
+  return <>
+    {ownsSession && <AccountWorkspace url={url} tableRestoration={tableRestoration} />}
+    {!sessionPage && <AccountShell>{url.pathname === '/reset-password'
+      ? <ResetRequestJourney runtime={runtime} /> : <NotFoundPage />}</AccountShell>}
+  </>;
+}
+
+createRoot(document.getElementById('root')!).render(activation
+  ? <AccountShell><ActivationJourney runtime={runtime} credential={credential} /></AccountShell>
+  : resetCompletion
+    ? <AccountShell><ResetCompletionJourney runtime={runtime} credential={resetCredential} /></AccountShell>
+    : <Application />);
