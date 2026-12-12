@@ -223,6 +223,7 @@ preserved as historical narrative, not a second status authority.
 | — | [TASK-00022 — Publish authorized catalog reads and the Permissions page](../tasks/00022-TASK.md) | [TICKET-00017](00017-TICKET.md) | done | [TASK-00019](../tasks/00019-TASK.md) | — | live |
 | — | [TASK-00023 — Manage custom Roles and their Permissions](../tasks/00023-TASK.md) | [TICKET-00017](00017-TICKET.md) | done | [TASK-00022](../tasks/00022-TASK.md) | — | live |
 | — | [TASK-00029 — Build the branded Project Slim application shell](../tasks/00029-TASK.md) | [TICKET-00016](00016-TICKET.md) | done | — | — | live |
+| — | [TASK-00051 — Batch macOS worktree cleanup checks](../tasks/00051-TASK.md) | Standalone bug | done | — | — | live |
 <!-- planning:closed:end -->
 
 ### Historical outcome inventory before TASK-00002
