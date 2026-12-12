@@ -84,7 +84,9 @@ final class AccountAuthenticationTest extends PostgresTestCase
         $public = $app->handle($factory->createServerRequest('GET', $base.'/', $https));
         self::assertSame(200, $public->getStatusCode());
         self::assertSame('Fight Slim starter is ready.', (string) $public->getBody());
-        $page = $app->handle($factory->createServerRequest('GET', $base.'/sign-in', $https));
+        $pageRequest = $factory->createServerRequest('GET', $base.'/sign-in', $https)
+            ->withHeader('Accept', 'text/html');
+        $page = $app->handle($pageRequest);
         self::assertSame(404, $page->getStatusCode());
         self::assertStringNotContainsString('invalid-settings.example.test', (string) $page->getBody());
         $api = $app->handle($factory->createServerRequest('GET', $base.'/api/v1/auth/csrf', $https));

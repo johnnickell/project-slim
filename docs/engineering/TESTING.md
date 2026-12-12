@@ -68,7 +68,7 @@ TASK-00008's initial verified source denominator is 10 executable Adapter lines:
 | `src/Adapter/Http/SlimHttpExceptionMiddleware.php` | 8/8 | 8/8 | 1/8 | 8/8 |
 | Total | 10/10 | 8/10 | 1/10 | 10/10 |
 
-Unit gaps are IndexAction's response-write and return lines (currently 22 and 24), intentionally protected through
+At that revision, Unit gaps were IndexAction's response-write and return lines (22 and 24), protected through
 the real root HTTP interaction.
 Integration's single line is middleware construction during application boot, not proof of its HTTP behavior.
 Functional hits do not prove every branch: the unit status-boundary cases additionally protect the middleware's
