@@ -15,14 +15,14 @@ use Fight\Common\Domain\Repository\ResultSet;
 use LogicException;
 
 /**
- * Class PostgresRolePermissions
+ * Class PostgresPermissionRepository
  *
  * Resolves authoritative definitions for package membership commands, not definition writes.
  */
-final readonly class PostgresRolePermissions implements PermissionRepository
+final readonly class PostgresPermissionRepository implements PermissionRepository
 {
     /**
-     * Constructs PostgresRolePermissions
+     * Constructs PostgresPermissionRepository
      */
     public function __construct(private Connection $connection)
     {

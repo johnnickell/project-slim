@@ -8,12 +8,12 @@ use App\Adapter\Http\Account\AccountActionSecurity;
 use App\Adapter\Http\Account\AccountInput;
 use App\Adapter\Http\Attribute\OpenApiOperation;
 use App\Adapter\Http\Attribute\RequiresPermission;
-use App\Adapter\Persistence\Account\CurrentRoleWriteAuthority;
 use Fight\AccessControl\Domain\AccessControl\Role\Command\RenameCustomRole;
-use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
-use Fight\Common\Application\Messaging\Query\QueryBus;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
+use Fight\Common\Application\Attribute\Validation;
+use Fight\Common\Application\Messaging\Command\CommandBus;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -27,19 +27,20 @@ final readonly class RenameCustomRoleAction
      * Constructs RenameCustomRoleAction
      */
     public function __construct(
-        private CurrentRoleWriteAuthority $writes,
-        private QueryBus $queryBus,
-        private CatalogResponder $response
+        private CommandBus $commandBus,
+        private RoleRepository $roleRepository,
+        private CatalogResponder $catalogResponder
     ) {
     }
 
     /**
-     * Renames the exact displayed revision and returns the current safe Role after commit
+     * Renames the exact displayed revision and returns the committed safe Role
      */
     #[OpenApiOperation('account_role_rename', 'Rename at the displayed Role revision.', CatalogResponder::class, [
         'name'              => OpenApiOperation::ROLE_NAME,
         'expected_revision' => OpenApiOperation::ROLE_REVISION
     ], ['roleId'])]
+    #[Validation(rules: [CatalogInput::NAME_RULE, CatalogInput::REVISION_RULE])]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         /** @var array{name: string, expected_revision: string} $input */
@@ -52,12 +53,16 @@ final readonly class RenameCustomRoleAction
             CatalogInput::roleRevision($input['expected_revision'])
         );
 
-        $this->writes->dispatch($command, AccountInput::bearer($request));
+        $revision = $command->getExpectedRevision();
+        $role = RoleWritePredecessor::read($this->roleRepository, $id, $revision);
+        $this->commandBus->execute($command);
 
-        // This is the safe response to the admitted write, not independent catalog read admission.
-        /** @var RoleView $role */
-        $role = $this->queryBus->fetch(new GetRoleById($id));
-
-        return $this->response->respond($role);
+        return $this->catalogResponder->respond(new RoleView(
+            $id,
+            $command->getName(),
+            $role->isManaged(),
+            $role->getPermissionIds(),
+            $role->getName()->equals($command->getName()) ? $revision : $revision->next()
+        ));
     }
 }

@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Adapter\Http\Account\AccountActionSecurity;
-use App\Adapter\Http\Account\AccountForm;
 use App\Adapter\Http\Account\AccountInput;
 use App\Adapter\Http\Catalog\CreateCustomRoleAction;
 use App\Adapter\Http\Catalog\GetPermissionAction;
@@ -15,6 +14,7 @@ use App\Adapter\Http\Catalog\ListRolesAction;
 use App\Adapter\Http\Catalog\RemoveCustomRoleAction;
 use App\Adapter\Http\Catalog\RenameCustomRoleAction;
 use App\Adapter\Http\Catalog\RevokeRolePermissionAction;
+use App\Adapter\Http\Catalog\RoleWriteSecurity;
 use Slim\App;
 
 /** @var App $app */
@@ -31,16 +31,16 @@ $app->get('/api/v1/permissions/{permissionId}', GetPermissionAction::class.':han
 
 $app->post('/api/v1/roles', CreateCustomRoleAction::class.':handle')
     ->setName('api.v1.roles.create')
-    ->add(new AccountInput(AccountForm::CREATE_ROLE))->add(AccountActionSecurity::class);
+    ->add(new AccountInput())->add(RoleWriteSecurity::class);
 $app->patch('/api/v1/roles/{roleId}', RenameCustomRoleAction::class.':handle')
     ->setName('api.v1.roles.rename')
-    ->add(new AccountInput(AccountForm::RENAME_ROLE))->add(AccountActionSecurity::class);
+    ->add(new AccountInput())->add(RoleWriteSecurity::class);
 $app->delete('/api/v1/roles/{roleId}', RemoveCustomRoleAction::class.':handle')
     ->setName('api.v1.roles.remove')
-    ->add(new AccountInput(AccountForm::CONFIRMED_ROLE_REVISION))->add(AccountActionSecurity::class);
+    ->add(new AccountInput())->add(RoleWriteSecurity::class);
 $app->put('/api/v1/roles/{roleId}/permissions/{permissionId}', GrantRolePermissionAction::class.':handle')
     ->setName('api.v1.roles.permissions.grant')
-    ->add(new AccountInput(AccountForm::CONFIRMED_ROLE_REVISION))->add(AccountActionSecurity::class);
+    ->add(new AccountInput())->add(RoleWriteSecurity::class);
 $app->delete('/api/v1/roles/{roleId}/permissions/{permissionId}', RevokeRolePermissionAction::class.':handle')
     ->setName('api.v1.roles.permissions.revoke')
-    ->add(new AccountInput(AccountForm::CONFIRMED_ROLE_REVISION))->add(AccountActionSecurity::class);
+    ->add(new AccountInput())->add(RoleWriteSecurity::class);

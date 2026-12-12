@@ -11,12 +11,12 @@ use LogicException;
 use RuntimeException;
 
 /**
- * Class PostgresRoleAudit
+ * Class PostgresAuditEvidenceRepository
  */
-final readonly class PostgresRoleAudit implements AuditEvidenceRepository
+final readonly class PostgresAuditEvidenceRepository implements AuditEvidenceRepository
 {
     /**
-     * Constructs PostgresRoleAudit
+     * Constructs PostgresAuditEvidenceRepository
      */
     public function __construct(private Connection $connection)
     {

@@ -9,9 +9,10 @@ use App\Adapter\Http\Account\AccountInput;
 use App\Adapter\Http\Account\AccountResponder;
 use App\Adapter\Http\Attribute\OpenApiOperation;
 use App\Adapter\Http\Attribute\RequiresPermission;
-use App\Adapter\Persistence\Account\CurrentRoleWriteAuthority;
 use Fight\AccessControl\Domain\AccessControl\Role\Command\CreateCustomRole;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
+use Fight\Common\Application\Attribute\Validation;
+use Fight\Common\Application\Messaging\Command\CommandBus;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -24,7 +25,7 @@ final readonly class CreateCustomRoleAction
     /**
      * Constructs CreateCustomRoleAction
      */
-    public function __construct(private CurrentRoleWriteAuthority $writes, private AccountResponder $response)
+    public function __construct(private CommandBus $commandBus, private AccountResponder $accountResponder)
     {
     }
 
@@ -34,6 +35,7 @@ final readonly class CreateCustomRoleAction
     #[OpenApiOperation('account_role_create', 'Create a custom Role.', AccountResponder::class, [
         'name' => OpenApiOperation::ROLE_NAME
     ])]
+    #[Validation(rules: [CatalogInput::NAME_RULE])]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         /** @var array{name: string} $input */
@@ -45,8 +47,8 @@ final readonly class CreateCustomRoleAction
             CatalogInput::roleName($input['name'])
         );
 
-        $this->writes->dispatch($command, AccountInput::bearer($request));
+        $this->commandBus->execute($command);
 
-        return $this->response->respond(['role_id' => $id->toString()], 201);
+        return $this->accountResponder->respond(['role_id' => $id->toString()], 201);
     }
 }

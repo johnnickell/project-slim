@@ -20,14 +20,14 @@ use Fight\Common\Domain\Repository\ResultSet;
 use LogicException;
 
 /**
- * Class PostgresCustomRoles
+ * Class PostgresRoleRepository
  *
  * Persists complete Role snapshots within the account writer fence.
  */
-final readonly class PostgresCustomRoles implements RoleRepository
+final readonly class PostgresRoleRepository implements RoleRepository
 {
     /**
-     * Constructs PostgresCustomRoles
+     * Constructs PostgresRoleRepository
      */
     public function __construct(private Connection $connection)
     {

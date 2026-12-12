@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Adapter\Persistence\Account;
 
-use App\Adapter\Persistence\Account\PostgresRoleAudit;
+use App\Adapter\Persistence\Account\PostgresAuditEvidenceRepository;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditAction;
@@ -19,9 +19,9 @@ use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 /**
- * Class PostgresRoleAuditTest
+ * Class PostgresAuditEvidenceRepositoryTest
  */
-final class PostgresRoleAuditTest extends TestCase
+final class PostgresAuditEvidenceRepositoryTest extends TestCase
 {
     /**
      * Refuses standalone inserts
@@ -33,7 +33,7 @@ final class PostgresRoleAuditTest extends TestCase
         $connection->expects(self::never())->method('insert');
         $this->expectException(LogicException::class);
 
-        new PostgresRoleAudit($connection)->add(self::evidence());
+        new PostgresAuditEvidenceRepository($connection)->add(self::evidence());
     }
 
     /**
@@ -49,7 +49,7 @@ final class PostgresRoleAuditTest extends TestCase
             'evidence' => json_encode($evidence->toArray(), JSON_THROW_ON_ERROR)
         ])->willReturn(1);
 
-        new PostgresRoleAudit($connection)->add($evidence);
+        new PostgresAuditEvidenceRepository($connection)->add($evidence);
     }
 
     /**
@@ -62,7 +62,7 @@ final class PostgresRoleAuditTest extends TestCase
         $connection->method('insert')->willReturn(0);
         $this->expectException(RuntimeException::class);
 
-        new PostgresRoleAudit($connection)->add(self::evidence());
+        new PostgresAuditEvidenceRepository($connection)->add(self::evidence());
     }
 
     /**

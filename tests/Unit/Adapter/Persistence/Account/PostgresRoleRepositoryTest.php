@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Adapter\Persistence\Account;
 
-use App\Adapter\Persistence\Account\PostgresCustomRoles;
+use App\Adapter\Persistence\Account\PostgresRoleRepository;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -22,9 +22,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Class PostgresCustomRolesTest
+ * Class PostgresRoleRepositoryTest
  */
-final class PostgresCustomRolesTest extends TestCase
+final class PostgresRoleRepositoryTest extends TestCase
 {
     private const string TIME = '2030-01-01T00:00:00.000000Z';
     private const string ID = '09e382af-6057-4fb5-9016-fbddff21fc41';
@@ -42,7 +42,7 @@ final class PostgresCustomRolesTest extends TestCase
             ['ROLE_EXAMPLE']
         )->willReturn([self::row($expected, self::PERMISSION)]);
 
-        $actual = new PostgresCustomRoles($connection)->getByName($expected->getName());
+        $actual = new PostgresRoleRepository($connection)->getByName($expected->getName());
 
         self::assertTrue($actual?->hasSameState($expected));
     }
@@ -55,7 +55,7 @@ final class PostgresCustomRolesTest extends TestCase
         $connection = $this->createStub(Connection::class);
         $connection->method('fetchAllAssociative')->willReturn([]);
 
-        self::assertNull(new PostgresCustomRoles($connection)->getById(RoleId::fromString(self::ID)));
+        self::assertNull(new PostgresRoleRepository($connection)->getById(RoleId::fromString(self::ID)));
     }
 
     /**
@@ -89,7 +89,7 @@ final class PostgresCustomRolesTest extends TestCase
         if ($state === 'successor') {
             $role = $role->renameCustom(RoleName::fromString('ROLE_ELSE'), self::time());
         }
-        new PostgresCustomRoles($table)->add($role);
+        new PostgresRoleRepository($table)->add($role);
     }
 
     /**
@@ -142,7 +142,7 @@ final class PostgresCustomRolesTest extends TestCase
             $table->expects(self::never())->method('update');
         }
 
-        $replaced = new PostgresCustomRoles($table)->replace($role, $replacement);
+        $replaced = new PostgresRoleRepository($table)->replace($role, $replacement);
 
         self::assertSame(in_array($state, ['same', 'write'], true), $replaced);
     }
@@ -192,7 +192,7 @@ final class PostgresCustomRolesTest extends TestCase
         $database->expects($revoking ? self::once() : self::never())->method('delete')
             ->with('account_role_permission', $change)->willReturn(1);
 
-        self::assertSame($successful, new PostgresCustomRoles($database)->replace($before, $after));
+        self::assertSame($successful, new PostgresRoleRepository($database)->replace($before, $after));
     }
 
     /**
@@ -225,7 +225,7 @@ final class PostgresCustomRolesTest extends TestCase
 
                 return count($arguments) === 1 ? 1 : false;
             });
-        $store = new PostgresCustomRoles($database);
+        $store = new PostgresRoleRepository($database);
 
         self::assertTrue($store->validatePermissionReference($id));
         self::assertFalse($store->validateCustomPermissionGrant(Permission::define($id, $name, self::time())));
@@ -263,7 +263,7 @@ final class PostgresCustomRolesTest extends TestCase
             $table->expects(self::once())->method('insert')->with('account_retired_role', ['id' => self::ID]);
         }
 
-        self::assertSame($state === 'unassigned', new PostgresCustomRoles($table)->remove($role));
+        self::assertSame($state === 'unassigned', new PostgresRoleRepository($table)->remove($role));
         if ($state === 'unassigned') {
             self::assertSame([
                 'account_role_permission' => ['role_id' => self::ID],
@@ -292,7 +292,7 @@ final class PostgresCustomRolesTest extends TestCase
     #[DataProvider('unregisteredOperations')]
     public function testUnregisteredOperationsFailClosed(string $method, array $arguments): void
     {
-        $store = new PostgresCustomRoles($this->createStub(Connection::class));
+        $store = new PostgresRoleRepository($this->createStub(Connection::class));
 
         $this->expectException(LogicException::class);
         $store->$method(...$arguments);

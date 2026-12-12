@@ -318,10 +318,11 @@ returned by the catalog, not a sequence computed by the client. No request accep
 request targets only the Permission in its path. A grant requires an existing `ADMIN_SAFE` Permission. A managed
 Role is never editable; a managed Permission definition may still be eligible for assignment by tier.
 
-The matched Action checks its grant before input validation. [Role write admission](../../src/Adapter/Persistence/Account/CurrentRoleWriteAuthority.php)
-checks the same caller's live authority again under the account writer fence before the package checks or changes
-the Role. [AccessControl handlers](../../config/application/account-custom-roles.php) run through the shared command
-bus and publish their canonical events for real changes after commit. The [Role store](../../src/Adapter/Persistence/Account/PostgresCustomRoles.php)
+[Role write admission](../../src/Adapter/Http/Catalog/RoleWriteSecurity.php) takes the account writer fence,
+authenticates the live caller and checks the matched Action's grant once, before input validation. The Action
+uses its Common validation metadata and dispatches directly through the shared command bus.
+[AccessControl handlers](../../config/application/account-custom-roles.php) commit the admitted transaction and
+publish their canonical events for real changes after commit. The [Role store](../../src/Adapter/Persistence/Account/PostgresRoleRepository.php)
 compares the complete predecessor and commits membership and revision together. The exact response revision is the
 unchanged predecessor for an already-satisfied request, or its successor for a real change. It is not a post-commit
 read that could see a later writer. Stale revisions are refused even when the desired membership already holds.
@@ -336,10 +337,11 @@ Arrows show runtime order. This view covers the five Role write operations, not 
 paging, or browser rendering. The command bus hop is indirect, through the registered package handler.
 
 ```text
-Browser -> Slim matched Action: exact grant, Origin, bounded JSON and path
-        -> Common command bus -> AccessControl Role handler
-             Begin PostgreSQL transaction and take the account writer fence
-             -> Slim rechecks live actor and exact write grant
+Browser -> Slim: Origin, matched Role write
+        -> Begin PostgreSQL transaction and take the account writer fence
+        -> Authenticate the live actor and check the Action's declared grant once
+        -> Validate bounded JSON from Action metadata and map typed intent
+        -> Action -> Common command bus -> AccessControl Role handler
              -> Package checks target, eligibility and expected revision
                 Refused: no success evidence; return safe failure
                 Confirmed no-op: no change or success evidence
@@ -350,7 +352,7 @@ Browser -> Slim matched Action: exact grant, Origin, bounded JSON and path
 ```
 
 [Composition](../../config/application/account-custom-roles.php) binds the package audit port and writer unit of
-work to the same connection. [PostgresRoleAudit::add](../../src/Adapter/Persistence/Account/PostgresRoleAudit.php)
+work to the same connection. [PostgresAuditEvidenceRepository::add](../../src/Adapter/Persistence/Account/PostgresAuditEvidenceRepository.php)
 appends complete package evidence, including the actor, target, action, trusted time, correlation and revision
 facts, without a separate commit. [Schema 4](../../migrations/postgresql-role-audit.sql) keeps this evidence
 private in PostgreSQL even after the Role is removed; it does not backfill earlier changes. No API exposes it.

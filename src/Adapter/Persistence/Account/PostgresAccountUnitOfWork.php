@@ -24,6 +24,17 @@ final readonly class PostgresAccountUnitOfWork implements TransactionalUnitOfWor
     }
 
     /**
+     * Acquires the shared account writer fence before reading predecessor state
+     */
+    public static function lockWriter(Connection $connection): void
+    {
+        // READ COMMITTED lets the waiting writer see the previous owner's committed state.
+        $connection->executeStatement('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+        $connection->executeStatement("SET LOCAL lock_timeout = '5s'");
+        $connection->executeStatement('LOCK TABLE account_write_fence IN EXCLUSIVE MODE');
+    }
+
+    /**
      * @inheritDoc
      */
     public function commitTransactional(callable $operation): mixed
@@ -33,10 +44,7 @@ final readonly class PostgresAccountUnitOfWork implements TransactionalUnitOfWor
         }
 
         return $this->connection->transactional(function (Connection $connection) use ($operation): mixed {
-            // READ COMMITTED lets the waiting writer see the previous owner's committed state.
-            $connection->executeStatement('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
-            $connection->executeStatement("SET LOCAL lock_timeout = '5s'");
-            $connection->executeStatement('LOCK TABLE account_write_fence IN EXCLUSIVE MODE');
+            self::lockWriter($connection);
             if ($this->admit !== null) {
                 ($this->admit)();
             }
