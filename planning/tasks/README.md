@@ -15,7 +15,10 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | 1 | [TASK-00001 — Migrate Planning to the New Schema](00001-TASK.md) | [TICKET-00007](../tickets/00007-TICKET.md) | done | — | — | live |
 | 1 | [TASK-00017 — Require and Verify the Patched PHP Runtime](00017-TASK.md) | Standalone bug | done | — | — | live |
 | 1 | [TASK-00031 — Migrate Slim account persistence to PostgreSQL](00031-TASK.md) | Standalone chore | done | [TASK-00021](00021-TASK.md) | — | live |
+| 1 | [TASK-00032 — Keep Slim account navigation in one React document](00032-TASK.md) | Standalone bug | ready-for-agent | [TASK-00019](00019-TASK.md) | — | live |
 | 1 | [TASK-00048 — Align Slim messaging and dependency rules with the PHP standard](00048-TASK.md) | Standalone chore | done | — | — | live |
+| 1 | [TASK-00049 — Align Slim's HTTP Action and Responder layout](00049-TASK.md) | Standalone chore | ready-for-agent | [TASK-00032](00032-TASK.md), [TASK-00050](00050-TASK.md) | [TASK-00032](00032-TASK.md), [TASK-00050](00050-TASK.md) | live |
+| 1 | [TASK-00050 — Use the shared CommandBus for Role writes](00050-TASK.md) | Standalone chore | ready-for-agent | [TASK-00023](00023-TASK.md) | — | live |
 | 2 | [TASK-00002 — Generate Planning Views Safely](00002-TASK.md) | [TICKET-00007](../tickets/00007-TICKET.md) | done | [TASK-00001](00001-TASK.md) | — | live |
 | 3 | [TASK-00003 — Establish Independent Review Handoffs](00003-TASK.md) | [TICKET-00007](../tickets/00007-TICKET.md) | done | [TASK-00001](00001-TASK.md) | — | live |
 | 4 | [TASK-00004 — Establish Ownership and PHP Conventions](00004-TASK.md) | [TICKET-00008](../tickets/00008-TICKET.md) | done | [TASK-00001](00001-TASK.md) | — | live |
@@ -44,7 +47,6 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | — | [TASK-00028 — Revoke another user's session with audit](00028-TASK.md) | [TICKET-00018](../tickets/00018-TICKET.md) | ready-for-agent | [TASK-00024](00024-TASK.md) | [TASK-00024](00024-TASK.md) | live |
 | — | [TASK-00029 — Build the branded Project Slim application shell](00029-TASK.md) | [TICKET-00016](../tickets/00016-TICKET.md) | done | — | — | live |
 | — | [TASK-00030 — Make Slim account storage and delivery configurable across environments](00030-TASK.md) | Standalone chore | needs-triage | — | — | live |
-| — | [TASK-00032 — Keep Slim account navigation in one React document](00032-TASK.md) | Standalone bug | ready-for-agent | [TASK-00019](00019-TASK.md) | — | live |
 | — | [TASK-00033 — Keep Slim startup and account setup on the enrolled checkout origin](00033-TASK.md) | Standalone bug | needs-info | — | — | live |
 | — | [TASK-00034 — Start and stop the isolated web and PostgreSQL runtime](00034-TASK.md) | [TICKET-00019](../tickets/00019-TICKET.md) | ready-for-agent | — | — | live |
 | — | [TASK-00035 — Operate the checkout's worker, scheduler, and private Redis](00035-TASK.md) | [TICKET-00019](../tickets/00019-TICKET.md) | ready-for-agent | [TASK-00034](00034-TASK.md) | [TASK-00034](00034-TASK.md) | live |

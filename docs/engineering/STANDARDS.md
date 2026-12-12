@@ -44,7 +44,9 @@ Select account storage and delivery through explicit backing-service settings sh
 environment name. Missing or failed configured resources must not redirect writes or silently discard delivery.
 [Account setup](LOCAL_ACCOUNT.md) defines the supported settings and the disposable local choices.
 
-Dispatch every command/query through its configured bus, including nested orchestration; inject buses, not handlers.
+Dispatch every command/query through its configured Fight Common bus, including nested orchestration. Inject
+`CommandBus` or `QueryBus`, not handlers or operation-specific dispatch wrappers. Keep real admission and
+transaction rules at their owning boundaries.
 Commands express intent, queries read without business mutation, events report established facts. CQRS alone implies
 no transaction, retries, ordering, durability, idempotency or exactly-once delivery. The use-case owner declares those
 guarantees. Keep authoritative state and required durable intent atomic; external effects happen after commit.
@@ -73,7 +75,12 @@ Apply the released Fight formatter to maintained PHP, including bootstrap, route
 and tests, not vendor or regenerated files. Prefer PHP for scripts and infrastructure where practical; retain
 thin shell entry points and platform tools where they serve a distinct purpose.
 
-Use strict types, guard clauses, final classes and constructor injection with descriptive dependency names.
+Use strict types, guard clauses, final classes and constructor injection. Use full, descriptive names for
+parameters, properties and local variables: `Container $container`, not `Container $c`, and `$userRepository`,
+not `$repo`. Name concrete repositories for the storage and the repository contract they implement, for example
+`PostgresRoleRepository`, `PostgresPermissionRepository` and `PostgresAuditEvidenceRepository`. Do not call a read
+projection a repository unless it implements that contract.
+
 Prefer private properties with getters and readonly properties and value objects where appropriate, with justified
 Doctrine entity exceptions. Preserve public APIs, including named arguments. Name messages for intent/fact and
 handlers with Handler. Reuse Fight types and import applicable namespaced helpers with `use function`; do not
@@ -84,7 +91,9 @@ For applicable HTTP, console and MCP entries, check the caller's permission befo
 appropriate message once for the ordinary interaction, and generate a typed create ID at the entry and pass it into
 a creation command. Keep explicit exceptions, such as trusted first-admin bootstrap, scoped and documented.
 For HTTP, declare the operation and responses in OpenAPI metadata and use `RequiresPermission` for protected
-operations. When applicable, order API attributes: OpenAPI, input source, Validation, access requirements, other metadata.
+operations. Declare applicable input rules with Fight Common's `#[Validation]` and have the matched-Action input
+boundary enforce them. Do not duplicate the rules in a separate validator or form schema. When applicable, order
+API attributes: OpenAPI, input source, Validation, access requirements, other metadata.
 Keep each attribute in its own block on a supported target; source order is not execution/authorization order.
 Pi/TypeScript capability files use kebab-case, functions camelCase and exported types PascalCase. Only manifest-loaded
 Pi entrypoints use `-extension.ts`; internal integrations and reusable logic keep their actual capability names.
