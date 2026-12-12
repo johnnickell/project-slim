@@ -48,7 +48,7 @@ const credential = activation ? takeActivation(window) : undefined;
 const runtime = { schemaVersion: 2, apiBasePath: '/api/v1' } satisfies ApiConfiguration;
 const accountLinks: ResolveAccountLink = (destination) =>
   destination === 'home' || destination === 'account' ? { href: '/', requirements: [] }
-    : destination === 'signIn' ? { href: '/sign-in', requirements: [] }
+    : destination === 'signIn' ? { href: '/sign-in', requirements: [{ kind: 'public' }] }
     : destination === 'requestReset' ? { href: '/reset-password', requirements: [] } : null;
 const theme = new ThemePreferenceStore(browserThemeEnvironment());
 const compactViewport = '(max-width: 860px)';

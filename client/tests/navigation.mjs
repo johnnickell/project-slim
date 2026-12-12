@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomBytes, randomUUID } from 'node:crypto';
 
 // Use an existing Playwright install; the application does not depend on browser tooling.
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
@@ -43,12 +44,13 @@ try {
       signedOut = true;
       return json({ changed: true });
     }
-    if (path === '/api/v1/validations/login' || path === '/api/v1/validations/password_change') {
+    const name = path.startsWith('/api/v1/validations/') ? path.split('/').at(-1) : null;
+    if (['login', 'password_change', 'invitation_activation'].includes(name)) {
       const field = (client_field) => ({ client_field, rules: [{ type: 'Required', args: [], message: 'Required', depends_on: [] }] });
-      const name = path.split('/').at(-1);
-      return json({ schema_version: 1, revision: 'a'.repeat(64), form_name: name, fields: name === 'login'
-        ? { email: field('email'), password: field('password') }
-        : { current_password: field('currentPassword'), password: field('password'), password_confirmation: field('passwordConfirmation') } });
+      const passwords = { password: field('password'), password_confirmation: field('passwordConfirmation') };
+      const fields = name === 'login' ? { email: field('email'), password: field('password') }
+        : name === 'password_change' ? { current_password: field('currentPassword'), ...passwords } : passwords;
+      return json({ schema_version: 1, revision: 'a'.repeat(64), form_name: name, fields });
     }
     if (path === '/api/v1/auth/logout') {
       signedOut = true;
@@ -233,6 +235,27 @@ try {
   await Promise.all([script, stylesheet]);
   await page.getByRole('heading', { name: /not found/i }).waitFor();
   console.log('Navigation passed: one document and session owner, sign-out and password-change retirement, fresh form reopening, active Roles and sparse query history, table query retention and restoration, React not-found.');
+
+  // Use only synthetic fragment material. The fixture does not submit activation to any server.
+  const activationUrl = `${origin}/activate`;
+  await page.goto(`${activationUrl}#user_id=${randomUUID()}&credential=${randomBytes(32).toString('hex')}`)
+    .catch(() => { throw new Error('Could not open the synthetic invitation'); });
+  await page.getByRole('heading', { name: 'Make it yours.' }).waitFor();
+  assert.ok(await page.evaluate(() => location.hash === '' && history.state === null),
+    'Activation did not clear the fragment and history state');
+  const activate = page.getByRole('button', { name: 'Activate account', exact: true });
+  const unavailable = page.getByText('Activation is unavailable', { exact: true });
+  await activate.or(unavailable).waitFor();
+  assert.ok(await activate.isVisible(), 'A captured invitation must offer the form, not "Activation is unavailable"');
+  const newPassword = page.getByLabel('New password (required)', { exact: true });
+  await newPassword.focus();
+  await newPassword.press('Tab');
+  assert.ok(await page.getByLabel('Confirm new password (required)', { exact: true })
+    .evaluate((input) => input === document.activeElement), 'Tab did not move to password confirmation');
+  await page.reload();
+  await page.getByText('This link cannot be used', { exact: true }).waitFor();
+  assert.equal(await activate.count(), 0, 'Reload restored the one-time invitation');
+  console.log('Activation passed: the synthetic invitation opened the password form, cleared history state and fragment, and did not survive reload.');
 } finally {
   await browser.close();
 }
