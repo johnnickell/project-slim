@@ -10,6 +10,13 @@ import sys
 from .resources import query, require, text
 
 
+ACL_BATCH_SIZE = 64
+PLAIN_MODE_BITS = rb'[rwxstST-]{9}@?'
+PLAIN_LISTING = re.compile(rb'([dl-])' + PLAIN_MODE_BITS +
+                           rb' +[0-9]+ +[0-9]+ +[0-9]+ +[0-9]+ +[A-Z][a-z]{2} +[0-9]{1,2}'
+                           rb' +(?:[0-9]{2}:[0-9]{2}|[0-9]{4}) (.+)')
+
+
 def parent_mount_unused(container, mount, checkout, source, safe):
     """Qualify parent-only exposure without stopping unrelated application services"""
     target = str(PurePosixPath(mount['Destination']) / checkout.relative_to(source))
@@ -90,6 +97,37 @@ def readonly_docker_handles(output, safe):
             qualified.add(pid)
 
 
+def acl_listing(paths, safe):
+    # Escape control characters in names and symlink targets before counting rows.
+    return subprocess.run(['/bin/ls', '-blden', *paths], cwd=safe, capture_output=True,
+                          env={**os.environ, 'LC_ALL': 'C'}, timeout=60)
+
+
+def check_acl_batch(batch, safe):
+    result = acl_listing(batch, safe)
+    listing = result.stdout
+    if result.returncode == 0 and not result.stderr and listing.endswith(b'\n') and b'\\' not in listing:
+        rows = [PLAIN_LISTING.fullmatch(line) for line in listing[:-1].split(b'\n')]
+        if len(rows) == len(batch) and all(rows):
+            expected = []
+            for path, kind in batch.items():
+                name = os.fsencode(path)
+                if kind == b'l':
+                    name += b' -> ' + os.readlink(os.fsencode(path))
+                expected.append((kind, name))
+            if sorted(row.groups() for row in rows) == sorted(expected):
+                return
+
+    # A non-clean batch is not evidence about any individual entry.
+    for path in batch:
+        result = acl_listing([path], safe)
+        require(result.returncode == 0 and not result.stderr and result.stdout.endswith(b'\n'),
+                f'Cannot inspect source ACL: {str(path)!r}')
+        lines = result.stdout[:-1].split(b'\n')
+        require(len(lines) == 1 and re.match(rb'[bcdlpsw-]' + PLAIN_MODE_BITS + rb' ', lines[0]),
+                f'Source ACL protection or unexpected listing; no automatic stripping: {str(path)!r}')
+
+
 def check(checkout, safe):
     # Exact/child mounts always hold, including stopped containers. Parent-only
     # exposure needs positive live qualification, not shared shutdown.
@@ -120,13 +158,20 @@ def check(checkout, safe):
         raise error
 
     for directory, dirs, files in os.walk(checkout, followlinks=False, onerror=walk_error):
-        if Path(directory) != checkout:
-            require(not os.path.lexists(Path(directory) / '.git'), 'Nested Git checkout retained')
-        for path in [Path(directory), *(Path(directory) / name for name in [*dirs, *files])]:
+        directory = Path(directory)
+        if directory != checkout:
+            require(not os.path.lexists(directory / '.git'), 'Nested Git checkout retained')
+        batch = {}
+        for path in [directory, *(directory / name for name in [*dirs, *files])]:
             info = path.lstat()
             require(info.st_dev == device, 'Nested filesystem retained')
             require(info.st_uid == os.getuid() and not getattr(info, 'st_flags', 0), 'Source filesystem protection/foreign owner')
             require(not stat.S_ISSOCK(info.st_mode), 'Source socket remains')
-            if sys.platform == 'darwin':
-                require(len(text(['ls', '-lde', str(path)], safe).splitlines()) == 1,
-                        'Source ACL protection; no automatic stripping')
+            if sys.platform == 'darwin' and (path != directory or directory == checkout):
+                batch[path] = stat.filemode(info.st_mode)[0].encode('ascii')
+                if len(batch) == ACL_BATCH_SIZE:
+                    check_acl_batch(batch, safe)
+                    batch.clear()
+        # Qualify all children before os.walk descends into any of them.
+        if batch:
+            check_acl_batch(batch, safe)
