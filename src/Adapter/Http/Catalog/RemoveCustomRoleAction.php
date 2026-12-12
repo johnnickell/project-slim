@@ -7,6 +7,7 @@ namespace App\Adapter\Http\Catalog;
 use App\Adapter\Http\Account\AccountActionSecurity;
 use App\Adapter\Http\Account\AccountInput;
 use App\Adapter\Http\Account\AccountResponder;
+use App\Adapter\Http\Attribute\OpenApiOperation;
 use App\Adapter\Http\Attribute\RequiresPermission;
 use App\Adapter\Persistence\Account\CurrentRoleWriteAuthority;
 use Fight\AccessControl\Domain\AccessControl\Role\Command\RemoveCustomRole;
@@ -30,6 +31,10 @@ final readonly class RemoveCustomRoleAction
     /**
      * Removes the confirmed current revision and only reports success after commit
      */
+    #[OpenApiOperation('account_role_remove', 'Remove an unassigned custom Role.', AccountResponder::class, [
+        'expected_revision' => OpenApiOperation::ROLE_REVISION,
+        'confirm'           => OpenApiOperation::CONFIRMED
+    ], ['roleId'])]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         /** @var array{expected_revision: string, confirm: true} $input */

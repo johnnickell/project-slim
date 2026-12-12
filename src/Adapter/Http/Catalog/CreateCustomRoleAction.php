@@ -7,6 +7,7 @@ namespace App\Adapter\Http\Catalog;
 use App\Adapter\Http\Account\AccountActionSecurity;
 use App\Adapter\Http\Account\AccountInput;
 use App\Adapter\Http\Account\AccountResponder;
+use App\Adapter\Http\Attribute\OpenApiOperation;
 use App\Adapter\Http\Attribute\RequiresPermission;
 use App\Adapter\Persistence\Account\CurrentRoleWriteAuthority;
 use Fight\AccessControl\Domain\AccessControl\Role\Command\CreateCustomRole;
@@ -30,6 +31,9 @@ final readonly class CreateCustomRoleAction
     /**
      * Creates a Role with no assigned Permissions and returns its identifier after commit
      */
+    #[OpenApiOperation('account_role_create', 'Create a custom Role.', AccountResponder::class, [
+        'name' => OpenApiOperation::ROLE_NAME
+    ])]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         /** @var array{name: string} $input */

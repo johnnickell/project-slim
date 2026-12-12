@@ -13,6 +13,7 @@ use App\Adapter\Persistence\Account\CurrentAccountPrincipal;
 use App\Adapter\Persistence\Account\CurrentRoleWriteAuthority;
 use App\Adapter\Persistence\Account\PostgresAccountUnitOfWork;
 use App\Adapter\Persistence\Account\PostgresCustomRoles;
+use App\Adapter\Persistence\Account\PostgresRoleAudit;
 use App\Adapter\Persistence\Account\PostgresRolePermissions;
 use App\Adapter\Persistence\Account\PostgresUsers;
 use Doctrine\DBAL\Connection;
@@ -22,6 +23,7 @@ use Fight\AccessControl\Application\AccessControl\Role\CommandHandler\RemoveCust
 use Fight\AccessControl\Application\AccessControl\Role\CommandHandler\RenameCustomRoleHandler;
 use Fight\AccessControl\Application\AccessControl\Role\CommandHandler\RevokePermissionFromCustomRoleHandler;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
+use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
 use Fight\Common\Adapter\Messaging\Command\Sync\Routing\ServiceAwareCommandRouter;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
@@ -40,6 +42,8 @@ return static function (Container $services): void {
         new PostgresCustomRoles($c->get(Connection::class)));
     $services->set(PostgresRolePermissions::class, static fn (Container $c): PostgresRolePermissions =>
         new PostgresRolePermissions($c->get(Connection::class)));
+    $services->set(AuditEvidenceRepository::class, static fn (Container $c): AuditEvidenceRepository =>
+        new PostgresRoleAudit($c->get(Connection::class)));
     $services->set('account.roles.unit_of_work', static fn (Container $c): PostgresAccountUnitOfWork =>
         new PostgresAccountUnitOfWork(
             $c->get(Connection::class),
@@ -51,7 +55,8 @@ return static function (Container $services): void {
             $c->get(PostgresCustomRoles::class),
             $c->get(Clock::class),
             $c->get('account.roles.unit_of_work'),
-            $c->get(EventDispatcher::class)
+            $c->get(EventDispatcher::class),
+            $c->get(AuditEvidenceRepository::class)
         ));
     }
     $services->set(RemoveCustomRoleHandler::class, static fn (Container $c): RemoveCustomRoleHandler =>
@@ -60,7 +65,8 @@ return static function (Container $services): void {
             $c->get(PostgresUsers::class),
             $c->get(Clock::class),
             $c->get('account.roles.unit_of_work'),
-            $c->get(EventDispatcher::class)
+            $c->get(EventDispatcher::class),
+            $c->get(AuditEvidenceRepository::class)
         ));
 
     $membershipHandlers = [GrantPermissionToCustomRoleHandler::class, RevokePermissionFromCustomRoleHandler::class];
@@ -70,7 +76,8 @@ return static function (Container $services): void {
             $c->get(PostgresRolePermissions::class),
             $c->get(Clock::class),
             $c->get('account.roles.unit_of_work'),
-            $c->get(EventDispatcher::class)
+            $c->get(EventDispatcher::class),
+            $c->get(AuditEvidenceRepository::class)
         ));
     }
 

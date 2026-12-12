@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Adapter\Http\Catalog;
 
 use App\Adapter\Http\Account\AccountResponder;
+use App\Adapter\Http\Attribute\OpenApiOperation;
+use App\Adapter\Http\Attribute\OpenApiResponse;
 use App\Application\Account\RoleMembership;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\PermissionView;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
@@ -28,6 +30,20 @@ final readonly class CatalogResponder
      *
      * @phpstan-param ResultSet<RoleView>|ResultSet<PermissionView>|RoleView|PermissionView|RoleMembership $view
      */
+    #[OpenApiResponse('account_role_rename', 200, [
+        'type'                 => 'object',
+        'required'             => ['role_id', 'name', 'managed', 'revision'],
+        'properties'           => [
+            'role_id'  => OpenApiOperation::UUID,
+            'name'     => OpenApiOperation::ROLE_NAME,
+            'managed'  => ['type' => 'boolean'],
+            'revision' => OpenApiOperation::ROLE_REVISION
+        ],
+        'additionalProperties' => false
+    ], OpenApiResponse::ROLE_WRITE_FAILURES + [
+        404 => 'Role not found.',
+        409 => 'Stale revision, managed Role, reserved or duplicate name, or write conflict.'
+    ])]
     public function respond(ResultSet|RoleView|PermissionView|RoleMembership $view): ResponseInterface
     {
         if ($view instanceof RoleMembership) {

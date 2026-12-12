@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Account;
 
+use App\Adapter\Http\Attribute\OpenApiOperation;
+use App\Adapter\Http\Attribute\OpenApiResponse;
 use Fight\AccessControl\Application\AccessControl\User\Security\TokenSet;
 use Fight\Common\Adapter\Http\Error\SafeHttpErrorPolicy;
 use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
@@ -30,6 +32,34 @@ final readonly class AccountResponder
      *
      * @param array<string, mixed>|null $data
      */
+    #[OpenApiResponse('account_role_create', 201, [
+        'type'                 => 'object',
+        'required'             => ['role_id'],
+        'properties'           => ['role_id' => OpenApiOperation::UUID],
+        'additionalProperties' => false
+    ], OpenApiResponse::ROLE_WRITE_FAILURES + [409 => 'Reserved or duplicate Role name, or write conflict.'])]
+    #[OpenApiResponse('account_role_remove', 200, ['type' => 'null'], OpenApiResponse::ROLE_WRITE_FAILURES + [
+        404 => 'Role not found.',
+        409 => 'Stale revision, managed or assigned Role, or write conflict.'
+    ])]
+    #[OpenApiResponse('account_role_grant', 200, [
+        'type'                 => 'object',
+        'required'             => ['revision'],
+        'properties'           => ['revision' => OpenApiOperation::ROLE_REVISION],
+        'additionalProperties' => false
+    ], OpenApiResponse::ROLE_WRITE_FAILURES + [
+        404 => 'Role or Permission not found.',
+        409 => 'Stale revision, managed Role, ineligible Permission or write conflict.'
+    ])]
+    #[OpenApiResponse('account_role_revoke', 200, [
+        'type'                 => 'object',
+        'required'             => ['revision'],
+        'properties'           => ['revision' => OpenApiOperation::ROLE_REVISION],
+        'additionalProperties' => false
+    ], OpenApiResponse::ROLE_WRITE_FAILURES + [
+        404 => 'Role or Permission not found.',
+        409 => 'Stale revision, managed Role or write conflict.'
+    ])]
     public function respond(#[SensitiveParameter] ?array $data = null, int $status = 200): ResponseInterface
     {
         $view = $data === null ? null : new readonly class ($data) implements Arrayable {

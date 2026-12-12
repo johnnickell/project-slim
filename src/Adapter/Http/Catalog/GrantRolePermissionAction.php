@@ -7,6 +7,7 @@ namespace App\Adapter\Http\Catalog;
 use App\Adapter\Http\Account\AccountActionSecurity;
 use App\Adapter\Http\Account\AccountInput;
 use App\Adapter\Http\Account\AccountResponder;
+use App\Adapter\Http\Attribute\OpenApiOperation;
 use App\Adapter\Http\Attribute\RequiresPermission;
 use App\Adapter\Persistence\Account\CurrentRoleWriteAuthority;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
@@ -31,6 +32,10 @@ final readonly class GrantRolePermissionAction
     /**
      * Grants one eligible Permission at the confirmed Role revision
      */
+    #[OpenApiOperation('account_role_grant', 'Grant one eligible Permission.', AccountResponder::class, [
+        'expected_revision' => OpenApiOperation::ROLE_REVISION,
+        'confirm'           => OpenApiOperation::CONFIRMED
+    ], ['roleId', 'permissionId'])]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         /** @var array{expected_revision: string, confirm: true} $input */

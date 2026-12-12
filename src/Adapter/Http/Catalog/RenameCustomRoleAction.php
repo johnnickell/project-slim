@@ -6,6 +6,7 @@ namespace App\Adapter\Http\Catalog;
 
 use App\Adapter\Http\Account\AccountActionSecurity;
 use App\Adapter\Http\Account\AccountInput;
+use App\Adapter\Http\Attribute\OpenApiOperation;
 use App\Adapter\Http\Attribute\RequiresPermission;
 use App\Adapter\Persistence\Account\CurrentRoleWriteAuthority;
 use Fight\AccessControl\Domain\AccessControl\Role\Command\RenameCustomRole;
@@ -35,6 +36,10 @@ final readonly class RenameCustomRoleAction
     /**
      * Renames the exact displayed revision and returns the current safe Role after commit
      */
+    #[OpenApiOperation('account_role_rename', 'Rename at the displayed Role revision.', CatalogResponder::class, [
+        'name'              => OpenApiOperation::ROLE_NAME,
+        'expected_revision' => OpenApiOperation::ROLE_REVISION
+    ], ['roleId'])]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         /** @var array{name: string, expected_revision: string} $input */

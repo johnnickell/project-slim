@@ -4,7 +4,7 @@ import {
   AccountLinksProvider, ActivationJourney, LoginPage, OwnedSessionsPage, PasswordChangePage, PermissionsPage, ResetCompletionJourney,
   ResetRequestJourney, RolesPage, captureActivation, captureReset, createAccountSession, discardActivationFragment,
   discardResetFragment, evaluateAccess, takeActivation, takeReset, useAccountSession, useAuthority,
-  type AccountSession, type ApiConfiguration, type ResolveAccountLink,
+  type AccountSession, type AdministrationNotice, type ApiConfiguration, type AuthorityState, type ResolveAccountLink,
 } from '@fight-systems/react-foundation/account';
 import {
   BrandLink,
@@ -218,6 +218,52 @@ function AccountShell({ children }: { children: React.ReactNode }) {
   );
 }
 
+function LiveRoles({ session, authority, canRead }: {
+  session: AccountSession; authority: AuthorityState; canRead: boolean;
+}) {
+  const activeApply = useRef<(() => boolean) | undefined>(undefined);
+  const [applying, setApplying] = useState<(() => boolean) | undefined>(undefined);
+  const [outcome, setOutcome] = useState<{
+    notice: AdministrationNotice; current: () => boolean; actorId: string; membership: boolean;
+  }>();
+  const actorId = authority.status === 'authenticated' ? authority.principal.userId : undefined;
+  const canReadPermissions = evaluateAccess(authority, [{ kind: 'permissions', all: ['READ_PERMISSIONS'] }]) === 'allowed';
+  const applyPending = applying?.() === true;
+  const notice = outcome?.current() && outcome.actorId === actorId && (!outcome.membership || canReadPermissions)
+    ? outcome.notice : undefined;
+
+  useEffect(() => {
+    if (authority.status === 'authenticated' && (!canRead || (outcome?.membership && !canReadPermissions))) {
+      setOutcome(undefined);
+    }
+  }, [authority, canRead, canReadPermissions, outcome]);
+
+  if (!canRead || !actorId) {
+    return <section>
+      <PageHeading>Roles</PageHeading>
+      {authority.status === 'authenticated' ? <p role="alert">You do not have access to the Role catalog.</p>
+        : <p role="status">{applyPending ? 'Waiting for the server to confirm the operation.' : 'Checking Role access…'}</p>}
+      {session.authority.canRetry() && <button type="button" onClick={() => { void session.authority.load(); }}>Retry</button>}
+    </section>;
+  }
+
+  return <RolesPage cache={session.authority} catalog={session.authorityCatalog} mutations={session.customRoles}
+    notice={notice} applyPending={applyPending}
+    onOutcome={(notice) => setOutcome({ notice, actorId, membership: false,
+      current: session.authority.captureAuthenticationContext() })}
+    beginPermissionApply={(current) => {
+      if (activeApply.current?.()) return undefined;
+      activeApply.current = current;
+      setApplying(() => current);
+      return (notice) => {
+        if (activeApply.current !== current) return;
+        activeApply.current = undefined;
+        setApplying(undefined);
+        if (notice && current()) setOutcome({ notice, current, actorId, membership: true });
+      };
+    }} />;
+}
+
 function SignedInWorkspace({ session }: { session: AccountSession }) {
   const authority = useAuthority(session.authority);
   const state = useSyncExternalStore(session.coordinator.subscribe, session.coordinator.getSnapshot);
@@ -226,10 +272,9 @@ function SignedInWorkspace({ session }: { session: AccountSession }) {
   const sessions = location.pathname === '/sessions';
   const roles = location.pathname === '/roles';
   const permissions = location.pathname === '/permissions';
-  // Keep the shared Roles page's outcome mounted during an ordinary authority refresh.
-  // Its own fresh-authority checks still retire pending intent and protected rows.
+  // Retain only the host's outcome state while live Role access is being checked.
   const refreshingRoles = roles && state.status === 'authenticated'
-    && (authority.status === 'loading' || authority.status === 'stale');
+    && ['loading', 'stale', 'error'].includes(authority.status);
   const canReadRoles = evaluateAccess(authority, [{ kind: 'permissions', all: ['READ_ROLES'] }]) === 'allowed';
   const canReadPermissions = evaluateAccess(authority, [{ kind: 'permissions', all: ['READ_PERMISSIONS'] }]) === 'allowed';
   const canReadSessions = evaluateAccess(authority, [{ kind: 'permissions', all: ['READ_OWN_SESSIONS'] }]) === 'allowed';
@@ -251,7 +296,7 @@ function SignedInWorkspace({ session }: { session: AccountSession }) {
     return (
       <Workspace onSignOut={signOut} canReadSessions={canReadSessions} canReadRoles={canReadRoles}
         canReadPermissions={canReadPermissions}>
-        {roles ? <RolesPage cache={session.authority} catalog={session.authorityCatalog} mutations={session.customRoles} />
+        {roles ? <LiveRoles session={session} authority={authority} canRead={canReadRoles} />
           : permissions ? <PermissionsPage cache={session.authority} catalog={session.authorityCatalog} /> : undefined}
       </Workspace>
     );

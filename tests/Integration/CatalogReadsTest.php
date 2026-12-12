@@ -8,6 +8,7 @@ use App\Adapter\Persistence\Account\AccountDatabase;
 use App\Adapter\Persistence\Account\AccountSettings;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
+use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\ListRoles;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
@@ -200,6 +201,11 @@ final class CatalogReadsTest extends PostgresTestCase
         self::assertNull($this->request($app, $role, 200, $fresh, 'DELETE', $confirmedRemoval));
         self::assertFalse($connection->fetchOne('SELECT id FROM account_role WHERE id = ?', [$id]));
         self::assertSame($id, $connection->fetchOne('SELECT id FROM account_retired_role WHERE id = ?', [$id]));
+        $this->assertRoleEvidence($connection, $admin, $id, [
+            'role.created' => [null, $revision],
+            'role.renamed' => [$revision, $current],
+            'role.removed' => [$current, null]
+        ]);
     }
 
     /**
@@ -264,6 +270,68 @@ final class CatalogReadsTest extends PostgresTestCase
         $granted = RoleRevision::fromString($successor)->next()->toString();
         self::assertSame(['revision' => $granted], $this->request($app, $held, 200, $fresh, 'PUT', $intent));
         self::assertSame([$granted, [self::READ_OWN_SESSIONS]], $this->permissionState($connection));
+        $this->assertRoleEvidence($connection, $admin, self::ALPHA_ROLE, [
+            'role.permission_revoked' => [$revision, $successor],
+            'role.permission_granted' => [$successor, $granted]
+        ], self::READ_OWN_SESSIONS);
+    }
+
+    /**
+     * Rolls back a real membership change when PostgreSQL refuses the required audit insert
+     */
+    public function testAuditStorageFailureRollsBackRoleAndMembership(): void
+    {
+        [$app, $container] = $this->application();
+        $connection = $container->get(Connection::class);
+        $password = bin2hex(random_bytes(24));
+        $revision = $this->seed(
+            $connection,
+            UserId::generate()->toString(),
+            UserId::generate()->toString(),
+            password_hash($password, PASSWORD_BCRYPT)
+        );
+        $access = $container->get(UserAuthentication::class)->login('reader@example.test', $password)
+            ->getAccessToken()->toString();
+        $connection->executeStatement('ALTER TABLE account_role_audit ADD CHECK (false)');
+        $path = '/api/v1/roles/'.self::ALPHA_ROLE.'/permissions/'.self::READ_OWN_SESSIONS;
+        self::assertNull($this->request($app, $path, 500, $access, 'DELETE', [
+            'expected_revision' => $revision, 'confirm' => true
+        ]));
+        self::assertSame([$revision, [self::READ_OWN_SESSIONS]], $this->permissionState($connection));
+        self::assertSame(0, $connection->fetchOne('SELECT count(*) FROM account_role_audit'));
+    }
+
+    /**
+     * Checks the package facts in committed storage without trusting the HTTP projection
+     *
+     * @phpstan-param array<string, array{?string, ?string}> $expected
+     */
+    private function assertRoleEvidence(
+        Connection $connection,
+        string $actor,
+        string $role,
+        array $expected,
+        ?string $permission = null
+    ): void {
+        $records = $connection->fetchAllAssociative('SELECT id, evidence FROM account_role_audit');
+        self::assertCount(count($expected), $records);
+        foreach ($records as $record) {
+            $data = json_decode($record['evidence'], true, 8, JSON_THROW_ON_ERROR);
+            $evidence = AuditEvidence::fromArray($data);
+            self::assertEquals($data, $evidence->toArray());
+            self::assertSame($record['id'], $data['id']);
+            self::assertEquals(['kind' => 'user', 'id' => $actor], $data['actor']);
+            self::assertEquals(['kind' => 'role', 'id' => $role], $data['subject']);
+            self::assertNotNull($evidence->getCorrelation());
+            $action = $data['action'];
+            self::assertArrayHasKey($action, $expected);
+            $revisions = $permission === null ? $data['facts'] : $data['facts']['revisions'];
+            self::assertSame($expected[$action], [$revisions['before'], $revisions['after']]);
+            if ($permission !== null) {
+                self::assertSame($permission, $data['facts']['permission_id']);
+            }
+            unset($expected[$action]);
+        }
     }
 
     /**
@@ -333,7 +401,7 @@ final class CatalogReadsTest extends PostgresTestCase
      * Exercises the actual Slim app with the documented HTTPS request metadata
      *
      * @phpstan-param App<Container> $app
-     * @param array<string, mixed> $body
+     * @phpstan-param array<string, mixed> $body
      *
      * @phpstan-return array<string, mixed>|null
      */
@@ -362,6 +430,12 @@ final class CatalogReadsTest extends PostgresTestCase
             self::assertSame('Bearer', $response->getHeaderLine('WWW-Authenticate'));
         }
 
-        return json_decode((string) $response->getBody(), true, 8, JSON_THROW_ON_ERROR)['data'];
+        $envelope = json_decode((string) $response->getBody(), true, 8, JSON_THROW_ON_ERROR);
+        if ($status === 500) {
+            self::assertSame('error', $envelope['status']);
+            self::assertSame('Internal server error.', $envelope['message']);
+        }
+
+        return $envelope['data'] ?? null;
     }
 }
