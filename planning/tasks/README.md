@@ -63,6 +63,11 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | — | [TASK-00046 — Refresh Roles and Role–Permission views after committed changes](00046-TASK.md) | [TICKET-00024](../tickets/00024-TICKET.md) | ready-for-agent | [TASK-00045](00045-TASK.md), [TASK-00023](00023-TASK.md) | [TASK-00045](00045-TASK.md) | live |
 | — | [TASK-00047 — Refresh Users and User–Role views after committed changes](00047-TASK.md) | [TICKET-00024](../tickets/00024-TICKET.md) | ready-for-agent | [TASK-00045](00045-TASK.md), [TASK-00025](00025-TASK.md), [TASK-00026](00026-TASK.md), [TASK-00027](00027-TASK.md) | [TASK-00045](00045-TASK.md), [TASK-00025](00025-TASK.md), [TASK-00026](00026-TASK.md), [TASK-00027](00027-TASK.md) | live |
 | — | [TASK-00051 — Batch macOS worktree cleanup checks](00051-TASK.md) | Standalone bug | done | — | — | live |
+| — | [TASK-00052 — Use AccessControl permission metadata on Slim API Actions](00052-TASK.md) | Standalone chore | ready-for-agent | [TASK-00049](00049-TASK.md) | [TASK-00049](00049-TASK.md) | live |
+| — | [TASK-00053 — Name Slim's remaining AccessControl PostgreSQL repositories](00053-TASK.md) | Standalone chore | ready-for-agent | [TASK-00050](00050-TASK.md) | [TASK-00050](00050-TASK.md) | live |
+| — | [TASK-00054 — Reuse AccessControl invitation issuance in Slim first-admin setup](00054-TASK.md) | Standalone chore | ready-for-agent | [TASK-00053](00053-TASK.md) | [TASK-00053](00053-TASK.md) | live |
+| — | [TASK-00055 — Reuse AccessControl principal resolution where Slim has parity](00055-TASK.md) | Standalone chore | ready-for-agent | [TASK-00053](00053-TASK.md) | [TASK-00053](00053-TASK.md) | live |
+| — | [TASK-00056 — Reuse AccessControl Role and Permission catalog reads](00056-TASK.md) | Standalone chore | ready-for-agent | [TASK-00053](00053-TASK.md) | [TASK-00053](00053-TASK.md) | live |
 <!-- planning:index:end -->
 
 ## Delivery and migrated history
