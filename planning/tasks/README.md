@@ -68,6 +68,7 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | — | [TASK-00054 — Reuse AccessControl invitation issuance in Slim first-admin setup](00054-TASK.md) | Standalone chore | ready-for-agent | [TASK-00053](00053-TASK.md) | [TASK-00053](00053-TASK.md) | live |
 | — | [TASK-00055 — Reuse AccessControl principal resolution where Slim has parity](00055-TASK.md) | Standalone chore | ready-for-agent | [TASK-00053](00053-TASK.md) | [TASK-00053](00053-TASK.md) | live |
 | — | [TASK-00056 — Reuse AccessControl Role and Permission catalog reads](00056-TASK.md) | Standalone chore | ready-for-agent | [TASK-00053](00053-TASK.md) | [TASK-00053](00053-TASK.md) | live |
+| — | [TASK-00057 — Align Slim’s canonical planning layout](00057-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
 <!-- planning:index:end -->
 
 ## Delivery and migrated history
