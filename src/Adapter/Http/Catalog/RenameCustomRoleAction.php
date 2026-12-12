@@ -8,6 +8,7 @@ use App\Adapter\Http\Account\AccountActionSecurity;
 use App\Adapter\Http\Account\AccountInput;
 use App\Adapter\Http\Attribute\OpenApiOperation;
 use App\Adapter\Http\Attribute\RequiresPermission;
+use Closure;
 use Fight\AccessControl\Domain\AccessControl\Role\Command\RenameCustomRole;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
@@ -25,11 +26,14 @@ final readonly class RenameCustomRoleAction
 {
     /**
      * Constructs RenameCustomRoleAction
+     *
+     * @phpstan-param Closure(): void $fenceRoleWrite
      */
     public function __construct(
         private CommandBus $commandBus,
         private RoleRepository $roleRepository,
-        private CatalogResponder $catalogResponder
+        private CatalogResponder $catalogResponder,
+        private Closure $fenceRoleWrite
     ) {
     }
 
@@ -53,6 +57,7 @@ final readonly class RenameCustomRoleAction
             CatalogInput::roleRevision($input['expected_revision'])
         );
 
+        ($this->fenceRoleWrite)();
         $revision = $command->getExpectedRevision();
         $role = RoleWritePredecessor::read($this->roleRepository, $id, $revision);
         $this->commandBus->execute($command);

@@ -281,9 +281,9 @@ final class CatalogReadsTest extends PostgresTestCase
     }
 
     /**
-     * Rejects each invalid matched write without calling even the first command bus hop
+     * Refuses denied and invalid writes before they need the writer fence or command bus
      */
-    public function testInvalidMatchedWritesNeverDispatch(): void
+    public function testRefusedMatchedWritesDoNotNeedTheWriterFence(): void
     {
         [$app, $container] = $this->application();
         $connection = $container->get(Connection::class);
@@ -303,12 +303,31 @@ final class CatalogReadsTest extends PostgresTestCase
         $role = '/api/v1/roles/'.self::ALPHA_ROLE;
         $permission = $role.'/permissions/'.self::READ_OWN_SESSIONS;
 
-        $this->request($app, '/api/v1/roles', 403, $peer, 'POST', ['name' => false]);
-        $this->request($app, '/api/v1/roles', 400, $access, 'POST', ['name' => 'ROLE_'.str_repeat('A', 251)]);
-        $this->request($app, $role, 400, $access, 'PATCH', ['name' => 'ROLE_VALID', 'expected_revision' => true]);
-        $this->request($app, $role, 400, $access, 'DELETE', ['expected_revision' => $revision, 'confirm' => 'true']);
-        $this->request($app, $permission, 400, $access, 'PUT', ['expected_revision' => $revision, 'confirm' => false]);
-        $this->request($app, $permission, 400, $access, 'DELETE', ['expected_revision' => $revision, 'extra' => true]);
+        $writer = $container->get(AccountDatabase::class)->open();
+        $writer->beginTransaction();
+        try {
+            $writer->executeStatement('LOCK TABLE account_write_fence IN EXCLUSIVE MODE');
+            $this->request($app, '/api/v1/roles', 403, $peer, 'POST', ['name' => 'ROLE_VALID']);
+            $this->request($app, '/api/v1/roles', 403, $peer, 'POST', ['name' => false]);
+            $this->request($app, '/api/v1/roles', 400, $access, 'POST', ['name' => 'ROLE_'.str_repeat('A', 251)]);
+            $this->request($app, '/api/v1/roles', 400, $access, 'POST', ['name' => 'ROLE_UNSUPPORTED1']);
+            $this->request($app, $role, 400, $access, 'PATCH', ['name' => 'ROLE_VALID', 'expected_revision' => true]);
+            $this->request($app, $role, 400, $access, 'DELETE', [
+                'expected_revision' => $revision, 'confirm' => 'true'
+            ]);
+            $this->request($app, $permission, 400, $access, 'PUT', [
+                'expected_revision' => $revision, 'confirm' => false
+            ]);
+            $this->request($app, $permission, 400, $access, 'DELETE', [
+                'expected_revision' => $revision, 'extra' => true
+            ]);
+            $this->request($app, $role.'/permissions/invalid', 400, $access, 'PUT', [
+                'expected_revision' => $revision, 'confirm' => true
+            ]);
+        } finally {
+            $writer->rollBack();
+            $writer->close();
+        }
         self::assertFalse($connection->isTransactionActive());
     }
 

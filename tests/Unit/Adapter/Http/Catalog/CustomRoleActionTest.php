@@ -60,7 +60,7 @@ final class CustomRoleActionTest extends TestCase
         };
         $bus->expects(self::once())->method('execute')->willReturnCallback($created);
 
-        $response = new CreateCustomRoleAction($bus, self::response())
+        $response = new CreateCustomRoleAction($bus, self::response(), static fn () => null)
             ->handle(self::request('POST', ['name' => 'ROLE_NEW']));
 
         self::assertSame(201, $response->getStatusCode());
@@ -94,14 +94,19 @@ final class CustomRoleActionTest extends TestCase
         }
 
         $responder = self::response();
-        $action = new RemoveCustomRoleAction($commandBus, $responder);
+        $action = new RemoveCustomRoleAction($commandBus, $responder, static fn () => null);
         if ($rename) {
             $roleRepository = $this->createMock(RoleRepository::class);
             $now = new DateTimeImmutable('2030-01-01T00:00:00Z');
             $predecessor = $noOp ? $name : RoleName::fromString('ROLE_OLD');
             $roleRepository->expects(self::once())->method('getById')->with($role)
                 ->willReturn(Role::reconstitute($role, $predecessor, [], false, $now, $now, $revision));
-            $action = new RenameCustomRoleAction($commandBus, $roleRepository, new CatalogResponder($responder));
+            $action = new RenameCustomRoleAction(
+                $commandBus,
+                $roleRepository,
+                new CatalogResponder($responder),
+                static fn () => null
+            );
         }
         $app = AppFactory::create(new ResponseFactory());
         $app->map([$method], '/roles/{roleId}', $action->handle(...));

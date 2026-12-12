@@ -82,8 +82,8 @@ final class RolePermissionActionTest extends TestCase
 
         $responder = new AccountResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()));
         $action = match ($method) {
-            'PUT' => new GrantRolePermissionAction($bus, $repository, $responder),
-            'DELETE' => new RevokeRolePermissionAction($bus, $repository, $responder)
+            'PUT' => new GrantRolePermissionAction($bus, $repository, $responder, static fn () => null),
+            'DELETE' => new RevokeRolePermissionAction($bus, $repository, $responder, static fn () => null)
         };
         $path = '/roles/'.$roleId->toString().'/permissions/'.$permissionId->toString();
         $app = AppFactory::create(new ResponseFactory());

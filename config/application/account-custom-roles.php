@@ -93,20 +93,23 @@ return static function (Container $container): void {
     foreach ([CreateCustomRoleAction::class, RemoveCustomRoleAction::class] as $action) {
         $container->set($action, static fn (Container $container): object => new $action(
             $container->get(CommandBus::class),
-            $container->get(AccountResponder::class)
+            $container->get(AccountResponder::class),
+            $container->get(PostgresRoleWriteTransaction::class)->fence(...)
         ));
     }
     foreach ([GrantRolePermissionAction::class, RevokeRolePermissionAction::class] as $action) {
         $container->set($action, static fn (Container $container): object => new $action(
             $container->get(CommandBus::class),
             $container->get(PostgresRoleRepository::class),
-            $container->get(AccountResponder::class)
+            $container->get(AccountResponder::class),
+            $container->get(PostgresRoleWriteTransaction::class)->fence(...)
         ));
     }
     $container->set(RenameCustomRoleAction::class, static fn (Container $container): RenameCustomRoleAction =>
         new RenameCustomRoleAction(
             $container->get(CommandBus::class),
             $container->get(PostgresRoleRepository::class),
-            $container->get(CatalogResponder::class)
+            $container->get(CatalogResponder::class),
+            $container->get(PostgresRoleWriteTransaction::class)->fence(...)
         ));
 };

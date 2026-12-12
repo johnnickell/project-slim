@@ -49,12 +49,11 @@ final readonly class RoleWriteSecurity implements MiddlewareInterface
         }
 
         $bearer = AccountInput::bearer($request);
-        // Refuse stale credentials before waiting, but only trust the principal resolved under the fence.
-        ($this->resolvePrincipal)($bearer);
+        $principal = ($this->resolvePrincipal)($bearer);
         try {
             return $this->roleWriteTransaction->withAdmission(
-                function () use ($bearer, $permissions): AccountPrincipal {
-                    $principal = ($this->resolvePrincipal)($bearer);
+                function () use ($principal, $permissions): void {
+                    // Fenced writers do not modify existing grant rows. Future grant editors must keep this order.
                     $grant = $this->connection->fetchOne(
                         'SELECT 1 FROM account_role_write_grant WHERE user_id = ? AND permission = ? FOR SHARE',
                         [$principal->userId->toString(), $permissions[0]]
@@ -62,10 +61,12 @@ final readonly class RoleWriteSecurity implements MiddlewareInterface
                     if ($grant === false) {
                         throw new PermissionDenied();
                     }
-
-                    return $principal;
                 },
-                static fn (AccountPrincipal $principal): ResponseInterface =>
+                function () use ($bearer): void {
+                    // Verify the same signed actor and session again after waiting for account writers.
+                    ($this->resolvePrincipal)($bearer);
+                },
+                static fn (): ResponseInterface =>
                     $handler->handle($request->withAttribute(AccountPrincipal::class, $principal))
             );
         } catch (PreconditionFailed | RuleViolation) {

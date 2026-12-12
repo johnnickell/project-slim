@@ -9,6 +9,7 @@ use App\Adapter\Http\Account\AccountInput;
 use App\Adapter\Http\Account\AccountResponder;
 use App\Adapter\Http\Attribute\OpenApiOperation;
 use App\Adapter\Http\Attribute\RequiresPermission;
+use Closure;
 use Fight\AccessControl\Domain\AccessControl\Role\Command\RemoveCustomRole;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\Common\Application\Attribute\Validation;
@@ -24,9 +25,14 @@ final readonly class RemoveCustomRoleAction
 {
     /**
      * Constructs RemoveCustomRoleAction
+     *
+     * @phpstan-param Closure(): void $fenceRoleWrite
      */
-    public function __construct(private CommandBus $commandBus, private AccountResponder $accountResponder)
-    {
+    public function __construct(
+        private CommandBus $commandBus,
+        private AccountResponder $accountResponder,
+        private Closure $fenceRoleWrite
+    ) {
     }
 
     /**
@@ -47,6 +53,7 @@ final readonly class RemoveCustomRoleAction
             CatalogInput::roleRevision($input['expected_revision'])
         );
 
+        ($this->fenceRoleWrite)();
         $this->commandBus->execute($command);
 
         return $this->accountResponder->respond();

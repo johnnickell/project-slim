@@ -9,6 +9,7 @@ use App\Adapter\Http\Account\AccountInput;
 use App\Adapter\Http\Account\AccountResponder;
 use App\Adapter\Http\Attribute\OpenApiOperation;
 use App\Adapter\Http\Attribute\RequiresPermission;
+use Closure;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Role\Command\RevokePermissionFromCustomRole;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
@@ -26,11 +27,14 @@ final readonly class RevokeRolePermissionAction
 {
     /**
      * Constructs RevokeRolePermissionAction
+     *
+     * @phpstan-param Closure(): void $fenceRoleWrite
      */
     public function __construct(
         private CommandBus $commandBus,
         private RoleRepository $roleRepository,
-        private AccountResponder $accountResponder
+        private AccountResponder $accountResponder,
+        private Closure $fenceRoleWrite
     ) {
     }
 
@@ -52,6 +56,7 @@ final readonly class RevokeRolePermissionAction
             PermissionId::fromString(CatalogInput::id($request, 'permissionId')),
             CatalogInput::roleRevision($input['expected_revision'])
         );
+        ($this->fenceRoleWrite)();
         $revision = $command->getExpectedRevision();
         $role = RoleWritePredecessor::read($this->roleRepository, $command->getRoleId(), $revision);
         $this->commandBus->execute($command);

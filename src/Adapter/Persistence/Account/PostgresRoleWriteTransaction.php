@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Adapter\Persistence\Account;
 
+use Closure;
 use Doctrine\DBAL\Connection;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use LogicException;
-use Throwable;
 
 /**
  * Class PostgresRoleWriteTransaction
@@ -16,6 +16,8 @@ use Throwable;
 final class PostgresRoleWriteTransaction implements TransactionalUnitOfWork
 {
     private bool $prepared = false;
+    /** @var (Closure(): void)|null */
+    private ?Closure $verifyPrincipal = null;
 
     /**
      * Constructs PostgresRoleWriteTransaction
@@ -25,17 +27,17 @@ final class PostgresRoleWriteTransaction implements TransactionalUnitOfWork
     }
 
     /**
-     * Starts a fenced transaction for admission and hands its commit to the package handler
+     * Starts admission and keeps the grant until the package handler commits or the request fails
      *
-     * @param callable(): Admission       $admit
-     * @param callable(Admission): Result $handle
+     * @phpstan-param callable(): void   $authorize
+     * @phpstan-param Closure(): void    $verifyPrincipal
+     * @phpstan-param callable(): Result $handle
      *
-     * @template Admission
      * @template Result
      *
      * @return Result
      */
-    public function withAdmission(callable $admit, callable $handle): mixed
+    public function withAdmission(callable $authorize, Closure $verifyPrincipal, callable $handle): mixed
     {
         if ($this->connection->isTransactionActive()) {
             throw new LogicException('Role write admission must open the outer transaction.');
@@ -43,19 +45,30 @@ final class PostgresRoleWriteTransaction implements TransactionalUnitOfWork
 
         $this->connection->beginTransaction();
         try {
-            PostgresAccountUnitOfWork::lockWriter($this->connection);
-            $admission = $admit();
-        } catch (Throwable $failure) {
-            $this->connection->rollBack();
-            throw $failure;
-        }
+            PostgresAccountUnitOfWork::configureWriter($this->connection);
+            $authorize();
+            $this->verifyPrincipal = $verifyPrincipal;
 
-        $this->prepared = true;
-        try {
-            return $handle($admission);
+            return $handle();
         } finally {
-            $this->discardPrepared();
+            $this->verifyPrincipal = null;
+            $this->prepared = false;
+            if ($this->connection->isTransactionActive()) {
+                $this->connection->rollBack();
+            }
         }
+    }
+
+    /**
+     * Acquires the account writer fence only after the Action has validated its complete intent
+     */
+    public function fence(): void
+    {
+        $verifyPrincipal = $this->verifyPrincipal ?? throw new AuthenticationRequired();
+        $this->verifyPrincipal = null;
+        PostgresAccountUnitOfWork::lockWriter($this->connection);
+        $verifyPrincipal();
+        $this->prepared = true;
     }
 
     /**
@@ -69,15 +82,10 @@ final class PostgresRoleWriteTransaction implements TransactionalUnitOfWork
 
         // Consume admission before running application code, including any nested dispatch.
         $this->prepared = false;
-        try {
-            $result = $operation();
-            $this->connection->commit();
+        $result = $operation();
+        $this->connection->commit();
 
-            return $result;
-        } catch (Throwable $failure) {
-            $this->rollBackIfActive();
-            throw $failure;
-        }
+        return $result;
     }
 
     /**
@@ -86,26 +94,5 @@ final class PostgresRoleWriteTransaction implements TransactionalUnitOfWork
     public function isClosed(): bool
     {
         return !$this->connection->isConnected();
-    }
-
-    /**
-     * Checks for unused admission and reverts its transaction
-     */
-    private function discardPrepared(): void
-    {
-        if ($this->prepared) {
-            $this->prepared = false;
-            $this->connection->rollBack();
-        }
-    }
-
-    /**
-     * Checks for an active transaction before rollback
-     */
-    private function rollBackIfActive(): void
-    {
-        if ($this->connection->isTransactionActive()) {
-            $this->connection->rollBack();
-        }
     }
 }

@@ -119,17 +119,24 @@ final class RoleWriteSecurityTest extends TestCase
 
             return 0;
         });
-        $connection->expects(self::never())->method('fetchOne');
+        $connection->method('isTransactionActive')->willReturnOnConsecutiveCalls(false, true);
+        $connection->expects(self::once())->method('fetchOne')->willReturn(1);
         $connection->expects(self::once())->method('rollBack');
+        $transaction = new PostgresRoleWriteTransaction($connection);
         $security = new RoleWriteSecurity(static function () use ($principal, &$fenced): AccountPrincipal {
             if ($fenced) {
                 throw new AuthenticationRequired();
             }
 
             return $principal;
-        }, new PostgresRoleWriteTransaction($connection), $connection);
+        }, $transaction, $connection);
         $handler = $this->createMock(RequestHandlerInterface::class);
-        $handler->expects(self::never())->method('handle');
+        $handler->expects(self::once())->method('handle')->willReturnCallback(
+            static function () use ($transaction): never {
+                $transaction->fence();
+                self::fail('A write could proceed after the session was lost.');
+            }
+        );
         $this->expectException(AuthenticationRequired::class);
 
         $security->process(self::request(CreateCustomRoleAction::class), $handler);
