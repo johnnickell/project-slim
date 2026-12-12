@@ -2,7 +2,7 @@
 id: TICKET-00017
 epic: EPIC-00004
 title: Manage Roles and inspect Permissions
-status: ready-for-agent
+status: done
 order:
 blocked_by: TICKET-00016
 ---
@@ -36,13 +36,13 @@ shared read dependency, not a prerequisite for unrelated invitation or user work
 
 ## Acceptance Criteria
 
-- [ ] **AC-01:** Real Slim HTTP and browser checks prove separate read and write admission, permitted custom Role
+- [x] **AC-01:** Real Slim HTTP and browser checks prove separate read and write admission, permitted custom Role
   effects, eligible grants/revocations, and read-only Permissions. Denied targets, managed Roles, ineligible grants
   and stale edits cannot mutate state; the client refetches and asks for fresh confirmation where needed.
-- [ ] **AC-02:** Roles and Permissions page the same authorized datasets used for totals. Only Name, ID and Created
+- [x] **AC-02:** Roles and Permissions page the same authorized datasets used for totals. Only Name, ID and Created
   sorts are accepted, with stable ties. Cover empty and changed totals and out-of-range pages. Search and filter
   URL input never enables either behavior.
-- [ ] **AC-03:** Copied URLs, reload and Back/Forward restore supported table state without loops or stale rows,
+- [x] **AC-03:** Copied URLs, reload and Back/Forward restore supported table state without loops or stale rows,
   preserve unrelated host options, and discard rows when authority is no longer current. Verify keyboard access.
 
 ## Verification
@@ -55,9 +55,9 @@ controls. Document the source-backed route contract and reuse unchanged frontend
 
 The maintainer approved separate catalog-read and custom-role TASKs. The Users role picker needs
 [TASK-00022](../tasks/00022-TASK.md)'s Roles read contract, not [TASK-00023](../tasks/00023-TASK.md)'s editing workflow.
-The pinned `RolesPage` requires a mutation service, so mount it with the editing workflow rather than creating a
-temporary read-only page. When a local TASK is ready and Build is invoked, use a registered isolated worktree.
-This TICKET does not authorize implementation.
+The pinned `RolesPage` required a mutation service, so TASK-00023 mounted it with the editing workflow rather than
+creating a temporary read-only page. When a local TASK is ready and Build is invoked, use a registered isolated
+worktree. This TICKET does not authorize implementation.
 
 ## Child TASK status projection
 
@@ -65,11 +65,12 @@ This TICKET does not authorize implementation.
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
 | — | [TASK-00022 — Publish authorized catalog reads and the Permissions page](../tasks/00022-TASK.md) | [TICKET-00017](00017-TICKET.md) | done | [TASK-00019](../tasks/00019-TASK.md) | — | live |
-| — | [TASK-00023 — Manage custom Roles and their Permissions](../tasks/00023-TASK.md) | [TICKET-00017](00017-TICKET.md) | ready-for-agent | [TASK-00022](../tasks/00022-TASK.md) | — | live |
+| — | [TASK-00023 — Manage custom Roles and their Permissions](../tasks/00023-TASK.md) | [TICKET-00017](00017-TICKET.md) | done | [TASK-00022](../tasks/00022-TASK.md) | — | live |
 <!-- planning:children:end -->
 
 ## Progress
 
 [TASK-00022](../tasks/00022-TASK.md#independent-acceptance-and-delivery-checkpoint) passed independent Review and QA
 for catalog reads and the read-only Permissions page. The Roles read contract is ready for the Users role picker.
-The Roles page and custom-role edits remain open in [TASK-00023](../tasks/00023-TASK.md); the TICKET stays open.
+[TASK-00023](../tasks/00023-TASK.md#independent-acceptance-and-delivery-checkpoint) passed independent Review and QA
+for the Roles page, custom Role and Permission writes, and recovery from stale intent. Both child TASKs are done.
