@@ -16,7 +16,10 @@ use Throwable;
  */
 final readonly class ActionAccess
 {
-    private const array PERMISSIONS = ['READ_OWN_SESSIONS', 'DELETE_OWN_SESSIONS', 'READ_ROLES', 'READ_PERMISSIONS'];
+    private const array PERMISSIONS = [
+        'READ_OWN_SESSIONS', 'DELETE_OWN_SESSIONS', 'READ_ROLES', 'READ_PERMISSIONS',
+        'CREATE_ROLES', 'UPDATE_ROLES', 'DELETE_ROLES', 'MANAGE_ROLE_PERMISSIONS'
+    ];
 
     /**
      * Requires valid class-level permission declarations on the executed Action

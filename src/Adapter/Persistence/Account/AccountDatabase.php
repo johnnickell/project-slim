@@ -21,7 +21,7 @@ use Throwable;
  */
 final readonly class AccountDatabase
 {
-    private const int SCHEMA = 2;
+    private const int SCHEMA = 3;
 
     /**
      * Constructs AccountDatabase
@@ -85,20 +85,30 @@ final readonly class AccountDatabase
         $directory = dirname(__DIR__, 4).'/migrations/';
         $sql = ($this->readSql)($directory.'postgresql-account.sql');
         $catalog = ($this->readSql)($directory.'postgresql-catalog.sql');
+        $customRoles = ($this->readSql)($directory.'postgresql-custom-roles.sql');
         $connection = null;
         try {
             $connection = ($this->connect)();
-            $connection->transactional(static function (Connection $connection) use ($sql, $catalog, $import): void {
+            $connection->transactional(static function (Connection $connection) use (
+                $sql,
+                $catalog,
+                $customRoles,
+                $import
+            ): void {
                 // Serialize setup even before any application table exists.
                 $connection->executeQuery('SELECT pg_advisory_xact_lock(739121, 1)');
                 if ($connection->fetchOne("SELECT to_regclass('account_schema')") !== null) {
                     $version = $connection->fetchOne('SELECT version FROM account_schema');
-                    if ($import !== null || !in_array($version, [1, self::SCHEMA], true)) {
+                    if ($import !== null || !in_array($version, [1, 2, self::SCHEMA], true)) {
                         throw new RuntimeException('Import requires a new store; setup requires a supported schema.');
                     }
 
                     if ($version === 1) {
                         self::applySql($connection, $catalog);
+                    }
+
+                    if ($version !== self::SCHEMA) {
+                        self::applySql($connection, $customRoles);
                     }
 
                     return;
@@ -115,6 +125,7 @@ final readonly class AccountDatabase
                     AFTER INSERT ON account_first_admin FOR EACH ROW EXECUTE FUNCTION grant_first_admin_sessions()');
                 $connection->insert('account_schema', ['version' => 1]);
                 self::applySql($connection, $catalog);
+                self::applySql($connection, $customRoles);
             });
         } catch (Throwable) {
             throw new RuntimeException(

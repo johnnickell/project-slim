@@ -48,7 +48,7 @@ final class AccountDatabaseTest extends TestCase
     public function testOpeningChecksThatSetupCommitted(): void
     {
         $connection = $this->createStub(Connection::class);
-        $connection->method('fetchOne')->with('SELECT version FROM account_schema')->willReturn(2);
+        $connection->method('fetchOne')->with('SELECT version FROM account_schema')->willReturn(3);
 
         self::assertSame($connection, new AccountDatabase(static fn (): Connection => $connection)->open());
     }
@@ -73,7 +73,7 @@ final class AccountDatabaseTest extends TestCase
     public function testSetupMarksTheSchemaReadyAfterImport(): void
     {
         $pdo = $this->createMock(PDO::class);
-        $pdo->expects(self::exactly(2))->method('exec')->with('fixture DDL')->willReturn(0);
+        $pdo->expects(self::exactly(3))->method('exec')->with('fixture DDL')->willReturn(0);
         $connection = $this->createMock(Connection::class);
         $connection->method('getNativeConnection')->willReturn($pdo);
         $connection->method('fetchOne')->willReturn(null);
@@ -124,7 +124,7 @@ final class AccountDatabaseTest extends TestCase
     public function testSetupRefusesToReuseAnUnsupportedSchema(): void
     {
         $connection = $this->createMock(Connection::class);
-        $connection->method('fetchOne')->willReturn('account_schema', 3);
+        $connection->method('fetchOne')->willReturn('account_schema', 4);
         $connection->method('transactional')->willReturnCallback(static fn (Closure $operation) => $operation($connection));
         $connection->expects(self::never())->method('getNativeConnection');
         $connection->expects(self::never())->method('insert');
@@ -135,23 +135,38 @@ final class AccountDatabaseTest extends TestCase
         new AccountDatabase(static fn (): Connection => $connection, static fn (): string => 'fixture DDL')->prepare();
     }
 
-    public function testSetupUpgradesAnExistingSchemaWithoutRecreatingIt(): void
+    #[DataProvider('priorSchemas')]
+    public function testSetupUpgradesAnExistingSchemaWithoutRecreatingIt(int $version, array $expected): void
     {
-        $pdo = $this->createMock(PDO::class);
-        $pdo->expects(self::once())->method('exec')->with('postgresql-catalog.sql')->willReturn(0);
+        $applied = [];
+        $pdo = $this->createStub(PDO::class);
+        $pdo->method('exec')->willReturnCallback(static function (string $sql) use (&$applied): int {
+            $applied[] = $sql;
+
+            return 0;
+        });
         $connection = $this->createMock(Connection::class);
-        $connection->method('fetchOne')->willReturn('account_schema', 1);
+        $connection->method('fetchOne')->willReturn('account_schema', $version);
         $connection->method('getNativeConnection')->willReturn($pdo);
         $connection->method('transactional')->willReturnCallback(static fn (Closure $operation) => $operation($connection));
         $connection->expects(self::never())->method('insert');
 
         new AccountDatabase(static fn (): Connection => $connection, basename(...))->prepare();
+
+        self::assertSame($expected, $applied);
+    }
+
+    /** @return iterable<int, array{int, list<string>}> */
+    public static function priorSchemas(): iterable
+    {
+        yield [1, ['postgresql-catalog.sql', 'postgresql-custom-roles.sql']];
+        yield [2, ['postgresql-custom-roles.sql']];
     }
 
     public function testPreparedSchemaNeedsNoNewWrite(): void
     {
         $connection = $this->createMock(Connection::class);
-        $connection->method('fetchOne')->willReturn('account_schema', 2);
+        $connection->method('fetchOne')->willReturn('account_schema', 3);
         $connection->method('transactional')->willReturnCallback(static fn (Closure $operation) => $operation($connection));
         $connection->expects(self::never())->method('insert');
         $connection->expects(self::once())->method('close');

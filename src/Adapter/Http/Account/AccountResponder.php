@@ -30,7 +30,7 @@ final readonly class AccountResponder
      *
      * @param array<string, mixed>|null $data
      */
-    public function respond(#[SensitiveParameter] ?array $data = null): ResponseInterface
+    public function respond(#[SensitiveParameter] ?array $data = null, int $status = 200): ResponseInterface
     {
         $view = $data === null ? null : new readonly class ($data) implements Arrayable {
             /**
@@ -51,7 +51,7 @@ final readonly class AccountResponder
             }
         };
 
-        return $this->responses->fromEnvelope(JSendEnvelope::success($view), 200, ['Cache-Control' => 'no-store']);
+        return $this->responses->fromEnvelope(JSendEnvelope::success($view), $status, ['Cache-Control' => 'no-store']);
     }
 
     /**

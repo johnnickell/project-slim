@@ -191,13 +191,13 @@ purpose-keyed digests, not addresses. Do not treat relay peers as production cli
 ## Browser API v1
 
 The HTTPS shell adds `data-account-schema="2"` at the root. [Slim's client](../../client/src/main.tsx) consumes the
-released `@fight-systems/react-foundation` **0.1.0** public `/account`, `/controls` and `/styles.css` exports. Activation
+released `@fight-systems/react-foundation` **0.4.0** public `/account`, `/controls` and `/styles.css` exports. Activation
 intake uses the package's one-time fragment capture before theme or React setup and removes the fragment from
 browser history. Reset completion uses the corresponding public `captureReset`/`takeReset` exports on
 `/reset-password/complete` and also removes later fragments without reactivating the form. The server never
 receives the mail fragment in a navigation request. Loopback HTTP readiness does
 not load account settings. If account transport admission rejects the configured settings or database, the HTTPS
-root stays public; `/activate`, `/sign-in`, `/sessions`, `/permissions` and the password pages return `404`. The account API returns a safe,
+root stays public; `/activate`, `/sign-in`, `/sessions`, `/roles`, `/permissions` and the password pages return `404`. The account API returns a safe,
 no-store `403`.
 
 Account transport checks that the configured database opens with the required schema. This only proves readiness
@@ -223,7 +223,7 @@ same-origin browsing and resource access. This local policy does not set HSTS.
 | `POST /api/v1/auth/password-reset` | `{email}`, valid account email syntax | `{accepted: true}` for both known and unknown addresses; issues only for an eligible active account, with local post-commit capture. |
 | `POST /api/v1/auth/password-reset/complete` | `{user_id, credential, password, password_confirmation}` from the reset journey; matching new password fields | `{completed: true}`; consumes the one-time grant, revokes active sessions and creates none. Malformed identifiers or credentials return `400`; well-formed but refused credentials, including consumed ones, return a generic `401`. |
 | `POST /api/v1/auth/password/change` | Live `Authorization: Bearer <access JWT>` and `{current_password, password, password_confirmation}`; no target field | `{changed: true}`; changes the caller's password, cancels any outstanding reset, revokes active sessions and clears this browser's account cookies. A wrong current password returns a safe `400`; stale access returns `401`. |
-| `GET /api/v1/me` | `Authorization: Bearer <access JWT>` | `{user_id, email, roles, permissions}` from live persisted authority. Only explicit own-session and catalog-read grants are included; the role label is not authority. |
+| `GET /api/v1/me` | `Authorization: Bearer <access JWT>` | `{user_id, email, roles, permissions}` from live persisted authority. Reports explicit own-session, catalog-read and custom Role write grants; the role label is not authority. |
 | `GET /api/v1/me/sessions` | Live Bearer with `READ_OWN_SESSIONS`; optional `page` (1–1000, default 1), `per_page` (1–100, default 25). No other or duplicate parameters. | `{page, per_page, total_pages, total_records, records}`; usable owned sessions ordered by creation time and ID ascending. Each row has `session_id`, `browser_family`, `device_class`, `created_at`, `last_activity_at`, `idle_expires_at`, `absolute_expires_at`, `remembered`, `current`. Timestamps use UTC and second precision. No owner, secret, digest, or internal revision is returned. |
 | `DELETE /api/v1/me/sessions/{sessionId}` | Live Bearer with `DELETE_OWN_SESSIONS`, exact Origin, canonical UUID and `{}` JSON. | `null` after commit. A current target returns `409` with `data.intent` set to `use_logout`; absent, foreign or no longer usable targets return the same generic `409`. No cookies or credentials are returned. |
 
@@ -281,30 +281,69 @@ default `Name`), and `order` (`asc`, `desc`, default `asc`). Duplicate, malforme
 with ascending ID ties, before it selects the requested page. The page and its total come from one statement
 snapshot. Out-of-range requests echo their requested page and return no records. An empty catalog reports zero
 records and one total page. The Users role picker can call the locked package's `session.authorityCatalog.roles()`
-with these options. It needs `READ_ROLES`, not permission to create or edit roles. There is no Slim Roles page yet.
+with these options. It needs `READ_ROLES`, not permission to create or edit roles.
 
-Open **Permissions** (`/permissions`) in Slim navigation. The locked shared page restores table-owned options
-from the URL and handles table history without retaining rows across a query or authority change. It does not
-search or filter. Authority is checked on requests and through the session lifecycle, not through realtime delivery.
+Open **Roles** (`/roles`) or **Permissions** (`/permissions`) in Slim navigation. The shared pages restore page,
+size and sort from the URL and preserve unrelated host options. They do not search or filter. A new query or lost
+authority retires the previous rows. Authority is checked on requests and through the session lifecycle, not through
+realtime delivery. **Permissions** is read-only; **Roles** uses the shared editor described below.
 
-Existing PostgreSQL schema 1 stores must rerun the same `prepare-account.php` command at their existing origin
-before serving accounts. [The catalog migration](../../migrations/postgresql-catalog.sql) runs in the preparation
-transaction. It seeds the supported permission definitions and grants the two new catalog reads to the explicit
-first-admin claim, if present. Subsequent first-admin claims get both grants in the claim transaction. Existing
-users do not inherit authority from their Role name. Direct grants are not Role membership and are not listed in
-the membership response. No Role or Permission management operation is introduced here.
+Existing PostgreSQL schema 1 or 2 stores must rerun the same `prepare-account.php` command at their existing
+origin before serving accounts. [The catalog migration](../../migrations/postgresql-catalog.sql) seeds the read
+permission definitions and grants the two catalog reads to the explicit first-admin claim, if present. Subsequent
+first-admin claims get both grants in the claim transaction. Direct grants are not Role membership and are not
+listed in the membership response.
+
+## Custom Role definitions and permissions
+
+[The Role routes](../../config/routes/03-catalog.php) declare exact write grants separately from catalog reads.
+[The Role migration](../../migrations/postgresql-custom-roles.sql) adds those grants only to the explicit
+first-admin claim, including an existing claim when upgrading to schema 3. A Role name, cookie, or catalog grant
+does not authorize a write.
+
+| Operation (route name) | Required grant | Closed JSON object | Success `data` |
+| --- | --- | --- | --- |
+| `POST /api/v1/roles` (`api.v1.roles.create`) | `CREATE_ROLES` | `{name}` | `201`, `{role_id}` generated by Slim; starts with no assigned Permissions |
+| `PATCH /api/v1/roles/{roleId}` (`api.v1.roles.rename`) | `UPDATE_ROLES` | `{name, expected_revision}` | `200`, current safe Role record |
+| `DELETE /api/v1/roles/{roleId}` (`api.v1.roles.remove`) | `DELETE_ROLES` | `{expected_revision, confirm: true}` | `200`, `null` after removal |
+| `PUT /api/v1/roles/{roleId}/permissions/{permissionId}` (`api.v1.roles.permissions.grant`) | `MANAGE_ROLE_PERMISSIONS` | `{expected_revision, confirm: true}` | `200`, `{revision}` after ensuring membership |
+| `DELETE /api/v1/roles/{roleId}/permissions/{permissionId}` (`api.v1.roles.permissions.revoke`) | `MANAGE_ROLE_PERMISSIONS` | `{expected_revision, confirm: true}` | `200`, `{revision}` after ensuring absence |
+
+Use exact same Origin, live Bearer, lowercase canonical path UUIDs, and `application/json`. Names match
+`ROLE_` followed by uppercase ASCII letters or underscores, at most 255 characters. Supply the exact revision
+returned by the catalog, not a sequence computed by the client. No request accepts actor identity; each membership
+request targets only the Permission in its path. A grant requires an existing `ADMIN_SAFE` Permission. A managed
+Role is never editable; a managed Permission definition may still be eligible for assignment by tier.
+
+The matched Action checks its grant before input validation. [Role write admission](../../src/Adapter/Persistence/Account/CurrentRoleWriteAuthority.php)
+checks the same caller's live authority again under the account writer fence before the package checks or changes
+the Role. [AccessControl handlers](../../config/application/account-custom-roles.php) run through the shared command
+bus and publish their canonical events for real changes after commit. The [Role store](../../src/Adapter/Persistence/Account/PostgresCustomRoles.php)
+compares the complete predecessor and commits membership and revision together. The exact response revision is the
+unchanged predecessor for an already-satisfied request, or its successor for a real change. It is not a post-commit
+read that could see a later writer. Stale revisions are refused even when the desired membership already holds.
+The shared editor sends one confirmed request per Permission, carries forward the server's exact revision, stops
+on failure and rereads rather than replaying the draft. No new event transport is used.
+
+Responses use the same no-store JSend, safe error messages, and correlation headers as catalog reads. Missing or
+stale authentication yields `401` with `WWW-Authenticate: Bearer`; missing grants, wrong Origin or disallowed
+query input yield `403`. Bad field values, path IDs and missing confirmation yield `400`; oversized or non-JSON
+bodies yield `413` or `415`. Authorized lookups of absent targets yield `404`. Stale revisions, managed or
+assigned Roles, reserved or duplicate names and state conflicts yield `409`. Refresh the current Role or catalog
+and obtain fresh intent after a conflict or unconfirmed write; never replay a stale edit. A transport or event
+failure can occur after commit, so an error is not proof of rollback. No permission-definition write is exposed.
 
 ## Locked PHP contracts
 
 [Composer's lock](../../composer.lock) selects Common **v1.5.1** (`c73690164a9f112dbf14d774c56a7c01519b88aa`)
-and AccessControl **v0.11.0** (`6258682512e2c8d76a3fa655dd633167bd8f55b6`). Slim uses Common's configured
+and AccessControl **v0.12.0** (`3802c3c34b94b5eb8ad74fe2140d2e35f65698c6`). Slim uses Common's configured
 bus, transactional port, password/JWT adapters and safe HTTP policy; AccessControl supplies the aggregate transitions,
 activation and reset delivery workers, synchronous `UserAuthentication`, `PasswordManagement`, `SessionLifecycle`,
 `TokenIssuer` and repository
 constraints. JWT signature verification alone is not admission: Slim checks access type, lifetime and live User,
-session and Role state. The [AccessControl integration guide](https://github.com/johnnickell/fight-access-control/blob/v0.11.0/docs/user-authentication.md)
-describes the coupled write and replay contracts. The first-access stores deliberately do not implement broader
-User/Role management or durable audit, nor depend on internal principal-resolution classes. They must not be
+session and Role state. The [AccessControl integration guide](https://github.com/johnnickell/fight-access-control/blob/v0.12.0/docs/user-authentication.md)
+describes the coupled write and replay contracts. The first-access stores do not implement broader User administration or durable audit, and do not depend on
+internal principal-resolution classes. They must not be
 substituted for future administration adapters without qualifying the added contracts.
 
 Unit tests use development-only `mikey179/vfsstream` **v1.6.12** for virtual files and test doubles for database

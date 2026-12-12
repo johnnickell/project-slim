@@ -19,6 +19,9 @@ enum AccountForm: string
     case RESET_REQUEST = 'password_reset_request';
     case RESET_COMPLETION = 'password_reset_completion';
     case PASSWORD_CHANGE = 'password_change';
+    case CREATE_ROLE = 'create_role';
+    case RENAME_ROLE = 'rename_role';
+    case CONFIRMED_ROLE_REVISION = 'confirmed_role_revision';
 
     /**
      * Rejects extra, missing or invalid values before the Action can receive any input
@@ -56,7 +59,8 @@ enum AccountForm: string
 
         $uuid = '/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/';
         if (
-            (isset($validated['password_confirmation'])
+            (isset($validated['confirm']) && $validated['confirm'] !== true)
+            || (isset($validated['password_confirmation'])
                 && $validated['password'] !== $validated['password_confirmation'])
             || (isset($validated['credential']) && (
                 preg_match('/\A[0-9a-f]{64}\z/', (string) $validated['credential']) !== 1
@@ -141,6 +145,15 @@ enum AccountForm: string
                 'current_password'      => ['currentPassword', 1, 128],
                 'password'              => ['password', 12, 128],
                 'password_confirmation' => ['passwordConfirmation', 12, 128]
+            ],
+            self::CREATE_ROLE => ['name' => ['name', 6, 255]],
+            self::RENAME_ROLE => [
+                'name'              => ['name', 6, 255],
+                'expected_revision' => ['expectedRevision', 38, 46]
+            ],
+            self::CONFIRMED_ROLE_REVISION => [
+                'expected_revision' => ['expectedRevision', 38, 46],
+                'confirm'           => null
             ],
             self::SESSION => []
         };
