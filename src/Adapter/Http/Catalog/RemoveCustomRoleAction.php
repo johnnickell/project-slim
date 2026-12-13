@@ -9,9 +9,11 @@ use App\Adapter\Http\Account\AccountInput;
 use App\Adapter\Http\Account\AccountResponder;
 use App\Adapter\Http\Attribute\OpenApiOperation;
 use App\Adapter\Http\Attribute\RequiresPermission;
-use App\Adapter\Persistence\Account\CurrentRoleWriteAuthority;
+use Closure;
 use Fight\AccessControl\Domain\AccessControl\Role\Command\RemoveCustomRole;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
+use Fight\Common\Application\Attribute\Validation;
+use Fight\Common\Application\Messaging\Command\CommandBus;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -23,9 +25,14 @@ final readonly class RemoveCustomRoleAction
 {
     /**
      * Constructs RemoveCustomRoleAction
+     *
+     * @phpstan-param Closure(): void $fenceRoleWrite
      */
-    public function __construct(private CurrentRoleWriteAuthority $writes, private AccountResponder $response)
-    {
+    public function __construct(
+        private CommandBus $commandBus,
+        private AccountResponder $accountResponder,
+        private Closure $fenceRoleWrite
+    ) {
     }
 
     /**
@@ -35,6 +42,7 @@ final readonly class RemoveCustomRoleAction
         'expected_revision' => OpenApiOperation::ROLE_REVISION,
         'confirm'           => OpenApiOperation::CONFIRMED
     ], ['roleId'])]
+    #[Validation(rules: [CatalogInput::REVISION_RULE, CatalogInput::CONFIRM_RULE])]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         /** @var array{expected_revision: string, confirm: true} $input */
@@ -45,8 +53,9 @@ final readonly class RemoveCustomRoleAction
             CatalogInput::roleRevision($input['expected_revision'])
         );
 
-        $this->writes->dispatch($command, AccountInput::bearer($request));
+        ($this->fenceRoleWrite)();
+        $this->commandBus->execute($command);
 
-        return $this->response->respond();
+        return $this->accountResponder->respond();
     }
 }

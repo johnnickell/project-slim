@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Adapter\Persistence\Account;
 
-use App\Adapter\Persistence\Account\PostgresRolePermissions;
+use App\Adapter\Persistence\Account\PostgresPermissionRepository;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Domain\AccessControl\Permission\Permission;
@@ -17,9 +17,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Class PostgresRolePermissionsTest
+ * Class PostgresPermissionRepositoryTest
  */
-final class PostgresRolePermissionsTest extends TestCase
+final class PostgresPermissionRepositoryTest extends TestCase
 {
     private const string TIME = '2030-01-01T00:00:00.123456Z';
 
@@ -44,7 +44,7 @@ final class PostgresRolePermissionsTest extends TestCase
             $this->expectException(LogicException::class);
         }
 
-        $actual = new PostgresRolePermissions($database)->getById($id);
+        $actual = new PostgresPermissionRepository($database)->getById($id);
 
         if ($state === 'absent') {
             self::assertNull($actual);
@@ -82,10 +82,10 @@ final class PostgresRolePermissionsTest extends TestCase
     {
         $database = $this->createMock(Connection::class);
         $database->expects(self::never())->method('executeStatement');
-        $store = new PostgresRolePermissions($database);
+        $permissionRepository = new PostgresPermissionRepository($database);
 
         $this->expectException(LogicException::class);
-        $store->$method(...$arguments);
+        $permissionRepository->$method(...$arguments);
     }
 
     /**

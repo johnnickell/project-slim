@@ -11,15 +11,13 @@ use App\Adapter\Http\Catalog\CatalogResponder;
 use App\Adapter\Http\Catalog\CreateCustomRoleAction;
 use App\Adapter\Http\Catalog\RemoveCustomRoleAction;
 use App\Adapter\Http\Catalog\RenameCustomRoleAction;
-use App\Adapter\Persistence\Account\CurrentRoleWriteAuthority;
 use App\Application\Account\AccountPrincipal;
-use Doctrine\DBAL\Connection;
+use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\Role\Command\CreateCustomRole;
 use Fight\AccessControl\Domain\AccessControl\Role\Command\RemoveCustomRole;
 use Fight\AccessControl\Domain\AccessControl\Role\Command\RenameCustomRole;
-use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
-use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
+use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
@@ -28,10 +26,7 @@ use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Error\Exception\PreconditionFailed;
-use Fight\Common\Application\Error\Exception\RuleViolation;
-use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\CommandBus;
-use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Messaging\Command\Command;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -65,7 +60,7 @@ final class CustomRoleActionTest extends TestCase
         };
         $bus->expects(self::once())->method('execute')->willReturnCallback($created);
 
-        $response = new CreateCustomRoleAction($this->writes($bus), self::response())
+        $response = new CreateCustomRoleAction($bus, self::response(), static fn () => null)
             ->handle(self::request('POST', ['name' => 'ROLE_NEW']));
 
         self::assertSame(201, $response->getStatusCode());
@@ -80,7 +75,7 @@ final class CustomRoleActionTest extends TestCase
      * Maps the admitted actor, route ID and displayed revision, never a caller-selected actor
      */
     #[DataProvider('changes')]
-    public function testUsesDisplayedRoleIntent(string $method, bool $conflict): void
+    public function testUsesDisplayedRoleIntent(string $method, bool $noOp, bool $conflict): void
     {
         $role = RoleId::fromString(self::ROLE);
         $actor = UserId::fromString(self::ACTOR);
@@ -95,22 +90,23 @@ final class CustomRoleActionTest extends TestCase
         $call = $commandBus->expects(self::once())->method('execute')->with($command);
         if ($conflict) {
             $call->willThrowException(new PreconditionFailed());
-            $this->expectException(StateConflict::class);
+            $this->expectException(PreconditionFailed::class);
         }
 
-        $queryBus = $this->createMock(QueryBus::class);
-        if ($rename && !$conflict) {
-            $queryBus->expects(self::once())->method('fetch')->with(new GetRoleById($role))
-                ->willReturn(new RoleView($role, $name, false, [], $revision->next()));
-        } else {
-            $queryBus->expects(self::never())->method('fetch');
-        }
-
-        $writes = $this->writes($commandBus);
         $responder = self::response();
-        $action = new RemoveCustomRoleAction($writes, $responder);
+        $action = new RemoveCustomRoleAction($commandBus, $responder, static fn () => null);
         if ($rename) {
-            $action = new RenameCustomRoleAction($writes, $queryBus, new CatalogResponder($responder));
+            $roleRepository = $this->createMock(RoleRepository::class);
+            $now = new DateTimeImmutable('2030-01-01T00:00:00Z');
+            $predecessor = $noOp ? $name : RoleName::fromString('ROLE_OLD');
+            $roleRepository->expects(self::once())->method('getById')->with($role)
+                ->willReturn(Role::reconstitute($role, $predecessor, [], false, $now, $now, $revision));
+            $action = new RenameCustomRoleAction(
+                $commandBus,
+                $roleRepository,
+                new CatalogResponder($responder),
+                static fn () => null
+            );
         }
         $app = AppFactory::create(new ResponseFactory());
         $app->map([$method], '/roles/{roleId}', $action->handle(...));
@@ -122,7 +118,7 @@ final class CustomRoleActionTest extends TestCase
             'role_id'  => self::ROLE,
             'name'     => 'ROLE_RENAMED',
             'managed'  => false,
-            'revision' => $revision->next()->toString()
+            'revision' => ($noOp ? $revision : $revision->next())->toString()
         ] : null;
         self::assertSame(200, $response->getStatusCode());
         self::assertSame(['status' => 'success', 'data' => $expected], json_decode(
@@ -135,27 +131,15 @@ final class CustomRoleActionTest extends TestCase
     /**
      * Provides revision-aware mutations with and without conflicts
      *
-     * @return iterable<array{string, bool}>
+     * @return iterable<array{string, bool, bool}>
      */
     public static function changes(): iterable
     {
-        yield ['PATCH', false];
-        yield ['PATCH', true];
-        yield ['DELETE', false];
-        yield ['DELETE', true];
-    }
-
-    /**
-     * Maps a reserved Role name refusal without exposing package diagnostics
-     */
-    public function testCreateMapsRuleRefusal(): void
-    {
-        $bus = $this->createStub(CommandBus::class);
-        $bus->method('execute')->willThrowException(new RuleViolation());
-
-        $this->expectException(StateConflict::class);
-        new CreateCustomRoleAction($this->writes($bus), self::response())
-            ->handle(self::request('POST', ['name' => 'ROLE_SUPER_ADMIN']));
+        yield ['PATCH', false, false];
+        yield ['PATCH', true, false];
+        yield ['PATCH', false, true];
+        yield ['DELETE', false, false];
+        yield ['DELETE', false, true];
     }
 
     /**
@@ -205,18 +189,5 @@ final class CustomRoleActionTest extends TestCase
     private static function response(): AccountResponder
     {
         return new AccountResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()));
-    }
-
-    /**
-     * Supplies the Action-level command boundary without opening PostgreSQL
-     */
-    private function writes(CommandBus $bus): CurrentRoleWriteAuthority
-    {
-        return new CurrentRoleWriteAuthority(
-            self::principal(...),
-            $this->createStub(Connection::class),
-            $bus,
-            $this->createStub(RoleRepository::class)
-        );
     }
 }

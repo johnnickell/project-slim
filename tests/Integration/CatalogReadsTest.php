@@ -9,14 +9,18 @@ use App\Adapter\Persistence\Account\AccountSettings;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
+use Fight\AccessControl\Domain\AccessControl\Role\Event\CustomRoleRenamed;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\ListRoles;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Application\Messaging\Command\CommandBus;
+use Fight\Common\Application\Messaging\Event\SynchronousEventDispatcher;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Service\Container;
 use Fight\Common\Domain\Repository\Pagination;
 use Fight\Common\Domain\Repository\ResultSet;
+use Fight\Common\Domain\Utility\ClassName;
 use SensitiveParameter;
 use Slim\App;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -274,6 +278,103 @@ final class CatalogReadsTest extends PostgresTestCase
             'role.permission_revoked' => [$revision, $successor],
             'role.permission_granted' => [$successor, $granted]
         ], self::READ_OWN_SESSIONS);
+    }
+
+    /**
+     * Refuses denied and invalid writes before they need the writer fence or command bus
+     */
+    public function testRefusedMatchedWritesDoNotNeedTheWriterFence(): void
+    {
+        [$app, $container] = $this->application();
+        $connection = $container->get(Connection::class);
+        $password = bin2hex(random_bytes(24));
+        $revision = $this->seed(
+            $connection,
+            UserId::generate()->toString(),
+            UserId::generate()->toString(),
+            password_hash($password, PASSWORD_BCRYPT)
+        );
+        $authentication = $container->get(UserAuthentication::class);
+        $access = $authentication->login('reader@example.test', $password)->getAccessToken()->toString();
+        $peer = $authentication->login('peer@example.test', $password)->getAccessToken()->toString();
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::never())->method('execute');
+        $container->set(CommandBus::class, static fn (): CommandBus => $commandBus);
+        $role = '/api/v1/roles/'.self::ALPHA_ROLE;
+        $permission = $role.'/permissions/'.self::READ_OWN_SESSIONS;
+
+        $writer = $container->get(AccountDatabase::class)->open();
+        $writer->beginTransaction();
+        try {
+            $writer->executeStatement('LOCK TABLE account_write_fence IN EXCLUSIVE MODE');
+            $this->request($app, '/api/v1/roles', 403, $peer, 'POST', ['name' => 'ROLE_VALID']);
+            $this->request($app, '/api/v1/roles', 403, $peer, 'POST', ['name' => false]);
+            $this->request($app, '/api/v1/roles', 400, $access, 'POST', ['name' => 'ROLE_'.str_repeat('A', 251)]);
+            $this->request($app, '/api/v1/roles', 400, $access, 'POST', ['name' => 'ROLE_UNSUPPORTED1']);
+            $this->request($app, $role, 400, $access, 'PATCH', ['name' => 'ROLE_VALID', 'expected_revision' => true]);
+            $this->request($app, $role, 400, $access, 'DELETE', [
+                'expected_revision' => $revision, 'confirm' => 'true'
+            ]);
+            $this->request($app, $permission, 400, $access, 'PUT', [
+                'expected_revision' => $revision, 'confirm' => false
+            ]);
+            $this->request($app, $permission, 400, $access, 'DELETE', [
+                'expected_revision' => $revision, 'extra' => true
+            ]);
+            $this->request($app, $role.'/permissions/invalid', 400, $access, 'PUT', [
+                'expected_revision' => $revision, 'confirm' => true
+            ]);
+        } finally {
+            $writer->rollBack();
+            $writer->close();
+        }
+        self::assertFalse($connection->isTransactionActive());
+    }
+
+    /**
+     * Returns this command's committed revision even if a later write wins before the response
+     */
+    public function testRenameDoesNotReturnALaterRevision(): void
+    {
+        [$app, $container] = $this->application();
+        $connection = $container->get(Connection::class);
+        $password = bin2hex(random_bytes(24));
+        $revision = $this->seed(
+            $connection,
+            UserId::generate()->toString(),
+            UserId::generate()->toString(),
+            password_hash($password, PASSWORD_BCRYPT)
+        );
+        $access = $container->get(UserAuthentication::class)->login('reader@example.test', $password)
+            ->getAccessToken()->toString();
+        $ownRevision = RoleRevision::fromString($revision)->next();
+        $laterRevision = $ownRevision->next()->toString();
+        $eventDispatcher = $container->get(SynchronousEventDispatcher::class);
+        $eventDispatcher->addHandler(ClassName::underscore(CustomRoleRenamed::class), static function () use (
+            $connection,
+            $ownRevision,
+            $laterRevision
+        ): void {
+            self::assertFalse($connection->isTransactionActive());
+            self::assertSame(1, $connection->update('account_role', [
+                'name'     => 'ROLE_LATER',
+                'revision' => $laterRevision
+            ], ['id' => self::ALPHA_ROLE, 'revision' => $ownRevision->toString()]));
+        });
+        $response = $this->request($app, '/api/v1/roles/'.self::ALPHA_ROLE, 200, $access, 'PATCH', [
+            'name'              => 'ROLE_FIRST',
+            'expected_revision' => $revision
+        ]);
+
+        self::assertSame([
+            'role_id'  => self::ALPHA_ROLE,
+            'name'     => 'ROLE_FIRST',
+            'managed'  => false,
+            'revision' => $ownRevision->toString()
+        ], $response);
+        self::assertSame($laterRevision, $connection->fetchOne('SELECT revision FROM account_role WHERE id = ?', [
+            self::ALPHA_ROLE
+        ]));
     }
 
     /**

@@ -318,10 +318,13 @@ returned by the catalog, not a sequence computed by the client. No request accep
 request targets only the Permission in its path. A grant requires an existing `ADMIN_SAFE` Permission. A managed
 Role is never editable; a managed Permission definition may still be eligible for assignment by tier.
 
-The matched Action checks its grant before input validation. [Role write admission](../../src/Adapter/Persistence/Account/CurrentRoleWriteAuthority.php)
-checks the same caller's live authority again under the account writer fence before the package checks or changes
-the Role. [AccessControl handlers](../../config/application/account-custom-roles.php) run through the shared command
-bus and publish their canonical events for real changes after commit. The [Role store](../../src/Adapter/Persistence/Account/PostgresCustomRoles.php)
+[Role write admission](../../src/Adapter/Http/Catalog/RoleWriteSecurity.php) checks authentication and the
+matched Action's grant before validating input. For a valid write it holds the grant row through commit. Current
+fenced writers never update or delete grant rows; any future grant editor must preserve the lock order. The
+Action uses its Common validation metadata and waits for the account writer fence only after mapping valid input.
+Under that fence, the same actor and session are verified again before direct dispatch through the shared command bus.
+[AccessControl handlers](../../config/application/account-custom-roles.php) commit the admitted transaction and
+publish their canonical events for real changes after commit. The [Role store](../../src/Adapter/Persistence/Account/PostgresRoleRepository.php)
 compares the complete predecessor and commits membership and revision together. The exact response revision is the
 unchanged predecessor for an already-satisfied request, or its successor for a real change. It is not a post-commit
 read that could see a later writer. Stale revisions are refused even when the desired membership already holds.
@@ -333,13 +336,17 @@ read authority. Reopen membership to inspect its latest state. No new event tran
 ### Custom Role write flow
 
 Arrows show runtime order. This view covers the five Role write operations, not credential setup, catalog
-paging, or browser rendering. The command bus hop is indirect, through the registered package handler.
+paging, or browser rendering. The command bus invokes the registered package handler.
 
 ```text
-Browser -> Slim matched Action: exact grant, Origin, bounded JSON and path
-        -> Common command bus -> AccessControl Role handler
-             Begin PostgreSQL transaction and take the account writer fence
-             -> Slim rechecks live actor and exact write grant
+Browser -> Slim: Origin, matched Role write
+        -> Authenticate the live caller; missing or stale bearer returns 401 here
+        -> Begin PostgreSQL transaction; check and lock the Action's declared grant once
+        -> Validate bounded JSON from Action metadata and map typed intent
+           Denied grant or invalid input: return safe failure without waiting for the fence
+        -> Take the account writer fence; verify the same live actor and session again
+        -> Read the response predecessor where needed
+        -> Action -> Common command bus -> AccessControl Role handler
              -> Package checks target, eligibility and expected revision
                 Refused: no success evidence; return safe failure
                 Confirmed no-op: no change or success evidence
@@ -350,7 +357,7 @@ Browser -> Slim matched Action: exact grant, Origin, bounded JSON and path
 ```
 
 [Composition](../../config/application/account-custom-roles.php) binds the package audit port and writer unit of
-work to the same connection. [PostgresRoleAudit::add](../../src/Adapter/Persistence/Account/PostgresRoleAudit.php)
+work to the same connection. [PostgresAuditEvidenceRepository::add](../../src/Adapter/Persistence/Account/PostgresAuditEvidenceRepository.php)
 appends complete package evidence, including the actor, target, action, trusted time, correlation and revision
 facts, without a separate commit. [Schema 4](../../migrations/postgresql-role-audit.sql) keeps this evidence
 private in PostgreSQL even after the Role is removed; it does not backfill earlier changes. No API exposes it.

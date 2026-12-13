@@ -6,11 +6,17 @@ namespace App\Adapter\Http\Account;
 
 use Closure;
 use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
+use Fight\Common\Application\Attribute\Validation;
+use Fight\Common\Application\Validation\Exception\ValidationException;
+use Fight\Common\Application\Validation\ValidationService;
 use JsonException;
+use LogicException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use ReflectionMethod;
+use Slim\Routing\RouteContext;
 use stdClass;
 
 /**
@@ -21,11 +27,13 @@ final readonly class AccountInput implements MiddlewareInterface
     /**
      * Constructs AccountInput
      *
-     * @param AccountForm $form        Declares the accepted inputs
-     * @param Closure     $scanStrings Runs preg_match_all or an equivalent with by-reference offset matches
+     * @param AccountForm|null $form        Uses matched Action metadata when no legacy form is supplied
+     * @param Closure          $scanStrings Runs preg_match_all or an equivalent with by-reference offset matches
      */
-    public function __construct(private AccountForm $form, private Closure $scanStrings = preg_match_all(...))
-    {
+    public function __construct(
+        private ?AccountForm $form = null,
+        private Closure $scanStrings = preg_match_all(...)
+    ) {
     }
 
     /**
@@ -112,6 +120,41 @@ final readonly class AccountInput implements MiddlewareInterface
             throw SafeHttpFailure::badRequest();
         }
 
-        return $handler->handle($request->withAttribute(self::class, $this->form->validate($input)));
+        $validated = $this->form?->validate($input) ?? self::validateMatchedAction($request, $input);
+
+        return $handler->handle($request->withAttribute(self::class, $validated));
+    }
+
+    /**
+     * Validates a closed input object using only the matched Action's body rules
+     *
+     * @param ServerRequestInterface   $request The matched HTTP request
+     * @param array<string, bool|string> $input   The parsed JSON object
+     *
+     * @return array<string, mixed>
+     */
+    private static function validateMatchedAction(ServerRequestInterface $request, array $input): array
+    {
+        $action = RouteContext::fromRequest($request)->getRoute()?->getCallable();
+        if (!is_string($action) || !str_ends_with($action, ':handle')) {
+            throw new LogicException('Invalid Action for matched input validation.');
+        }
+
+        $declarations = new ReflectionMethod(substr($action, 0, -strlen(':handle')), 'handle')
+            ->getAttributes(Validation::class);
+        if (count($declarations) !== 1) {
+            throw new LogicException('Matched Action requires one Validation declaration.');
+        }
+
+        $rules = $declarations[0]->newInstance()->rules();
+        if (count($input) !== count($rules) || array_diff(array_keys($input), array_column($rules, 'field')) !== []) {
+            throw SafeHttpFailure::badRequest();
+        }
+
+        try {
+            return new ValidationService()->validate($input, $rules)->toArray();
+        } catch (ValidationException) {
+            throw SafeHttpFailure::badRequest();
+        }
     }
 }

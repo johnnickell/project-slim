@@ -18,6 +18,18 @@ use Slim\Routing\RouteContext;
  */
 final readonly class CatalogInput
 {
+    public const array NAME_RULE = [
+        'field' => 'name',
+        'label' => 'Role name',
+        'rules' => 'required|type[string]|min_length[6]|max_length[255]'
+    ];
+    public const array REVISION_RULE = [
+        'field' => 'expected_revision',
+        'label' => 'Expected Role revision',
+        'rules' => 'required|type[string]|min_length[38]|max_length[46]'
+    ];
+    public const array CONFIRM_RULE = ['field' => 'confirm', 'label' => 'Confirmation', 'rules' => 'required|true'];
+
     /**
      * Validates canonical, bounded catalog paging and ordering fields
      */

@@ -9,10 +9,13 @@ use App\Adapter\Http\Account\AccountInput;
 use App\Adapter\Http\Account\AccountResponder;
 use App\Adapter\Http\Attribute\OpenApiOperation;
 use App\Adapter\Http\Attribute\RequiresPermission;
-use App\Adapter\Persistence\Account\CurrentRoleWriteAuthority;
+use Closure;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Role\Command\RevokePermissionFromCustomRole;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
+use Fight\Common\Application\Attribute\Validation;
+use Fight\Common\Application\Messaging\Command\CommandBus;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -24,9 +27,15 @@ final readonly class RevokeRolePermissionAction
 {
     /**
      * Constructs RevokeRolePermissionAction
+     *
+     * @phpstan-param Closure(): void $fenceRoleWrite
      */
-    public function __construct(private CurrentRoleWriteAuthority $writes, private AccountResponder $response)
-    {
+    public function __construct(
+        private CommandBus $commandBus,
+        private RoleRepository $roleRepository,
+        private AccountResponder $accountResponder,
+        private Closure $fenceRoleWrite
+    ) {
     }
 
     /**
@@ -36,6 +45,7 @@ final readonly class RevokeRolePermissionAction
         'expected_revision' => OpenApiOperation::ROLE_REVISION,
         'confirm'           => OpenApiOperation::CONFIRMED
     ], ['roleId', 'permissionId'])]
+    #[Validation(rules: [CatalogInput::REVISION_RULE, CatalogInput::CONFIRM_RULE])]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         /** @var array{expected_revision: string, confirm: true} $input */
@@ -46,8 +56,13 @@ final readonly class RevokeRolePermissionAction
             PermissionId::fromString(CatalogInput::id($request, 'permissionId')),
             CatalogInput::roleRevision($input['expected_revision'])
         );
-        $revision = $this->writes->dispatch($command, AccountInput::bearer($request));
+        ($this->fenceRoleWrite)();
+        $revision = $command->getExpectedRevision();
+        $role = RoleWritePredecessor::read($this->roleRepository, $command->getRoleId(), $revision);
+        $this->commandBus->execute($command);
 
-        return $this->response->respond(['revision' => $revision->toString()]);
+        $committed = $role->hasPermission($command->getPermissionId()) ? $revision->next() : $revision;
+
+        return $this->accountResponder->respond(['revision' => $committed->toString()]);
     }
 }
