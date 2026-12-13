@@ -27,6 +27,7 @@ Requirements are not executable work; see the [requirement index](README.md). [M
 | Needs Info / Human Action | [TASK-00013 — Prepare Fight Common 2.0 Migration](../tasks/00013-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00030 — Make Slim account storage and delivery configurable across environments](../tasks/00030-TASK.md) | needs-triage | — |
 | Needs Info / Human Action | [TASK-00033 — Keep Slim startup and account setup on the enrolled checkout origin](../tasks/00033-TASK.md) | needs-info | — |
+| Needs Info / Human Action | [TASK-00061 — Retire the Slim file backlog at hosted activation](../tasks/00061-TASK.md) | needs-info | [TASK-00058](../tasks/00058-TASK.md) |
 | Ready Frontier | [TASK-00058 — Pilot isolated Slim checkouts outside the shared web mount](../tasks/00058-TASK.md) | ready-for-agent | — |
 <!-- planning:next:end -->
 
@@ -150,6 +151,7 @@ Completed edges remain history, not blockers. Readiness never grants execution a
 | — | [TASK-00043 — Recover credential delivery on demand](../tasks/00043-TASK.md) | [TICKET-00023](00023-TICKET.md) | ready-for-agent | — | — | live |
 | — | [TASK-00053 — Name Slim's remaining AccessControl PostgreSQL repositories](../tasks/00053-TASK.md) | Standalone chore | ready-for-agent | [TASK-00050](../tasks/00050-TASK.md) | — | live |
 | — | [TASK-00057 — Align Slim’s canonical planning layout](../tasks/00057-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
+| — | [TASK-00059 — Move Role write transactions behind the command handlers](../tasks/00059-TASK.md) | Standalone chore | ready-for-agent | [TASK-00050](../tasks/00050-TASK.md) | — | live |
 <!-- planning:ready:end -->
 
 ## Waiting
@@ -159,6 +161,7 @@ Unfinished TASK dependencies derive waiting state.
 <!-- planning:waiting:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
+| 4 | [TASK-00060 — Keep Slim run evidence in its owning workspace](../tasks/00060-TASK.md) | Standalone chore | ready-for-agent | [TASK-00058](../tasks/00058-TASK.md) | [TASK-00058](../tasks/00058-TASK.md) | live |
 | — | [TASK-00025 — Invite users and recover pending invitations](../tasks/00025-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | [TASK-00024](../tasks/00024-TASK.md) | live |
 | — | [TASK-00026 — Enable, disable, and restore users](../tasks/00026-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | [TASK-00024](../tasks/00024-TASK.md) | live |
 | — | [TASK-00027 — Assign and remove user roles](../tasks/00027-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md), [TASK-00022](../tasks/00022-TASK.md) | [TASK-00024](../tasks/00024-TASK.md) | live |
@@ -176,7 +179,6 @@ Unfinished TASK dependencies derive waiting state.
 | — | [TASK-00054 — Reuse AccessControl invitation issuance in Slim first-admin setup](../tasks/00054-TASK.md) | Standalone chore | ready-for-agent | [TASK-00053](../tasks/00053-TASK.md) | [TASK-00053](../tasks/00053-TASK.md) | live |
 | — | [TASK-00055 — Reuse AccessControl principal resolution where Slim has parity](../tasks/00055-TASK.md) | Standalone chore | ready-for-agent | [TASK-00053](../tasks/00053-TASK.md) | [TASK-00053](../tasks/00053-TASK.md) | live |
 | — | [TASK-00056 — Reuse AccessControl Role and Permission catalog reads](../tasks/00056-TASK.md) | Standalone chore | ready-for-agent | [TASK-00053](../tasks/00053-TASK.md) | [TASK-00053](../tasks/00053-TASK.md) | live |
-| — | [TASK-00059 — Move Role write transactions behind the command handlers](../tasks/00059-TASK.md) | Standalone chore | ready-for-agent | [TASK-00050](../tasks/00050-TASK.md) | [TASK-00050](../tasks/00050-TASK.md) | live |
 <!-- planning:waiting:end -->
 
 Requirement-level dependencies are not automatically blockers on every child TASK. Completed TASK edges stay in
@@ -193,6 +195,7 @@ TASK-00013 still needs the Common 2.0 contract, deprecation-removal inventory an
 | — | [TASK-00013 — Prepare Fight Common 2.0 Migration](../tasks/00013-TASK.md) | [TICKET-00014](00014-TICKET.md) | needs-info | — | — | live |
 | — | [TASK-00030 — Make Slim account storage and delivery configurable across environments](../tasks/00030-TASK.md) | Standalone chore | needs-triage | — | — | live |
 | — | [TASK-00033 — Keep Slim startup and account setup on the enrolled checkout origin](../tasks/00033-TASK.md) | Standalone bug | needs-info | — | — | live |
+| — | [TASK-00061 — Retire the Slim file backlog at hosted activation](../tasks/00061-TASK.md) | Standalone chore | needs-info | [TASK-00058](../tasks/00058-TASK.md) | [TASK-00058](../tasks/00058-TASK.md) | live |
 <!-- planning:info:end -->
 
 ## Recently Closed / Done
