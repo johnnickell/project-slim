@@ -176,6 +176,7 @@ Unfinished TASK dependencies derive waiting state.
 | — | [TASK-00054 — Reuse AccessControl invitation issuance in Slim first-admin setup](../tasks/00054-TASK.md) | Standalone chore | ready-for-agent | [TASK-00053](../tasks/00053-TASK.md) | [TASK-00053](../tasks/00053-TASK.md) | live |
 | — | [TASK-00055 — Reuse AccessControl principal resolution where Slim has parity](../tasks/00055-TASK.md) | Standalone chore | ready-for-agent | [TASK-00053](../tasks/00053-TASK.md) | [TASK-00053](../tasks/00053-TASK.md) | live |
 | — | [TASK-00056 — Reuse AccessControl Role and Permission catalog reads](../tasks/00056-TASK.md) | Standalone chore | ready-for-agent | [TASK-00053](../tasks/00053-TASK.md) | [TASK-00053](../tasks/00053-TASK.md) | live |
+| — | [TASK-00059 — Move Role write transactions behind the command handlers](../tasks/00059-TASK.md) | Standalone chore | ready-for-agent | [TASK-00050](../tasks/00050-TASK.md) | [TASK-00050](../tasks/00050-TASK.md) | live |
 <!-- planning:waiting:end -->
 
 Requirement-level dependencies are not automatically blockers on every child TASK. Completed TASK edges stay in
