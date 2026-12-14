@@ -23,7 +23,7 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | 2 | [TASK-00050 — Use the shared CommandBus for Role writes](00050-TASK.md) | Standalone chore | done | [TASK-00023](00023-TASK.md) | — | live |
 | 3 | [TASK-00003 — Establish Independent Review Handoffs](00003-TASK.md) | [TICKET-00007](../tickets/00007-TICKET.md) | done | [TASK-00001](00001-TASK.md) | — | live |
 | 4 | [TASK-00004 — Establish Ownership and PHP Conventions](00004-TASK.md) | [TICKET-00008](../tickets/00008-TICKET.md) | done | [TASK-00001](00001-TASK.md) | — | live |
-| 4 | [TASK-00060 — Keep Slim run evidence in its owning workspace](00060-TASK.md) | Standalone chore | ready-for-agent | [TASK-00058](00058-TASK.md) | — | live |
+| 4 | [TASK-00060 — Keep Slim run evidence in its owning workspace](00060-TASK.md) | Standalone chore | done | [TASK-00058](00058-TASK.md) | — | live |
 | 5 | [TASK-00005 — Retire Framework Certification](00005-TASK.md) | [TICKET-00009](../tickets/00009-TICKET.md) | done | [TASK-00001](00001-TASK.md) | — | live |
 | 6 | [TASK-00006 — Qualify Released Dependencies](00006-TASK.md) | [TICKET-00010](../tickets/00010-TICKET.md) | done | [TASK-00005](00005-TASK.md) | — | live |
 | 7 | [TASK-00007 — Make Development Runtime Worktree-Safe](00007-TASK.md) | [TICKET-00011](../tickets/00011-TICKET.md) | done | [TASK-00001](00001-TASK.md) | — | live |

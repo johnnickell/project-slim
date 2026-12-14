@@ -84,14 +84,21 @@ removes only reserved task image tags, project containers, private networks and 
 Main down preserves named data volumes. Unknown resource labels and foreign consumers, including stopped
 containers, hold the affected teardown instead of being treated as disposable.
 
-A normal `bin/build` first runs offline planning validation freshly. The checkout-local `var/build.json` points
-to the original successful full-gate receipt and log under ignored `.runs/build/`. Reuse requires identical
+A normal `bin/build` runs offline planning validation freshly. The selected runtime's `var/build.json` pointer
+stays with its generated artifacts. New gate logs and receipts are retained in the canonical Git base at
+`.runs/build/gates/<compose-project>/run-*/`; the build lock is in the same project's gate directory.
+Each new pointer is relative to the canonical Git base and can only reuse evidence for the selected project and
+checkout. Older checkout-relative pointers still read their original evidence in place if it qualifies. Reuse requires identical
 source, installed dependencies/lockfile, governing instructions and generated artifacts, plus unchanged
 original evidence. Database contents/schema/identity, containers, runtime tools and inherited environment
 values are not fingerprinted or queried for cache reuse. Ordinary planning record Markdown is
 excluded from application inputs; planning conventions, agent instructions, ADRs, templates and executable
 planning inputs remain covered. Symlink targets and bytes/modes are covered. Missing, changed or unreadable
-evidence cannot qualify a hit. Concurrent builds refuse the same checkout's lock.
+evidence cannot qualify a hit. Concurrent builds of the same checkout are refused. During cutover, the
+wrapper also takes the old lock at `<selected output root>/var/build.lock`. It keeps an existing inode or
+creates one empty compatibility lock on first use if none exists: skipping a missing path would let an
+older wrapper create and lock it mid-build. Do not replace or delete either lock file. The old path receives
+no new logs or receipts. A different checkout has separate locks and can still build.
 
 A cache hit skips build preparation, including dependency installation/update and image builds.
 On a miss, configured preparation runs first and its resulting dependency contents become the gate inputs.
@@ -100,6 +107,41 @@ pointer before fresh execution; failures never publish a success. Changing Pi ro
 services does not invalidate an otherwise qualifying receipt. Old cache formats require one fresh build.
 Report fresh planning separately from the named original application receipt; a cache hit does not provide
 independent Review/QA acceptance or permit publication/merge by itself.
+
+### Detached task build
+
+Run from the selected checkout. Use the absolute, canonical TASK run directory from the current Work, Build or
+Sync binding, not `/private/tmp` or a new run. Give each attempt its own log and exit file. For example, set
+`run_dir` to that directory, and `attempt` to a unique name such as `work-01-build`:
+
+```sh
+screen -dmS "$attempt" /bin/zsh -lc '
+  umask 077
+  set -o noclobber
+  ./bin/build > "$1/$2.log" 2>&1
+  print -r -- $? > "$1/$2.exit"
+' sh "$run_dir" "$attempt"
+```
+
+Use fresh filenames for a distinct attempt. Inspect the exact log, then require an exit file containing `0`.
+Once preparation or the gate starts, only a successful gate result clears the recovery hold automatically.
+A failed preparation, nonzero gate result or lost result leaves
+`<base>/.runs/build/gates/<compose-project>/incomplete`, which names the original `run-*` directory. Compose
+can return exit `1` after dispatch without reporting whether the work stopped. A nonzero exit file is not proof
+of settlement, and a missing exit file is not permission to retry. The preparation and gate inherit both locks,
+but free locks and an exited launcher do not prove that a descendant or Docker operation has stopped.
+Do not restart, switch to an older wrapper or use `--force` while the original effects are uncertain. A new
+wrapper refuses that checkout while the hold remains, even with `--force`.
+
+The operator must keep the exact checkout out of new builds while reconciling the original attempt. Check
+its receipt and log, the original host process tree, and any in-flight operations and work in the exact
+Compose project. For an interrupted older wrapper, these same checks are necessary before adopting the new
+wrapper; the old wrapper does not record an `incomplete` file. If absence cannot be established, leave the
+hold in place. Only after recording positive absence in the bound TASK run may the operator remove just the
+transient `incomplete` file, if present, and launch a new attempt. Preserve both locks and the original
+receipt and log. A gate receipt is not the detached launcher's exit file or independent acceptance.
+
+### Runtime state and evidence retention
 
 The locator and generated Compose config are in the selected runtime directory, not a second resource inventory
 or a worker/PID admission ledger. Application boot never depends on `.runs/`.
@@ -141,6 +183,23 @@ Finish uses Worktrunk's ordinary clean-source and non-force branch checks. If Wo
 unmerged local ref, record that outcome; do not force it. The remote PR branch survives.
 Verify source, registration, local ref, runtime and generated config absence separately.
 After successful retirement, repeat using the original absolute path; do not redirect through a surviving ref.
+
+## Preview a run evidence batch
+
+Start with top-level names and explicit owner references, not recursive scratch contents. Keep canonical reports,
+locks and necessary history. Classify known inactive entries as relocation or retirement candidates; leave entries
+with unknown owners unresolved. Do not select source registrations, runtime locators, certificates or shared data
+for this procedure.
+
+For a separately selected inactive batch, save a dry-run manifest outside it. List each original and proposed path,
+type, mode and SHA-256 digest of the file bytes, plus exclusions and ownership proof. Check for live readers and
+writers, path aliases, symlinks and collisions. Changed bytes or modes, a new consumer, an ambiguous owner or an
+occupied destination voids the plan. A dry run never grants permission to move or retire real evidence.
+
+Keep old links readable through an explicit locator that maps each old path to its verified new path; do not edit
+historical receipts or use links to redirect active writers. Reversal verifies the same identity and a vacant
+original path before moving back. Confirm the applied batch has no new proposals on repeat. Use disposable
+fixtures to exercise apply and reversal without touching actual history.
 
 ## Runtime-free qualification fixtures
 
