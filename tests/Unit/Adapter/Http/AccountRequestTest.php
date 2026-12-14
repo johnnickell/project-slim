@@ -211,7 +211,9 @@ final class AccountRequestTest extends TestCase
             }
         };
 
-        self::assertSame(204, new AccountInput()->process($this->request('{}', RefreshAction::class), $handler)->getStatusCode());
+        $response = new AccountInput()->process($this->request('{}', RefreshAction::class), $handler);
+
+        self::assertSame(204, $response->getStatusCode());
     }
 
     /**
@@ -256,7 +258,9 @@ final class AccountRequestTest extends TestCase
         yield 'wrong container' => ['[]'];
         yield 'numeric form key' => ['{"0":"unexpected"}'];
         yield 'missing field' => ['{"email":"synthetic@example.test","remember":true}'];
-        yield 'embedded null' => ['{"email":"synthetic@example.test","password":"fixture\u0000input","remember":false}'];
+        yield 'embedded null' => [
+            '{"email":"synthetic@example.test","password":"fixture\u0000input","remember":false}'
+        ];
         yield 'numeric rather than Boolean value' => ['{"remember":1}'];
         yield 'wrong field type' => ['{"email":"synthetic@example.test","password":"synthetic fixture","remember":"false"}'];
         yield 'duplicate' => ['{"email":"synthetic@example.test","password":"synthetic fixture","remember":true,"remember":false}'];
