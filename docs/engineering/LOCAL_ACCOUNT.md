@@ -160,7 +160,10 @@ Catalog reads (arrows show request order):
   3. CatalogReads -> enforce the query's grant(s), then dispatch through the private in-process QueryBus
   4. QueryBus dispatches to the registered catalog handler:
      Roles/Permissions -> PostgresCatalogReads -> PostgreSQL -> safe Views -> CatalogResponder -> no-store JSON
-     Users -> PostgresUserDirectoryQueryHandler -> PostgreSQL -> DirectoryUser views -> UserDirectoryResponder -> no-store JSON
+     Users -> ListDirectoryUsersHandler / GetDirectoryUserHandler (Application)
+       -> UserDirectory read interface -> PostgresUserDirectory (Adapter) -> PostgreSQL
+       -> DirectoryUser views -> UserDirectoryResponder -> no-store JSON
+     An absent User detail becomes not found in the Application handler.
   Denial at either grant check stops before dispatching the catalog query.
 ```
 
@@ -182,12 +185,17 @@ This view also describes the [invitation CLI](../../scripts/invite-first-admin.p
 and the [catalog use case](../../src/Application/Account/CatalogReads.php). The shared bus has separate
 [Roles and Permissions](../../config/application/account-catalog.php) and
 [Users directory](../../config/application/account-users.php) registrations. The Users branch uses Slim's
-[`ListDirectoryUsers`](../../src/Application/Account/ListDirectoryUsers.php) and
-[`GetDirectoryUser`](../../src/Application/Account/GetDirectoryUser.php) queries for the joined User and Role labels.
-It does not register handlers for AccessControl's User identity queries. The
-[PostgreSQL directory query handler](../../src/Adapter/Persistence/Account/PostgresUserDirectoryQueryHandler.php)
-projects safe rows and reads the list total in the same statement; the
-[Users responder](../../src/Adapter/Http/Responder/Api/V1/UserDirectoryResponder.php) presents those results.
+Domain queries [`ListDirectoryUsers`](../../src/Domain/Account/User/Query/ListDirectoryUsers.php) and
+[`GetDirectoryUser`](../../src/Domain/Account/User/Query/GetDirectoryUser.php) for the joined User and Role labels.
+The existing QueryBus indirectly dispatches them to Application's
+[`ListDirectoryUsersHandler`](../../src/Application/Account/User/QueryHandler/ListDirectoryUsersHandler.php) and
+[`GetDirectoryUserHandler`](../../src/Application/Account/User/QueryHandler/GetDirectoryUserHandler.php), not to
+handlers for AccessControl's User identity queries. Static dependencies point inward: the handlers depend on
+Domain messages and Application's [`UserDirectory`](../../src/Application/Account/User/UserDirectory.php) interface,
+not on the [PostgreSQL adapter](../../src/Adapter/Persistence/Account/PostgresUserDirectory.php) that implements it.
+The adapter maps safe rows to Application's [`DirectoryUser`](../../src/Application/Account/DirectoryUser.php) view
+and reads the ordered page and total in one statement. The
+[Users responder](../../src/Adapter/Http/Responder/Api/V1/UserDirectoryResponder.php) presents the results.
 This is a source trace, not an observation of live HTTPS ingress or browser behavior.
 
 The existing private Compose TLS gateway validates Host and SNI and connects to a Unix socket; its checkout relay

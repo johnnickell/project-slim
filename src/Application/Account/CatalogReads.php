@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Application\Account;
 
+use App\Domain\Account\User\Query\GetDirectoryUser;
+use App\Domain\Account\User\Query\ListDirectoryUsers;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\GetPermissionById;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\ListPermissions;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;

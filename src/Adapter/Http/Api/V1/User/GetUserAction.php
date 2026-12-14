@@ -11,7 +11,7 @@ use App\Adapter\Http\Catalog\CatalogInput;
 use App\Adapter\Http\Responder\Api\V1\UserDirectoryResponder;
 use App\Application\Account\CatalogReads;
 use App\Application\Account\DirectoryUser;
-use App\Application\Account\GetDirectoryUser;
+use App\Domain\Account\User\Query\GetDirectoryUser;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;

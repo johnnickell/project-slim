@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Application\Account;
+namespace Tests\Unit\Domain\Account\User\Query;
 
-use App\Application\Account\GetDirectoryUser;
+use App\Domain\Account\User\Query\GetDirectoryUser;
 use Fight\Common\Domain\Exception\DomainException;
 use PHPUnit\Framework\TestCase;
 

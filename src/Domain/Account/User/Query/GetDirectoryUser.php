@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Application\Account;
+namespace App\Domain\Account\User\Query;
 
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Domain\Exception\DomainException;

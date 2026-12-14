@@ -6,9 +6,9 @@ namespace Tests\Unit\Application\Account;
 
 use App\Application\Account\AccountPrincipal;
 use App\Application\Account\CatalogReads;
-use App\Application\Account\GetDirectoryUser;
 use App\Application\Account\GetRoleMembership;
-use App\Application\Account\ListDirectoryUsers;
+use App\Domain\Account\User\Query\GetDirectoryUser;
+use App\Domain\Account\User\Query\ListDirectoryUsers;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\GetPermissionById;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\ListPermissions;
