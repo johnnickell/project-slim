@@ -173,7 +173,8 @@ def main(root):
                 log.write(line.decode(errors='replace'))
                 log.flush()
             status = process.wait()
-        settled = 0 <= status < 128
+        # A nonzero Compose client exit can lose the result after dispatch.
+        settled = status == 0
         receipt.update(exit=status, finished=time.time())
         cacheable = status == 0 and source_fingerprint is not None
         if cacheable:

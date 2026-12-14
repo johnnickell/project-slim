@@ -124,11 +124,14 @@ screen -dmS "$attempt" /bin/zsh -lc '
 ```
 
 Use fresh filenames for a distinct attempt. Inspect the exact log, then require an exit file containing `0`.
-If the exit file is missing, do not restart the wrapper, switch to an older wrapper or use `--force` to
-bypass recovery. The preparation and gate commands inherit both locks. A free lock or an exited launcher
-still does not prove that a descendant or Docker operation has stopped. An unsettled attempt leaves
-`<base>/.runs/build/gates/<compose-project>/incomplete`, which names the original `run-*` directory. A new
-wrapper refuses that checkout while the file remains, even with `--force`.
+Once preparation or the gate starts, only a successful gate result clears the recovery hold automatically.
+A failed preparation, nonzero gate result or lost result leaves
+`<base>/.runs/build/gates/<compose-project>/incomplete`, which names the original `run-*` directory. Compose
+can return exit `1` after dispatch without reporting whether the work stopped. A nonzero exit file is not proof
+of settlement, and a missing exit file is not permission to retry. The preparation and gate inherit both locks,
+but free locks and an exited launcher do not prove that a descendant or Docker operation has stopped.
+Do not restart, switch to an older wrapper or use `--force` while the original effects are uncertain. A new
+wrapper refuses that checkout while the hold remains, even with `--force`.
 
 The operator must keep the exact checkout out of new builds while reconciling the original attempt. Check
 its receipt and log, the original host process tree, and any in-flight operations and work in the exact
