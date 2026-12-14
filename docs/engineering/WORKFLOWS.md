@@ -37,18 +37,36 @@ Authoring accepted requirements/tasks does not grant implementation or archive a
 
 ## Scratch and canonical evidence
 
-Adopt shared paths beneath ignored `.runs/`; these supersede the old date-slug-only coordinate-build convention:
+Use the canonical Git base for new execution evidence, even from a linked checkout:
 
-- Build ledger/lock/attempts: `<base>/.runs/build/<TASK-ID>/`.
-- Work scratch: `.runs/tasks/<TASK-ID>/runs/` in the selected checkout or canonical base.
+- Build and Sync ledgers, locks and stage attempts: `<base>/.runs/build/<TASK-ID>/`.
+- Work, Sync integration and Land handoffs: `<base>/.runs/tasks/<TASK-ID>/runs/<run>/`. For Build or Sync,
+  use the bound ledger run ID and give retries separate files in that run. Keep exact links in the ledger.
+- Application gate receipts, logs and checkout-specific locks: `<base>/.runs/build/gates/<compose-project>/`.
 - Independent review: `<base>/.runs/reviews/<TASK-ID>/review.md`.
-- Independent QA: `<base>/.runs/qa/<TASK-ID>/qa.md`, with captures/run history beside it.
-- Scoped exploratory evidence: `.runs/notes/<subject>/` or `.runs/prototypes/<subject>/`.
+- Independent QA: `<base>/.runs/qa/<TASK-ID>/qa.md`, with captures and run history beside it.
+- Cross-task handoffs: `<base>/.runs/handoffs/<scope>/`. Exploratory notes and prototypes belong under
+  `.runs/notes/<scope>/` or `.runs/prototypes/<subject>/`.
 
-Resolve canonical base via Git common-directory and registered-worktree metadata, not a hardcoded path. Keep
-canonical reports outside disposable worktrees. Identify a run by project, TASK, run and revision; record the exact
-checkout, Compose project and locator in local evidence, not as portable host paths. Preserve all historical evidence, including old date-slug runs;
-do not reorganize or reset another owner's ledger. All scratch is ignored and must never be staged.
+Resolve the base via Git common-directory and registered-worktree metadata. Record the project, TASK, run,
+revision, exact source checkout, Compose project and pinned runtime locator in local evidence. Use the ledger's
+links to resume after source retirement; read old exact-revision handoffs in place. Never create new loose logs,
+dated roots, direct TASK folders or a separate Land tree. Keep historical paths, active readers and locks,
+independent reports and shared or unknown data intact. Never stage or upload `.runs/`.
+
+### Update the shared provider
+
+Use a reviewed Agent OS revision with the TASK-00724 behavior: a bound canonical TASK run, run-specific Sync
+handoffs, exact-revision legacy reads, and Build recovery after source retirement. `pi list` shows the installed
+package; from its reviewed Agent OS checkout, `./bin/install-harness --check` verifies the installed copy. A
+matching package alone is not workflow qualification. Check `fight_workflow_status` on a real bound stage and
+use the provider's private SDK probes for cancellation, resume, two-repository isolation and old-reader
+compatibility. Controlled probes are not a live interrupted publication.
+
+If an update is needed, let the operator run `./bin/install-harness` and `./bin/install-harness --check` from
+that reviewed checkout and start a fresh Pi process at a safe boundary. Do not rely on `/reload` for imported
+modules, load two copies, update a running session, or move any existing worktree or run. An old or unverified
+provider holds new workflow attempts needing these capabilities; recover existing evidence by its original links.
 
 ## Review, QA and delivery
 

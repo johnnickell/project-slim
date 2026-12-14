@@ -7,9 +7,10 @@ from pathlib import Path
 import stat
 import subprocess
 import sys
+from tempfile import mkdtemp
 import time
 
-from .preparation import locations, locator
+from .preparation import directory, locations, locator
 from .resources import Hold, require, run, text, write_private
 from .runtime import configuration, output_root, selected
 
@@ -79,7 +80,10 @@ def main(root):
         raise Hold('Prepare the selected checkout before building')
     cache = outputs / 'var/build.json'
     cache.parent.mkdir(parents=True, exist_ok=True)
-    with (cache.parent / 'build.lock').open('a') as lock:
+    require(Path(project).name == project and project not in ('', '.', '..'), 'Invalid gate project name')
+    gate_root = directory(safe / '.runs/build/gates' / project)
+    gate_root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with os.fdopen(os.open(gate_root / 'build.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), 'r+') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         force = '--force' in sys.argv[1:]
         if force:
@@ -97,10 +101,16 @@ def main(root):
         if cache.is_file() and not force and source_fingerprint is not None:
             try:
                 pointer = json.loads(cache.read_text())
-                receipt = root / pointer['receipt']
-                require(receipt.resolve().is_relative_to(root / '.runs/build'), 'Invalid receipt path')
+                schema = pointer['schema']
+                # Old pointers are relative to this checkout; do not relocate or mirror their evidence.
+                receipt = (root if schema == 2 else safe) / pointer['receipt']
+                owner = root / '.runs/build' if schema == 2 else gate_root
+                require(schema in (2, 3) and not Path(pointer['receipt']).is_absolute()
+                        and receipt == receipt.resolve() and receipt.parent.parent == owner
+                        and receipt.name == 'receipt.json', 'Invalid receipt path')
                 evidence = json.loads(receipt.read_text())
-                require(pointer['schema'] == 2 and evidence['schema'] == 2
+                require(evidence['schema'] == schema and (schema == 2 or
+                        (evidence['checkout'] == str(checkout) and evidence['project'] == project))
                         and evidence['exit'] == 0 and evidence['verification_exit'] == 0,
                         'Invalid original receipt')
                 require(pointer['receipt_sha256'] == tree(receipt), 'Original receipt changed')
@@ -126,10 +136,10 @@ def main(root):
             except (Hold, OSError, ValueError, KeyError) as error:
                 source_fingerprint = None
                 print('Build cache unavailable after preparation: ' + str(error), flush=True)
-        run_dir = root / '.runs/build' / (time.strftime('%Y%m%dT%H%M%SZ', time.gmtime()) + '-' + str(os.getpid()))
-        run_dir.mkdir(parents=True, exist_ok=False)
-        started = time.time()
-        receipt = {'schema': 2, 'command': config['gate'], 'started': started, 'exit': None, 'cache_miss': reason}
+        run_dir = Path(mkdtemp(prefix='run-', dir=gate_root))
+        receipt = {'schema': 3, 'checkout': str(checkout), 'project': project,
+                   'head': text(['git', 'rev-parse', 'HEAD'], checkout), 'command': config['gate'],
+                   'started': time.time(), 'exit': None, 'cache_miss': reason}
         write_private(run_dir / 'receipt.json', json.dumps(receipt, indent=2) + '\n')
         with (run_dir / 'build.log').open('w') as log:
             process = subprocess.Popen(config['gate'], cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -156,7 +166,7 @@ def main(root):
         receipt['cacheable'] = cacheable
         write_private(run_dir / 'receipt.json', json.dumps(receipt, indent=2) + '\n')
         if cacheable:
-            write_private(cache, json.dumps({'schema': 2, 'receipt': str((run_dir / 'receipt.json').relative_to(root)),
+            write_private(cache, json.dumps({'schema': 3, 'receipt': str((run_dir / 'receipt.json').relative_to(safe)),
                                             'receipt_sha256': tree(run_dir / 'receipt.json')}) + '\n')
         print('Build receipt: ' + str(run_dir / 'receipt.json'), flush=True)
         return status
