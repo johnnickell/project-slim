@@ -34,6 +34,7 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
     qualification fixtures instead require absent declarations, state and native
     resources; missing bin/down alone is never proof. This mode cannot deliver a
     published subject or remove a QA-purpose checkout and admits no removal hooks.
+    The delivery callback receives the exact source and removable runtime/cache paths.
     Without delivery, fixtures need canonical ancestry. Caller ownership and
     live-source qualification remain required.
     """
@@ -146,7 +147,7 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
 
     if not present and not ref_oid():
         if delivery:
-            delivery(safe, checkout, ref)
+            delivery(safe, checkout, ref, paths)
         else:
             run(['git', 'merge-base', '--is-ancestor', expected_oid, 'HEAD'], safe)
         return complete()
@@ -180,7 +181,7 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
 
     source_state()
     if delivery:
-        delivery(safe, checkout, ref)
+        delivery(safe, checkout, ref, paths)
     # Qualify installed capabilities rather than an equality-version gate. --yes
     # on remove is per-invocation consent, NOT `config approvals add --yes`.
     help_text = text(['wt', 'remove', '--help'], safe)
@@ -196,7 +197,7 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
     if runtime_free_fixture:
         teardown()
     if delivery:
-        delivery(safe, checkout, ref)
+        delivery(safe, checkout, ref, paths)
     source_state()
     runtime_state()
     if present or pinned:

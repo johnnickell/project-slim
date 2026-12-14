@@ -120,10 +120,13 @@ the canonical safe checkout:
 ./bin/runtime finish --worktree /absolute/registered/path   --outcome /absolute/surviving/outcome.md --published-oid FULL_OID   --pr https://github.com/OWNER/REPOSITORY/pull/NUMBER
 ```
 
-The outcome must survive outside disposable source. Finish invokes down first and checks the exact live PR,
-ref and published OID. The shared guarded remover then requires clean tracked/untracked source, no active source consumers and no filesystem protections.
-All ignored files inside the delivered task's source and runtime are disposable, including dependency installs
-and build output. Save needed evidence outside both paths before finish. Finish inspects mounts first: exact or
+Use the existing canonical path to the outcome file, not a symlink. Write it outside the selected source,
+its pinned sibling or legacy runtime, and any separate legacy `.runs/compose/<project>/` cache. The canonical
+`.runs/tasks/<TASK-ID>/runs/` directory is suitable. Finish invokes down first, then checks the outcome path and
+the exact live PR, ref and published OID before source or configuration removal. The guarded remover also
+requires clean tracked/untracked source, no active source consumers and no filesystem protections.
+Ignored files inside the disposable directories include dependency installs and build output. Save any evidence
+needed after retirement outside those directories. Finish inspects mounts first: exact or
 child bind dependencies hold; a covering parent requires positive process visibility. Proven disjoint binds
 need no process probe. Host readers, writers, working directories and filesystem protections still hold removal. It rechecks effective
 pre/post-remove hooks in both canonical and target contexts. Only absent hooks or the exact repository hook

@@ -231,10 +231,14 @@ def main(root):
                 'finish requires --worktree, --outcome, --published-oid and --pr')
         from .worktrunk import remove
         from .publication import published
-        def delivery(safe, checkout, ref):
-            outcome = Path(args.outcome).resolve()
-            require(outcome.is_file() and checkout not in outcome.parents,
-                    'Record final outcomes outside disposable source first')
+        def delivery(safe, checkout, ref, state_paths):
+            outcome = Path(args.outcome).absolute()
+            require(outcome == outcome.resolve() and outcome.is_file(),
+                    'Record the final outcome at an existing canonical file path first')
+            # Compare directory identities as well as spelling on case-insensitive filesystems.
+            require(not any(parent.samefile(path) for path in (checkout, *state_paths) if path.exists()
+                            for parent in outcome.parents),
+                    'Record final outcomes outside disposable source, runtime and Compose cache first')
             published({'safe': str(safe), 'ref': ref}, args.published_oid, ref, args.pr)
         return remove(root, args.worktree, args.published_oid, delivery)
     if args.action == 'inspect':
