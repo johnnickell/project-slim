@@ -7,7 +7,7 @@ import stat
 import subprocess
 import sys
 
-from .resources import require, text
+from .resources import Hold, require, text
 from .runtime import container_inventory
 
 
@@ -130,9 +130,19 @@ def check_acl_batch(batch, safe):
                 f'Source ACL protection or unexpected listing; no automatic stripping: {str(path)!r}')
 
 
+def file_identity(path):
+    try:
+        info = path.stat()
+    except OSError as error:
+        raise Hold('Docker bind mount identity unavailable: ' + str(path)) from error
+    return info.st_dev, info.st_ino
+
+
 def check_mounts(paths, safe):
     # Inspect all mounts before any process probe. Exact/child binds hold even
     # when stopped; only an overlapping parent needs a process observation.
+    candidates = [(path, file_identity(path), {file_identity(parent) for parent in path.parents})
+                  for path in paths]
     overlaps = []
     for container in container_inventory(safe):
         for mount in container['Mounts']:
@@ -141,12 +151,19 @@ def check_mounts(paths, safe):
             raw = Path(mount['Source'])
             require(raw.is_absolute() and PurePosixPath(mount['Destination']).is_absolute(),
                     'Docker bind mount path visibility unavailable')
-            source = raw.resolve()
-            for path in paths:
-                require(not source.is_relative_to(path) and not raw.is_relative_to(path),
+            try:
+                source = raw.resolve(strict=True)
+            except (OSError, RuntimeError) as error:
+                raise Hold('Docker bind mount identity unavailable: ' + str(raw)) from error
+            source_id = file_identity(source)
+            # An outward symlink can leave a candidate only after traversing it.
+            mount_ids = {source_id} | {file_identity(part) for part in set(raw.parents) | set(source.parents)}
+            for path, candidate_id, parent_ids in candidates:
+                require(candidate_id not in mount_ids and not raw.is_relative_to(path) and not source.is_relative_to(path),
                         'Bind dependency remains for ' + str(path) + ': ' + container['Id'][:12])
-                if source in path.parents or raw in path.parents:
-                    require(raw == source, 'Aliased overlapping Docker mount: ' + str(raw))
+                if source_id in parent_ids or source in path.parents or raw in path.parents:
+                    # A host alias does not prove the relative path inside the container.
+                    require(raw == source and source in path.parents, 'Aliased overlapping Docker mount: ' + str(raw))
                     overlaps.append((container, mount, path, source))
     for container, mount, path, source in overlaps:
         parent_mount_unused(container, mount, path, source, safe)
