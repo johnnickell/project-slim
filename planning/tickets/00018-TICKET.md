@@ -44,7 +44,7 @@ lifecycle and session work does not need to wait for custom-role editing. Apply 
 - [ ] **AC-01:** Real browser and Slim HTTP checks prove ordinary and elevated invitation admission, activation,
   safe status and eligible recovery. After post-commit mail failure, the existing invitation remains recoverable
   and no duplicate account is issued. Use isolated synthetic identities and captures.
-- [ ] **AC-02:** Users lists and details expose safe data only. ID and Created sorts apply to the full authorized
+- [x] **AC-02:** Users lists and details expose safe data only. ID and Created sorts apply to the full authorized
   dataset with stable ties; paging and totals agree, including empty and changed totals. Copied URLs, reload and
   Back/Forward restore state without loops, stale rows or losing unrelated options. Search and filter inputs stay inert.
 - [ ] **AC-03:** Permitted lifecycle and role changes commit; anonymous, underprivileged, wrong-target and stale
@@ -73,13 +73,14 @@ implementation.
 <!-- planning:children:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
-| — | [TASK-00024 — Browse the Users directory](../tasks/00024-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md), [TASK-00032](../tasks/00032-TASK.md) | — | live |
-| — | [TASK-00025 — Invite users and recover pending invitations](../tasks/00025-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | [TASK-00024](../tasks/00024-TASK.md) | live |
-| — | [TASK-00026 — Enable, disable, and restore users](../tasks/00026-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | [TASK-00024](../tasks/00024-TASK.md) | live |
-| — | [TASK-00027 — Assign and remove user roles](../tasks/00027-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md), [TASK-00022](../tasks/00022-TASK.md) | [TASK-00024](../tasks/00024-TASK.md) | live |
-| — | [TASK-00028 — Revoke another user's session with audit](../tasks/00028-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | [TASK-00024](../tasks/00024-TASK.md) | live |
+| — | [TASK-00024 — Browse the Users directory](../tasks/00024-TASK.md) | [TICKET-00018](00018-TICKET.md) | done | [TASK-00019](../tasks/00019-TASK.md), [TASK-00032](../tasks/00032-TASK.md) | — | live |
+| — | [TASK-00025 — Invite users and recover pending invitations](../tasks/00025-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | — | live |
+| — | [TASK-00026 — Enable, disable, and restore users](../tasks/00026-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | — | live |
+| — | [TASK-00027 — Assign and remove user roles](../tasks/00027-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md), [TASK-00022](../tasks/00022-TASK.md) | — | live |
+| — | [TASK-00028 — Revoke another user's session with audit](../tasks/00028-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | — | live |
 <!-- planning:children:end -->
 
 ## Progress
 
-Requirement scope and TASK decomposition approved. No implementation or acceptance evidence yet.
+The [read-only Users directory](../tasks/00024-TASK.md) passed independent Review and QA and satisfies AC-02.
+Invitation recovery, lifecycle changes, role assignment and other-user session administration remain open.
