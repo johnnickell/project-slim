@@ -9,10 +9,16 @@ use App\Adapter\Http\Api\V1\Permission\ListPermissionsAction;
 use App\Adapter\Http\Api\V1\Role\GetRoleAction;
 use App\Adapter\Http\Api\V1\Role\GetRoleMembershipAction;
 use App\Adapter\Http\Api\V1\Role\ListRolesAction;
+use App\Adapter\Http\Api\V1\User\GetUserAction;
+use App\Adapter\Http\Api\V1\User\ListUsersAction;
+use App\Adapter\Http\Attribute\OpenApiOperation;
+use App\Adapter\Http\Attribute\OpenApiResponse;
 use App\Adapter\Http\Responder\Api\V1\AccountResponder;
 use App\Adapter\Http\Responder\Api\V1\CatalogResponder;
 use App\Application\Account\AccountPrincipal;
 use App\Application\Account\CatalogReads;
+use App\Adapter\Http\Responder\Api\V1\UserDirectoryResponder;
+use App\Application\Account\DirectoryUser;
 use App\Application\Account\GetRoleMembership;
 use App\Application\Account\RoleMembership;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
@@ -28,7 +34,11 @@ use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
+use DateTimeImmutable;
+use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
+use Fight\AccessControl\Domain\AccessControl\User\Query\ListUsers;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Messaging\Query\QueryBus;
@@ -38,6 +48,7 @@ use Fight\Common\Domain\Repository\Pagination;
 use Fight\Common\Domain\Repository\ResultSet;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
 use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -71,9 +82,12 @@ final class CatalogActionTest extends TestCase
     ): void {
         $bus = $this->createMock(QueryBus::class);
         $bus->expects(self::once())->method('fetch')->with($expectedQuery)->willReturn($result);
-        $action = new $action(new CatalogReads($bus), self::responder());
+        $isDirectory = $action === GetUserAction::class || $action === ListUsersAction::class;
+        $responseFactory = new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
+        $responder = $isDirectory ? new UserDirectoryResponder(new AccountResponder($responseFactory)) : self::responder();
+        $entry = new $action(new CatalogReads($bus), $responder);
         $app = AppFactory::create(new ResponseFactory());
-        $app->get($route, $action->handle(...));
+        $app->get($route, $entry->handle(...));
         $response = $app->handle(new ServerRequestFactory()->createServerRequest('GET', $path)
             ->withAttribute(AccountPrincipal::class, self::actor($grants)));
 
@@ -84,6 +98,9 @@ final class CatalogActionTest extends TestCase
             true,
             flags: JSON_THROW_ON_ERROR
         ));
+        if ($isDirectory) {
+            self::assertDirectoryContract($action, $data, $response->getStatusCode());
+        }
     }
 
     /**
@@ -120,11 +137,69 @@ final class CatalogActionTest extends TestCase
             '/permissions/{permissionId}', '/permissions/'.self::PERMISSION, GetPermissionAction::class, ['READ_PERMISSIONS'],
             new GetPermissionById($permissionId), $permission, $permissionData
         ];
+        $userId = UserId::fromString(self::ACTOR);
+        $timestamp = new DateTimeImmutable('2025-06-07T08:09:10+00:00');
+        $user = new DirectoryUser(
+            $userId,
+            'directory@example.test',
+            UserState::ACTIVE,
+            RoleName::fromString('ROLE_READER'),
+            false,
+            $timestamp,
+            $timestamp
+        );
+        $userData = [
+            'user_id'    => self::ACTOR,
+            'email'      => 'directory@example.test',
+            'state'      => 'active',
+            'roles'      => [['name' => 'ROLE_READER', 'managed' => false]],
+            'created_at' => '2025-06-07T08:09:10+00:00',
+            'updated_at' => '2025-06-07T08:09:10+00:00'
+        ];
+        yield 'users page' => [
+            '/users', '/users?page=2&per_page=1', ListUsersAction::class, ['READ_USERS'],
+            new ListUsers(Pagination::strict(2, 1, ['Created' => 'ASC'])),
+            ResultSet::strict(2, 1, 4, ArrayList::of()->replace([$user])),
+            $page + ['records' => [$userData]]
+        ];
+        yield 'user detail' => [
+            '/users/{userId}', '/users/'.self::ACTOR, GetUserAction::class, ['READ_USERS'],
+            new GetUserById($userId), $user, $userData
+        ];
         yield 'role membership' => [
             '/roles/{roleId}/permissions', '/roles/'.self::ROLE.'/permissions', GetRoleMembershipAction::class, ['READ_ROLES', 'READ_PERMISSIONS'],
             new GetRoleMembership($roleId), new RoleMembership($roleId, $revision, [$permission]),
             ['role_id' => self::ROLE, 'revision' => self::REVISION, 'permissions' => [$permissionData]]
         ];
+    }
+
+    /**
+     * Compares the safe output to the Action's paired description
+     *
+     * @phpstan-param class-string $action
+     * @phpstan-param array<string, mixed> $data
+     */
+    private static function assertDirectoryContract(string $action, array $data, int $status): void
+    {
+        $attributes = new ReflectionMethod($action, 'handle')->getAttributes(OpenApiOperation::class);
+        self::assertCount(1, $attributes);
+        $operation = $attributes[0]->newInstance();
+        $list = $action === ListUsersAction::class;
+        self::assertSame('bearer', $operation->security);
+        self::assertSame([], $operation->bodyProperties);
+        self::assertSame($list ? [] : ['userId'], $operation->uuidPathParameters);
+        self::assertSame($list ? ['page', 'per_page', 'sort', 'order'] : [], array_keys($operation->queryParameters));
+        $matches = [];
+        foreach (new ReflectionMethod($operation->responder, 'respond')->getAttributes(OpenApiResponse::class) as $item) {
+            $description = $item->newInstance();
+            if ($description->operationId === $operation->operationId) {
+                $matches[] = $description;
+            }
+        }
+        self::assertCount(1, $matches);
+        self::assertSame($status, $matches[0]->status);
+        self::assertSame(array_keys($data), $matches[0]->successData['required']);
+        self::assertStringContainsString('WWW-Authenticate: Bearer', $matches[0]->failures[401]);
     }
 
     /**

@@ -267,6 +267,8 @@ and correlation headers as the other account operations.
 
 | GET operation (route name) | Required grants | Successful `data` |
 | --- | --- | --- |
+| `/api/v1/users` (`api.v1.users.list`) | `READ_USERS` | Page of User records |
+| `/api/v1/users/{userId}` (`api.v1.users.show`) | `READ_USERS` | One User record |
 | `/api/v1/roles` (`api.v1.roles.list`) | `READ_ROLES` | Page of Role records |
 | `/api/v1/roles/{roleId}` (`api.v1.roles.show`) | `READ_ROLES` | One Role record |
 | `/api/v1/permissions` (`api.v1.permissions.list`) | `READ_PERMISSIONS` | Page of Permission records |
@@ -292,11 +294,28 @@ size and sort from the URL and preserve unrelated host options. They do not sear
 authority retires the previous rows. Authority is checked on requests and through the session lifecycle, not through
 realtime delivery. **Permissions** is read-only; **Roles** uses the shared editor described below.
 
-Existing PostgreSQL schema 1, 2 or 3 stores must rerun the same `prepare-account.php` command at their existing
-origin before serving accounts with schema 4. [The catalog migration](../../migrations/postgresql-catalog.sql) seeds the read
-permission definitions and grants the two catalog reads to the explicit first-admin claim, if present. Subsequent
-first-admin claims get both grants in the claim transaction. Direct grants are not Role membership and are not
-listed in the membership response.
+### Users directory
+
+`/users` and `/users/{userId}` use the pinned package's read-only Users screen. List and detail links carry the
+same page, size and sort in the URL and keep unrelated host query options. Browser navigation does not replace
+the session owner. A new query or an authority change clears old rows. No invitation or administration controls
+are available in this slice.
+
+A User record is `{user_id, email, state, roles, created_at, updated_at}`. The email is canonical and timestamps
+are UTC to the second. `roles` contains the current assignment as `{name, managed}`. Credentials, revisions,
+role identifiers, session data and grants are not included. `READ_USERS` admits the entire installation directory;
+reading the role labels does not require `READ_ROLES` or grant access to Role definitions.
+
+Users list accepts the same bounded page and size as Roles, only `ID` or `Created` (default `Created`), and
+`asc` or `desc` (default `asc`). `Name`, search, filters and other or duplicate fields are refused. The same
+snapshot supplies the total and the rows ordered before paging. Created ties use ascending ID in either direction.
+The [list](../../src/Adapter/Http/Api/V1/User/ListUsersAction.php), [detail](../../src/Adapter/Http/Api/V1/User/GetUserAction.php)
+and [response](../../src/Adapter/Http/Responder/Api/V1/UserDirectoryResponder.php) declare the API metadata.
+
+Existing PostgreSQL schemas 1–4 must rerun `prepare-account.php` at their existing origin before serving
+accounts with schema 5. The [directory migration](../../migrations/postgresql-users-directory.sql) adds
+`READ_USERS` only to the explicit first-admin claim, if present. New first-admin claims get it in the claim
+transaction. Direct grants are not Role membership and do not appear in the membership response.
 
 ## Custom Role definitions and permissions
 

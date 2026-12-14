@@ -11,7 +11,8 @@ event modules own their shared pipelines. New application services extend this g
 The bootstrap exposes a public browser workspace by default, even when account configuration is invalid. Slim owns the React shell in `client/` and uses the
 released React Foundation account, controls and style exports. With a prepared HTTPS origin, Slim supports
 invite-only account access, password management, own-session management and [access catalogs](docs/engineering/LOCAL_ACCOUNT.md#catalog-reads)
-with [custom Role management](docs/engineering/LOCAL_ACCOUNT.md#custom-role-definitions-and-permissions), backed by the configured PostgreSQL database. Password reset
+with [custom Role management](docs/engineering/LOCAL_ACCOUNT.md#custom-role-definitions-and-permissions) and a
+[read-only Users directory](docs/engineering/LOCAL_ACCOUNT.md#users-directory), backed by the configured PostgreSQL database. Password reset
 mail uses private file capture; invitations use their configured provider. An isolated preview
 selects its own disposable resources. See the [account setup, runtime diagram and API contract](docs/engineering/LOCAL_ACCOUNT.md).
 

@@ -17,7 +17,7 @@ use Throwable;
 final readonly class ActionAccess
 {
     private const array PERMISSIONS = [
-        'READ_OWN_SESSIONS', 'DELETE_OWN_SESSIONS', 'READ_ROLES', 'READ_PERMISSIONS',
+        'READ_OWN_SESSIONS', 'DELETE_OWN_SESSIONS', 'READ_ROLES', 'READ_PERMISSIONS', 'READ_USERS',
         'CREATE_ROLES', 'UPDATE_ROLES', 'DELETE_ROLES', 'MANAGE_ROLE_PERMISSIONS'
     ];
 

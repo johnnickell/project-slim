@@ -21,7 +21,7 @@ use Throwable;
  */
 final readonly class AccountDatabase
 {
-    private const int SCHEMA = 4;
+    private const int SCHEMA = 5;
 
     /**
      * Constructs AccountDatabase
@@ -87,6 +87,7 @@ final readonly class AccountDatabase
         $catalog = ($this->readSql)($directory.'postgresql-catalog.sql');
         $customRoles = ($this->readSql)($directory.'postgresql-custom-roles.sql');
         $roleAudit = ($this->readSql)($directory.'postgresql-role-audit.sql');
+        $usersDirectory = ($this->readSql)($directory.'postgresql-users-directory.sql');
         $connection = null;
         try {
             $connection = ($this->connect)();
@@ -95,13 +96,14 @@ final readonly class AccountDatabase
                 $catalog,
                 $customRoles,
                 $roleAudit,
+                $usersDirectory,
                 $import
             ): void {
                 // Serialize setup even before any application table exists.
                 $connection->executeQuery('SELECT pg_advisory_xact_lock(739121, 1)');
                 if ($connection->fetchOne("SELECT to_regclass('account_schema')") !== null) {
                     $version = $connection->fetchOne('SELECT version FROM account_schema');
-                    if ($import !== null || !in_array($version, [1, 2, 3, self::SCHEMA], true)) {
+                    if ($import !== null || !in_array($version, [1, 2, 3, 4, self::SCHEMA], true)) {
                         throw new RuntimeException('Import requires a new store; setup requires a supported schema.');
                     }
 
@@ -113,8 +115,12 @@ final readonly class AccountDatabase
                         self::applySql($connection, $customRoles);
                     }
 
-                    if ($version < self::SCHEMA) {
+                    if ($version < 4) {
                         self::applySql($connection, $roleAudit);
+                    }
+
+                    if ($version < self::SCHEMA) {
+                        self::applySql($connection, $usersDirectory);
                     }
 
                     return;
@@ -133,6 +139,7 @@ final readonly class AccountDatabase
                 self::applySql($connection, $catalog);
                 self::applySql($connection, $customRoles);
                 self::applySql($connection, $roleAudit);
+                self::applySql($connection, $usersDirectory);
             });
         } catch (Throwable) {
             throw new RuntimeException(
