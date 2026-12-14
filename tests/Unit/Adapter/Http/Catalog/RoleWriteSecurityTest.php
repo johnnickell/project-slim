@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Adapter\Http\Catalog;
 
-use App\Adapter\Http\Catalog\CreateCustomRoleAction;
+use App\Adapter\Http\Api\V1\Role\CreateCustomRoleAction;
 use App\Adapter\Http\Catalog\RoleWriteSecurity;
 use App\Adapter\Persistence\Account\PostgresRoleWriteTransaction;
 use App\Application\Account\AccountPrincipal;

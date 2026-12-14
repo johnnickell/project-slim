@@ -68,13 +68,13 @@ probe you created and confirm it is absent before running any gate or committing
 ### HTTP: read one Role
 
 **Aligned:** Follow the [`GET /api/v1/roles/{roleId}` registration](../../config/routes/03-catalog.php) to
-[`GetRoleAction::handle()`](../../src/Adapter/Http/Catalog/GetRoleAction.php). It declares
+[`GetRoleAction::handle()`](../../src/Adapter/Http/Api/V1/Role/GetRoleAction.php). It declares
 `RequiresPermission('READ_ROLES')`. [`AccountActionSecurity::process()`](../../src/Adapter/Http/Account/AccountActionSecurity.php)
 reads the matched Action requirement and admits the authenticated principal before the Action validates the route
 ID through [`CatalogInput::id()`](../../src/Adapter/Http/Catalog/CatalogInput.php). The Action constructs one
 `GetRoleById` query with a typed `RoleId`; [`CatalogReads::read()`](../../src/Application/Account/CatalogReads.php)
 also checks the actor and calls `QueryBus::fetch()` once. [Composition](../../config/application/account-catalog.php)
-routes that query to `PostgresCatalogReads`. [`CatalogResponder::respond()`](../../src/Adapter/Http/Catalog/CatalogResponder.php)
+routes that query to `PostgresCatalogReads`. [`CatalogResponder::respond()`](../../src/Adapter/Http/Responder/Api/V1/CatalogResponder.php)
 projects the result without reads or policy. Review `testCatalogContract` in
 [`tests/Integration/CatalogReadsTest.php`](../../tests/Integration/CatalogReadsTest.php) for the allowed result,
 anonymous and unauthorized responses, and malformed ID. The route is a read, so create-ID allocation is N/A.
@@ -113,8 +113,8 @@ explicit private readonly properties), or treat renaming parameters as a separat
   uses canonical package messages and repositories with no forwarding aliases. Inspect imports for a meaningful
   Fight helper and require a `use function` import if one is used; neither sampled entry calls a namespaced helper.
   These traces are not a repository-wide SOLID or domain-model review.
-- **Layout and visibility gaps:** `Adapter/Http/Catalog` starts with transport rather than capability. The owned
-  `Application/Account` directory mixes catalog and bootstrap responsibilities; `AccountPrincipal` exposes public
+- **Layout and visibility gaps:** The owned `Application/Account` directory mixes catalog and bootstrap
+  responsibilities; `AccountPrincipal` exposes public
   promoted fields consumed by account authorization and response code. Plan moves and visibility changes with
   callers, autoloading and public use checked first. There is no owned `src/Domain/` to assess for aggregate layout.
   Do not add a forwarding layer or invent a Slim aggregate to satisfy the layout.

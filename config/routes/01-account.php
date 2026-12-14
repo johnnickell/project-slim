@@ -3,20 +3,19 @@
 declare(strict_types=1);
 
 use App\Adapter\Http\Account\AccountActionSecurity;
-use App\Adapter\Http\Account\AccountForm;
 use App\Adapter\Http\Account\AccountInput;
-use App\Adapter\Http\Account\ActivateAction;
-use App\Adapter\Http\Account\ChangePasswordAction;
-use App\Adapter\Http\Account\CompletePasswordResetAction;
-use App\Adapter\Http\Account\CsrfAction;
-use App\Adapter\Http\Account\CurrentPrincipalAction;
-use App\Adapter\Http\Account\ListOwnedSessionsAction;
-use App\Adapter\Http\Account\LoginAction;
-use App\Adapter\Http\Account\LogoutAction;
-use App\Adapter\Http\Account\RefreshAction;
-use App\Adapter\Http\Account\RequestPasswordResetAction;
-use App\Adapter\Http\Account\RevokeOwnedSessionAction;
-use App\Adapter\Http\Account\ValidationAction;
+use App\Adapter\Http\Api\V1\Auth\ActivateAction;
+use App\Adapter\Http\Api\V1\Auth\ChangePasswordAction;
+use App\Adapter\Http\Api\V1\Auth\CompletePasswordResetAction;
+use App\Adapter\Http\Api\V1\Auth\CsrfAction;
+use App\Adapter\Http\Api\V1\Auth\LoginAction;
+use App\Adapter\Http\Api\V1\Auth\LogoutAction;
+use App\Adapter\Http\Api\V1\Auth\RefreshAction;
+use App\Adapter\Http\Api\V1\Auth\RequestPasswordResetAction;
+use App\Adapter\Http\Api\V1\Me\CurrentPrincipalAction;
+use App\Adapter\Http\Api\V1\Me\ListOwnedSessionsAction;
+use App\Adapter\Http\Api\V1\Me\RevokeOwnedSessionAction;
+use App\Adapter\Http\Api\V1\Validation\ValidationAction;
 use Slim\App;
 
 /** @var App $app */
@@ -26,19 +25,20 @@ $app->get('/api/v1/me/sessions', ListOwnedSessionsAction::class.':handle')
     ->setName('api.v1.me.sessions')->add(AccountActionSecurity::class);
 $app->delete('/api/v1/me/sessions/{sessionId}', RevokeOwnedSessionAction::class.':handle')
     ->setName('api.v1.me.sessions.revoke')
-    ->add(new AccountInput(AccountForm::SESSION))->add(AccountActionSecurity::class);
+    ->add(new AccountInput())->add(AccountActionSecurity::class);
 $app->get('/api/v1/validations/{form}', ValidationAction::class.':handle')->setName('api.v1.validations.show');
-foreach ([
-    'activate' => [ActivateAction::class, AccountForm::ACTIVATION],
-    'login'    => [LoginAction::class, AccountForm::LOGIN],
-    'refresh'  => [RefreshAction::class, AccountForm::SESSION],
-    'logout'   => [LogoutAction::class, AccountForm::SESSION],
-    'password-reset' => [RequestPasswordResetAction::class, AccountForm::RESET_REQUEST],
-    'password-reset/complete' => [CompletePasswordResetAction::class, AccountForm::RESET_COMPLETION],
-    'password/change' => [ChangePasswordAction::class, AccountForm::PASSWORD_CHANGE]
-] as $operation => [$action, $form]) {
+$authActions = [
+    'activate'                => ActivateAction::class,
+    'login'                   => LoginAction::class,
+    'refresh'                 => RefreshAction::class,
+    'logout'                  => LogoutAction::class,
+    'password-reset'          => RequestPasswordResetAction::class,
+    'password-reset/complete' => CompletePasswordResetAction::class,
+    'password/change'         => ChangePasswordAction::class
+];
+foreach ($authActions as $operation => $action) {
     $app->post('/api/v1/auth/'.$operation, $action.':handle')
         ->setName('api.v1.auth.'.str_replace('/', '.', $operation))
         ->add('account.guard.'.$operation)
-        ->add(new AccountInput($form));
+        ->add(new AccountInput());
 }

@@ -27,11 +27,9 @@ final readonly class AccountInput implements MiddlewareInterface
     /**
      * Constructs AccountInput
      *
-     * @param AccountForm|null $form        Uses matched Action metadata when no legacy form is supplied
-     * @param Closure          $scanStrings Runs preg_match_all or an equivalent with by-reference offset matches
+     * @param Closure $scanStrings Runs preg_match_all or an equivalent with by-reference offset matches
      */
     public function __construct(
-        private ?AccountForm $form = null,
         private Closure $scanStrings = preg_match_all(...)
     ) {
     }
@@ -53,6 +51,19 @@ final readonly class AccountInput implements MiddlewareInterface
         }
 
         return $matches[1];
+    }
+
+    /**
+     * Reads the one body declaration shared by the runtime and public forms
+     */
+    public static function validationFor(string $action): Validation
+    {
+        $declarations = new ReflectionMethod($action, 'handle')->getAttributes(Validation::class);
+        if (count($declarations) !== 1) {
+            throw new LogicException('Matched Action requires one Validation declaration.');
+        }
+
+        return $declarations[0]->newInstance();
     }
 
     /**
@@ -120,7 +131,13 @@ final readonly class AccountInput implements MiddlewareInterface
             throw SafeHttpFailure::badRequest();
         }
 
-        $validated = $this->form?->validate($input) ?? self::validateMatchedAction($request, $input);
+        $callable = RouteContext::fromRequest($request)->getRoute()?->getCallable();
+        if (!is_string($callable) || !str_ends_with($callable, ':handle')) {
+            throw new LogicException('Invalid Action for matched input validation.');
+        }
+
+        $action = substr($callable, 0, -strlen(':handle'));
+        $validated = self::validate($input, self::validationFor($action));
 
         return $handler->handle($request->withAttribute(self::class, $validated));
     }
@@ -128,25 +145,13 @@ final readonly class AccountInput implements MiddlewareInterface
     /**
      * Validates a closed input object using only the matched Action's body rules
      *
-     * @param ServerRequestInterface   $request The matched HTTP request
-     * @param array<string, bool|string> $input   The parsed JSON object
+     * @param array<string, bool|string> $input The parsed JSON object
      *
      * @return array<string, mixed>
      */
-    private static function validateMatchedAction(ServerRequestInterface $request, array $input): array
+    private static function validate(#[\SensitiveParameter] array $input, Validation $validation): array
     {
-        $action = RouteContext::fromRequest($request)->getRoute()?->getCallable();
-        if (!is_string($action) || !str_ends_with($action, ':handle')) {
-            throw new LogicException('Invalid Action for matched input validation.');
-        }
-
-        $declarations = new ReflectionMethod(substr($action, 0, -strlen(':handle')), 'handle')
-            ->getAttributes(Validation::class);
-        if (count($declarations) !== 1) {
-            throw new LogicException('Matched Action requires one Validation declaration.');
-        }
-
-        $rules = $declarations[0]->newInstance()->rules();
+        $rules = $validation->rules();
         if (count($input) !== count($rules) || array_diff(array_keys($input), array_column($rules, 'field')) !== []) {
             throw SafeHttpFailure::badRequest();
         }

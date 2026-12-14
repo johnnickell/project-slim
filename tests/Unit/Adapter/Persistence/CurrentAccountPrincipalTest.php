@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Adapter\Persistence;
 
-use App\Adapter\Http\Account\AccountInput;
 use App\Adapter\Http\Account\AccountActionSecurity;
+use App\Adapter\Http\Account\AccountInput;
 use App\Adapter\Http\Account\ActionAccess;
-use App\Adapter\Http\Account\AccountResponder;
-use App\Adapter\Http\Account\ChangePasswordAction;
-use App\Adapter\Http\Account\CurrentPrincipalAction;
-use App\Adapter\Http\Account\ListOwnedSessionsAction;
-use App\Adapter\Http\Account\OwnedSessionsResponder;
-use App\Adapter\Http\Account\RevokeOwnedSessionAction;
+use App\Adapter\Http\Api\V1\Auth\ChangePasswordAction;
+use App\Adapter\Http\Api\V1\Me\CurrentPrincipalAction;
+use App\Adapter\Http\Api\V1\Me\ListOwnedSessionsAction;
+use App\Adapter\Http\Api\V1\Me\RevokeOwnedSessionAction;
 use App\Adapter\Http\Attribute\RequiresPermission;
+use App\Adapter\Http\Responder\Api\V1\AccountResponder;
+use App\Adapter\Http\Responder\Api\V1\Auth\AuthResponder;
+use App\Adapter\Http\Responder\Api\V1\Me\OwnedSessionsResponder;
 use App\Adapter\Persistence\Account\CurrentAccountPrincipal;
 use App\Adapter\Persistence\Account\PostgresAccountUnitOfWork;
 use App\Adapter\Persistence\Account\PostgresFirstAdminRole;
@@ -51,8 +52,8 @@ use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Collection\ArrayList;
 use Fight\Common\Domain\Repository\ResultSet;
-use LogicException;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
@@ -225,7 +226,7 @@ final class CurrentAccountPrincipalTest extends TestCase
                 $users, $grants, $sessions, new PostgresAccountUnitOfWork($connection, $admit),
                 $clock, $hasher, $validator, $hash, $events
             ),
-            new AccountResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()))
+            new AuthResponder($this->responder(), $this->responseFactory())
         );
         $request = new ServerRequestFactory()->createServerRequest('POST', '/api/v1/auth/password/change')
             ->withHeader('Authorization', 'Bearer fixture.only.signature')
@@ -275,7 +276,7 @@ final class CurrentAccountPrincipalTest extends TestCase
 
             return ResultSet::strict(1, 2, 1, $records);
         });
-        $action = new ListOwnedSessionsAction($query, new OwnedSessionsResponder($this->responder()));
+        $action = new ListOwnedSessionsAction($query, $this->ownedSessionsResponder());
         $request = new ServerRequestFactory()->createServerRequest('GET', '/api/v1/me/sessions?per_page=2')
             ->withAttribute(AccountPrincipal::class, $this->admittedPrincipal());
 
@@ -308,7 +309,7 @@ final class CurrentAccountPrincipalTest extends TestCase
     {
         $query = $this->createMock(QueryBus::class);
         $query->expects(self::never())->method('fetch');
-        $action = new ListOwnedSessionsAction($query, new OwnedSessionsResponder($this->responder()));
+        $action = new ListOwnedSessionsAction($query, $this->ownedSessionsResponder());
         $request = new ServerRequestFactory()->createServerRequest('GET', '/api/v1/me/sessions'.$queryString);
         if ($failure !== AuthenticationRequired::class) {
             $request = $request->withAttribute(AccountPrincipal::class, $this->admittedPrincipal());
@@ -344,7 +345,7 @@ final class CurrentAccountPrincipalTest extends TestCase
                 }
             }
         );
-        $action = new RevokeOwnedSessionAction($bus, $this->responder());
+        $action = new RevokeOwnedSessionAction($bus, $this->ownedSessionsResponder());
         $app = AppFactory::create();
         $app->delete('/me/sessions/{sessionId}', $action->handle(...));
         $request = new ServerRequestFactory()->createServerRequest('DELETE', '/me/sessions/'.($status === 400 ? 'bad' : self::ROLE))
@@ -441,11 +442,27 @@ final class CurrentAccountPrincipalTest extends TestCase
     }
 
     /**
+     * Builds the session presenter for an in-memory response
+     */
+    private function ownedSessionsResponder(): OwnedSessionsResponder
+    {
+        return new OwnedSessionsResponder($this->responder(), $this->responseFactory());
+    }
+
+    /**
+     * Builds the shared response factory
+     */
+    private function responseFactory(): JSendResponseFactory
+    {
+        return new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
+    }
+
+    /**
      * Creates a responder without a server or network
      */
     private function responder(): AccountResponder
     {
-        return new AccountResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()));
+        return new AccountResponder($this->responseFactory());
     }
 
     /**

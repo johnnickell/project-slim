@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Tests\Unit\Adapter\Http;
 
 use App\Adapter\Http\Account\AccountCookies;
-use App\Adapter\Http\Account\AccountForm;
 use App\Adapter\Http\Account\AccountInput;
 use App\Adapter\Http\Account\AccountTransport;
 use App\Adapter\Http\Account\BrowserCsrf;
 use App\Adapter\Http\Account\SameOriginAccount;
+use App\Adapter\Http\Api\V1\Auth\ActivateAction;
+use App\Adapter\Http\Api\V1\Auth\LoginAction;
+use App\Adapter\Http\Api\V1\Auth\RefreshAction;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
@@ -19,6 +21,8 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Slim\Factory\AppFactory;
+use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
 use Slim\Psr7\Response;
@@ -146,7 +150,7 @@ final class AccountRequestTest extends TestCase
         $handler->expects(self::never())->method('handle');
         $this->expectException(SafeHttpFailure::class);
 
-        new AccountInput(AccountForm::SESSION)->process($this->request('{}')->withBody($stream), $handler);
+        new AccountInput()->process($this->request('{}')->withBody($stream), $handler);
     }
 
     /**
@@ -161,7 +165,7 @@ final class AccountRequestTest extends TestCase
         $request = $this->request('{}')->withHeader('Content-Type', 'text/plain')->withBody($stream);
 
         try {
-            new AccountInput(AccountForm::SESSION)->process($request, $handler);
+            new AccountInput()->process($request, $handler);
             self::fail('Account inputs require a JSON media type.');
         } catch (SafeHttpFailure $failure) {
             self::assertSame(415, $failure->status());
@@ -207,7 +211,9 @@ final class AccountRequestTest extends TestCase
             }
         };
 
-        self::assertSame(204, new AccountInput(AccountForm::SESSION)->process($this->request('{}'), $handler)->getStatusCode());
+        $response = new AccountInput()->process($this->request('{}', RefreshAction::class), $handler);
+
+        self::assertSame(204, $response->getStatusCode());
     }
 
     /**
@@ -218,7 +224,6 @@ final class AccountRequestTest extends TestCase
         $handler = $this->createMock(RequestHandlerInterface::class);
         $handler->expects(self::never())->method('handle');
         $input = new AccountInput(
-            AccountForm::SESSION,
             static fn (string $pattern, string $body, ?array &$matches): false => false
         );
 
@@ -240,7 +245,7 @@ final class AccountRequestTest extends TestCase
         $handler->expects($this->never())->method('handle');
         $this->expectException(SafeHttpFailure::class);
 
-        new AccountInput(AccountForm::LOGIN)->process($this->request($body), $handler);
+        new AccountInput()->process($this->request($body), $handler);
     }
 
     /**
@@ -252,6 +257,10 @@ final class AccountRequestTest extends TestCase
     {
         yield 'wrong container' => ['[]'];
         yield 'numeric form key' => ['{"0":"unexpected"}'];
+        yield 'missing field' => ['{"email":"synthetic@example.test","remember":true}'];
+        yield 'embedded null' => [
+            '{"email":"synthetic@example.test","password":"fixture\u0000input","remember":false}'
+        ];
         yield 'numeric rather than Boolean value' => ['{"remember":1}'];
         yield 'wrong field type' => ['{"email":"synthetic@example.test","password":"synthetic fixture","remember":"false"}'];
         yield 'duplicate' => ['{"email":"synthetic@example.test","password":"synthetic fixture","remember":true,"remember":false}'];
@@ -267,7 +276,7 @@ final class AccountRequestTest extends TestCase
         $handler->expects($this->never())->method('handle');
 
         try {
-            new AccountInput(AccountForm::SESSION)->process($this->request(str_repeat(' ', 65537)), $handler);
+            new AccountInput()->process($this->request(str_repeat(' ', 65537)), $handler);
             self::fail('The body limit must apply before decoding.');
         } catch (SafeHttpFailure $failure) {
             self::assertSame(413, $failure->status());
@@ -288,11 +297,22 @@ final class AccountRequestTest extends TestCase
             'password'              => 'synthetic password',
             'password_confirmation' => 'synthetic password'
         ];
+        $handler = $this->createMock(RequestHandlerInterface::class);
         if ($overrides !== []) {
+            $handler->expects(self::never())->method('handle');
             $this->expectException(SafeHttpFailure::class);
+        } else {
+            $handler->expects(self::once())->method('handle')->willReturnCallback(
+                static function (ServerRequestInterface $request) use ($valid): ResponseInterface {
+                    self::assertSame($valid, $request->getAttribute(AccountInput::class));
+
+                    return new Response(204);
+                }
+            );
         }
 
-        self::assertSame($valid, AccountForm::ACTIVATION->validate(array_replace($valid, $overrides)));
+        $json = json_encode(array_replace($valid, $overrides), JSON_THROW_ON_ERROR);
+        new AccountInput()->process($this->request($json, ActivateAction::class), $handler);
     }
 
     /**
@@ -317,15 +337,28 @@ final class AccountRequestTest extends TestCase
     {
         $input = ['email' => 'synthetic@example.test', 'password' => 'synthetic fixture', 'remember' => false];
 
-        self::assertSame($input, AccountForm::LOGIN->validate($input));
+        $handler = $this->createMock(RequestHandlerInterface::class);
+        $handler->expects(self::once())->method('handle')->willReturnCallback(
+            static function (ServerRequestInterface $request) use ($input): ResponseInterface {
+                self::assertSame($input, $request->getAttribute(AccountInput::class));
+
+                return new Response(204);
+            }
+        );
+
+        new AccountInput()->process($this->request(json_encode($input, JSON_THROW_ON_ERROR)), $handler);
     }
 
     /**
      * Constructs an in-memory JSON request
      */
-    private function request(string $body): ServerRequestInterface
+    private function request(string $body, string $action = LoginAction::class): ServerRequestInterface
     {
-        return new ServerRequestFactory()->createServerRequest('POST', '/api/v1/auth/login')
+        $app = AppFactory::create(new ResponseFactory());
+        $app->post('/form', $action.':handle');
+        $request = new ServerRequestFactory()->createServerRequest('POST', '/form')
             ->withHeader('Content-Type', 'application/json')->withBody(new StreamFactory()->createStream($body));
+
+        return $app->addRoutingMiddleware()->performRouting($request);
     }
 }

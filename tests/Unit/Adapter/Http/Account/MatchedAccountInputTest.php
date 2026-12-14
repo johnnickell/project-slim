@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Adapter\Http\Account;
 
 use App\Adapter\Http\Account\AccountInput;
-use App\Adapter\Http\Catalog\CreateCustomRoleAction;
-use App\Adapter\Http\Catalog\ListRolesAction;
+use App\Adapter\Http\Api\V1\Role\CreateCustomRoleAction;
+use App\Adapter\Http\Api\V1\Role\ListRolesAction;
 use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
