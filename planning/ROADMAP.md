@@ -15,8 +15,8 @@ The [current planning handoff](tickets/BOARD.md#current-planning-handoff) owns d
 | Needs Info / Human Action | [TASK-00013 — Prepare Fight Common 2.0 Migration](tasks/00013-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00030 — Make Slim account storage and delivery configurable across environments](tasks/00030-TASK.md) | needs-triage | — |
 | Needs Info / Human Action | [TASK-00033 — Keep Slim startup and account setup on the enrolled checkout origin](tasks/00033-TASK.md) | needs-info | — |
-| Needs Info / Human Action | [TASK-00061 — Retire the Slim file backlog at hosted activation](tasks/00061-TASK.md) | needs-info | [TASK-00058](tasks/00058-TASK.md) |
-| Ready Frontier | [TASK-00058 — Pilot isolated Slim checkouts outside the shared web mount](tasks/00058-TASK.md) | ready-for-agent | — |
+| Needs Info / Human Action | [TASK-00061 — Retire the Slim file backlog at hosted activation](tasks/00061-TASK.md) | needs-info | — |
+| Ready Frontier | [TASK-00049 — Align Slim's HTTP Action and Responder layout](tasks/00049-TASK.md) | ready-for-agent | — |
 <!-- planning:execution:end -->
 
 [TASK-00009's canonical gate](tasks/00009-TASK.md#post-merge-reconciliation--pr-20) is integrated through PR #20.
