@@ -73,6 +73,7 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | — | [TASK-00057 — Align Slim’s canonical planning layout](00057-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
 | — | [TASK-00059 — Move Role write transactions behind the command handlers](00059-TASK.md) | Standalone chore | ready-for-agent | [TASK-00050](00050-TASK.md) | — | live |
 | — | [TASK-00061 — Retire the Slim file backlog at hosted activation](00061-TASK.md) | Standalone chore | needs-info | [TASK-00058](00058-TASK.md) | — | live |
+| — | [TASK-00062 — Reconcile historical Slim run evidence](00062-TASK.md) | Standalone chore | ready-for-agent | [TASK-00060](00060-TASK.md) | — | live |
 <!-- planning:index:end -->
 
 ## Delivery and migrated history
