@@ -151,6 +151,7 @@ Completed edges remain history, not blockers. Readiness never grants execution a
 | — | [TASK-00053 — Name Slim's remaining AccessControl PostgreSQL repositories](../tasks/00053-TASK.md) | Standalone chore | ready-for-agent | [TASK-00050](../tasks/00050-TASK.md) | — | live |
 | — | [TASK-00057 — Align Slim’s canonical planning layout](../tasks/00057-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
 | — | [TASK-00059 — Move Role write transactions behind the command handlers](../tasks/00059-TASK.md) | Standalone chore | ready-for-agent | [TASK-00050](../tasks/00050-TASK.md) | — | live |
+| — | [TASK-00062 — Reconcile historical Slim run evidence](../tasks/00062-TASK.md) | Standalone chore | ready-for-agent | [TASK-00060](../tasks/00060-TASK.md) | — | live |
 <!-- planning:ready:end -->
 
 ## Waiting
