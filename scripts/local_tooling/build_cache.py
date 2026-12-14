@@ -9,8 +9,9 @@ import subprocess
 import sys
 import time
 
+from .preparation import locations, locator
 from .resources import Hold, require, run, text, write_private
-from .runtime import configuration
+from .runtime import configuration, output_root, selected
 
 
 def digest(value):
@@ -70,9 +71,15 @@ def main(root):
     config = configuration(root)
     require(all(arg in ['--force', *config.get('build_options', [])] for arg in sys.argv[1:]),
             'Usage: ./bin/build [--force]')
-    cache = root / 'var/build.json'
+    safe, checkout, project, _, _ = selected(root)
+    state, _ = locations(safe, checkout, project)
+    outputs = output_root(safe, checkout, state)
+    if outputs != root and not locator(safe, checkout, project, state):
+        run([root / 'bin/planning-check'], root)
+        raise Hold('Prepare the selected checkout before building')
+    cache = outputs / 'var/build.json'
     cache.parent.mkdir(parents=True, exist_ok=True)
-    with (root / 'var/build.lock').open('a') as lock:
+    with (cache.parent / 'build.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         force = '--force' in sys.argv[1:]
         if force:
@@ -98,7 +105,7 @@ def main(root):
                         'Invalid original receipt')
                 require(pointer['receipt_sha256'] == tree(receipt), 'Original receipt changed')
                 require(evidence['source'] == source_fingerprint, 'Source/dependencies/instructions changed')
-                require(evidence['outputs'] == artifacts(root, config), 'Generated artifacts changed or missing')
+                require(evidence['outputs'] == artifacts(outputs, config), 'Generated artifacts changed or missing')
                 require(evidence['log_sha256'] == tree(receipt.parent / 'build.log'), 'Original evidence changed')
                 require(source_fingerprint == source(root, config),
                         'Inputs changed during reuse checks')
@@ -138,7 +145,7 @@ def main(root):
             try:
                 require(source_fingerprint == source(root, config), 'Build inputs changed during execution; no cache published')
                 require(planning == tree(root / 'planning'), 'Planning changed during execution; no cache published')
-                receipt.update(source=source_fingerprint, outputs=artifacts(root, config),
+                receipt.update(source=source_fingerprint, outputs=artifacts(outputs, config),
                                log_sha256=tree(run_dir / 'build.log'))
             except (Hold, OSError, ValueError, KeyError) as error:
                 receipt['verification_error'] = str(error)

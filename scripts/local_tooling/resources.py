@@ -1,7 +1,6 @@
 """Small native-command helpers; Compose owns resource identity, not a second ledger."""
 import json
 import os
-from pathlib import Path
 import subprocess
 
 
@@ -49,7 +48,7 @@ def registrations(root):
     for block in blocks:
         fields = dict(line.split(' ', 1) if ' ' in line else (line, '') for line in block.split('\0') if line)
         if 'worktree' in fields:
-            result.append({'path': str(Path(fields['worktree']).resolve()),
+            result.append({'path': fields['worktree'],
                            'branch': fields.get('branch', '').removeprefix('refs/heads/')})
     require(result, 'No registered Git worktrees')
     return result

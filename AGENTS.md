@@ -38,7 +38,7 @@ the affected action. Routing, Review and QA remain read-only.
 
 ## Run and Worktree Isolation
 
-Use the shared [scratch and canonical evidence paths](docs/engineering/WORKFLOWS.md#scratch-and-canonical-evidence): Build coordination under `.runs/build/<TASK-ID>/`, work under `.runs/tasks/<TASK-ID>/runs/`, and independent reports under canonical base `.runs/reviews/` and `.runs/qa/`. Existing date-slug evidence stays in place. All `.runs/` content is gitignored and must never be staged.
+Use the shared [scratch and canonical evidence paths](docs/engineering/WORKFLOWS.md#scratch-and-canonical-evidence): Build coordination under `.runs/build/<TASK-ID>/`, work under `.runs/tasks/<TASK-ID>/runs/`, and independent reports under canonical base `.runs/reviews/` and `.runs/qa/`. Allocate new isolated checkouts using the [declared worktree layout](docs/engineering/LOCAL_TOOLING.md#worktree-layout-support). Reuse exact selected or bound checkouts in either layout; never move a registration on resume. Existing date-slug evidence stays in place. All `.runs/` content is gitignored and must never be staged.
 
 ## Branch Conventions
 

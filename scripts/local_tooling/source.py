@@ -7,7 +7,8 @@ import stat
 import subprocess
 import sys
 
-from .resources import query, require, text
+from .resources import Hold, require, text
+from .runtime import container_inventory
 
 
 ACL_BATCH_SIZE = 64
@@ -129,18 +130,46 @@ def check_acl_batch(batch, safe):
                 f'Source ACL protection or unexpected listing; no automatic stripping: {str(path)!r}')
 
 
-def check(checkout, safe):
-    # Exact/child mounts always hold, including stopped containers. Parent-only
-    # exposure needs positive live qualification, not shared shutdown.
-    ids = text(['docker', 'ps', '-aq'], safe).splitlines()
-    for container in query(['docker', 'inspect', *ids], safe) if ids else []:
+def file_identity(path):
+    try:
+        info = path.stat()
+    except OSError as error:
+        raise Hold('Docker bind mount identity unavailable: ' + str(path)) from error
+    return info.st_dev, info.st_ino
+
+
+def check_mounts(paths, safe):
+    # Inspect all mounts before any process probe. Exact/child binds hold even
+    # when stopped; only an overlapping parent needs a process observation.
+    candidates = [(path, file_identity(path), {file_identity(parent) for parent in path.parents})
+                  for path in paths]
+    overlaps = []
+    for container in container_inventory(safe):
         for mount in container['Mounts']:
-            if mount['Type'] == 'bind':
-                source = Path(mount['Source']).resolve()
-                require(source != checkout and checkout not in source.parents,
-                        'Source bind dependency remains; qualify the actual consumer before source removal')
-                if source in checkout.parents:
-                    parent_mount_unused(container, mount, checkout, source, safe)
+            if mount['Type'] != 'bind':
+                continue
+            raw = Path(mount['Source'])
+            require(raw.is_absolute() and PurePosixPath(mount['Destination']).is_absolute(),
+                    'Docker bind mount path visibility unavailable')
+            try:
+                source = raw.resolve(strict=True)
+            except (OSError, RuntimeError) as error:
+                raise Hold('Docker bind mount identity unavailable: ' + str(raw)) from error
+            source_id = file_identity(source)
+            # An outward symlink can leave a candidate only after traversing it.
+            mount_ids = {source_id} | {file_identity(part) for part in set(raw.parents) | set(source.parents)}
+            for path, candidate_id, parent_ids in candidates:
+                require(candidate_id not in mount_ids and not raw.is_relative_to(path) and not source.is_relative_to(path),
+                        'Bind dependency remains for ' + str(path) + ': ' + container['Id'][:12])
+                if source_id in parent_ids or source in path.parents or raw in path.parents:
+                    # A host alias does not prove the relative path inside the container.
+                    require(raw == source and source in path.parents, 'Aliased overlapping Docker mount: ' + str(raw))
+                    overlaps.append((container, mount, path, source))
+    for container, mount, path, source in overlaps:
+        parent_mount_unused(container, mount, path, source, safe)
+
+
+def check_host(checkout, safe):
     result = subprocess.run(['lsof', '-nP', '-Fpuaftn', '+D', str(checkout)], cwd=safe,
                             capture_output=True, text=True, timeout=60)
     require(result.returncode in (0, 1) and not result.stderr.strip(), 'Source consumer visibility unavailable')
@@ -167,7 +196,9 @@ def check(checkout, safe):
             info = path.lstat()
             require(info.st_dev == device, 'Nested filesystem retained')
             require(info.st_uid == os.getuid() and not getattr(info, 'st_flags', 0), 'Source filesystem protection/foreign owner')
-            require(not stat.S_ISSOCK(info.st_mode), 'Source socket remains')
+            # A link is not followed, but recursive removal must not enter a
+            # nested filesystem or remove an unqualified live socket.
+            require(not stat.S_ISSOCK(info.st_mode), 'Socket remains: ' + str(path))
             if sys.platform == 'darwin' and (path != directory or directory == checkout):
                 batch[path] = stat.filemode(info.st_mode)[0].encode('ascii')
                 if len(batch) == ACL_BATCH_SIZE:

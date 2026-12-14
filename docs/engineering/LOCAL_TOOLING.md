@@ -8,7 +8,8 @@ only for guarded source removal and must support `remove --foreground --format=j
 
 `bin/up` and `bin/down` without a selector always operate on the canonical main checkout. From an isolated
 registered worktree, explicitly select it for lifecycle commands. Tooling, Composer and focused wrappers inside
-that worktree select its project automatically. Do not set ambient `COMPOSE_FILE` or `COMPOSE_PROJECT_NAME` to
+that worktree select its project automatically. Main is resolved through Git's common directory and registrations,
+including when resolution starts in a linked checkout's subdirectory. Do not set ambient `COMPOSE_FILE` or `COMPOSE_PROJECT_NAME` to
 choose a target; the wrapper selects files, project and environment explicitly.
 
 ```sh
@@ -25,6 +26,33 @@ renaming its resources. Worktree ports bind dynamically on loopback; inspect the
 ingress enrollment, custom DNS, certificate enrollment, database migrations or imported main data is implicit.
 Already-enrolled local projects maintain their host binding and HTTPS preview during startup as described below.
 
+## Worktree layout support
+
+The `.config/fight-worktree-layout` declaration (`sibling-v1`) selects the default for new Slim worktrees:
+
+```text
+<main-parent>/.worktrees/<main-basename>/
+  source/<slug>/                  Git worktree and installed dependencies
+  runtime/<compose-project>/     locator, private Compose/preview config, output and Compose scratch
+```
+
+Use the installed Work or Build selection for new source; Sync uses the declared layout only when it must
+recreate source. For an explicitly approved manual allocation, verify canonical main, the unoccupied exact
+source slot and effective Worktrunk hooks before `wt -C "$main" switch --create "$branch" --base develop
+--path "$checkout" --no-cd`. Do not mount the common parent or link it through main. The repository's `.git`
+common directory is the separate read-only Git metadata mount. Main keeps its current paths and data.
+
+Reuse the exact registration for an existing Work, Build, Sync, QA or Land run. Legacy `.runs/worktrees/`,
+`var/worktrees/<project>/` and `.runs/compose/<project>/` remain in place until eligible retirement. Both readers
+work regardless of whether the declaration is present. To roll back **new allocation only**, remove the marker;
+do not roll back the dual-layout readers or move existing paths. A legacy state or Compose cache pins the old
+location. An aliased path, conflicting runtime claims or a moved locator holds selection rather than migrating it.
+
+`./bin/runtime inspect --worktree /exact/path` reports the registered branch, full revision, Compose identity,
+state location and native resources without creating configuration. Preparation records that identity in the
+locator. Keep the run binding, locks, handoffs and independent reports in canonical `.runs/`, outside disposable
+source and runtime. A surviving locator resumes finish from the original absolute path after native Git removal.
+
 From the selected isolated checkout prepare dependencies/runtime with:
 
 ```sh
@@ -39,7 +67,9 @@ From the selected isolated checkout prepare dependencies/runtime with:
 
 `bin/up --worktree PATH --build-only` builds images without starting the stack. This repository's tooling
 service is `web`. Use its bundled npm to install the frontend lock on first setup or after lock changes. The
-application gate builds the browser workspace into the checkout's ignored `public/build/` directory. Run it
+application gate builds the browser workspace into `public/build/` as seen in the container. In sibling worktrees,
+that path and `var/` are separate binds from `runtime/<compose-project>/output/`, not from main or the source slot.
+The host build pointer and coverage artifacts follow those output paths. Run the gate
 before opening the loopback URL. Composer/quality commands retain the project's dependency and coverage policy.
 Main and worktrees have separate images, networks, source mounts and generated output. Each runs its own ephemeral
 `postgres_test`; PostgreSQL tests cannot use the application URL. The optional [`postgres` account service](LOCAL_ACCOUNT.md#local-https-and-private-capture)
@@ -71,8 +101,8 @@ services does not invalidate an otherwise qualifying receipt. Old cache formats 
 Report fresh planning separately from the named original application receipt; a cache hit does not provide
 independent Review/QA acceptance or permit publication/merge by itself.
 
-Ignored `var/worktrees/<project>/` in canonical main contains generated Compose configuration and a locator,
-not a second resource inventory or a worker/PID admission ledger. Application boot never depends on `.runs/`.
+The locator and generated Compose config are in the selected runtime directory, not a second resource inventory
+or a worker/PID admission ledger. Application boot never depends on `.runs/`.
 Keep evidence while consumed; record final results in the existing work record/PR before retiring exact owned
 scratch and generated output. Preserve unknown/unique data and unrelated sessions. No new TASK record is
 required for this explicitly authorized rollout.
@@ -90,10 +120,15 @@ the canonical safe checkout:
 ./bin/runtime finish --worktree /absolute/registered/path   --outcome /absolute/surviving/outcome.md --published-oid FULL_OID   --pr https://github.com/OWNER/REPOSITORY/pull/NUMBER
 ```
 
-The outcome must survive outside disposable source. Finish invokes down first and checks the exact live PR,
-ref and published OID. The shared guarded remover then requires clean tracked/untracked source, no active source consumers and no filesystem protections.
-All ignored files inside the delivered task checkout are disposable, including dependency installs and
-build output. Save anything needed for delivery in the PR or surviving outcome before running finish. It rechecks effective
+Use the existing canonical path to the outcome file, not a symlink. Write it outside the selected source,
+its pinned sibling or legacy runtime, and any separate legacy `.runs/compose/<project>/` cache. The canonical
+`.runs/tasks/<TASK-ID>/runs/` directory is suitable. Finish invokes down first, then checks the outcome path and
+the exact live PR, ref and published OID before source or configuration removal. The guarded remover also
+requires clean tracked/untracked source, no active source consumers and no filesystem protections.
+Ignored files inside the disposable directories include dependency installs and build output. Save any evidence
+needed after retirement outside those directories. Finish inspects mounts first: exact or
+child bind dependencies hold; a covering parent requires positive process visibility. Proven disjoint binds
+need no process probe. Host readers, writers, working directories and filesystem protections still hold removal. It rechecks effective
 pre/post-remove hooks in both canonical and target contexts. Only absent hooks or the exact repository hook
 in `.config/wt.toml` are admitted; unknown/user/changed hooks retain source without suppressing Docker down.
 Native per-invocation consent never persists trust or skips a hook. A canonical checkout missing the supported
@@ -102,8 +137,8 @@ circumvent that hold.
 
 An open PR qualifies once it is ready for review and its exact head is published. Check status
 does not affect cleanup. A verified merged PR also qualifies.
-Finish removes the checkout with Worktrunk's ordinary clean-source check and uses its
-`--force-delete` branch option for the exact published local branch. The remote PR branch survives.
+Finish uses Worktrunk's ordinary clean-source and non-force branch checks. If Worktrunk retains the exact
+unmerged local ref, record that outcome; do not force it. The remote PR branch survives.
 Verify source, registration, local ref, runtime and generated config absence separately.
 After successful retirement, repeat using the original absolute path; do not redirect through a surviving ref.
 
