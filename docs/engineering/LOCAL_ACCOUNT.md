@@ -160,7 +160,7 @@ Catalog reads (arrows show request order):
   3. CatalogReads -> enforce the query's grant(s), then dispatch through the private in-process QueryBus
   4. QueryBus dispatches to the registered catalog handler:
      Roles/Permissions -> PostgresCatalogReads -> PostgreSQL -> safe Views -> CatalogResponder -> no-store JSON
-     Users -> PostgresUserDirectoryReads -> PostgreSQL -> DirectoryUser views -> UserDirectoryResponder -> no-store JSON
+     Users -> PostgresUserDirectoryQueryHandler -> PostgreSQL -> DirectoryUser views -> UserDirectoryResponder -> no-store JSON
   Denial at either grant check stops before dispatching the catalog query.
 ```
 
@@ -185,8 +185,8 @@ and the [catalog use case](../../src/Application/Account/CatalogReads.php). The 
 [`ListDirectoryUsers`](../../src/Application/Account/ListDirectoryUsers.php) and
 [`GetDirectoryUser`](../../src/Application/Account/GetDirectoryUser.php) queries for the joined User and Role labels.
 It does not register handlers for AccessControl's User identity queries. The
-[PostgreSQL directory reader](../../src/Adapter/Persistence/Account/PostgresUserDirectoryReads.php) projects safe
-rows and reads the list total in the same statement; the
+[PostgreSQL directory query handler](../../src/Adapter/Persistence/Account/PostgresUserDirectoryQueryHandler.php)
+projects safe rows and reads the list total in the same statement; the
 [Users responder](../../src/Adapter/Http/Responder/Api/V1/UserDirectoryResponder.php) presents those results.
 This is a source trace, not an observation of live HTTPS ingress or browser behavior.
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Adapter\Persistence\Account;
 
-use App\Adapter\Persistence\Account\PostgresUserDirectoryReads;
+use App\Adapter\Persistence\Account\PostgresUserDirectoryQueryHandler;
 use App\Application\Account\DirectoryUser;
 use App\Application\Account\GetDirectoryUser;
 use App\Application\Account\ListDirectoryUsers;
@@ -20,9 +20,9 @@ use LogicException;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Class PostgresUserDirectoryReadsTest
+ * Class PostgresUserDirectoryQueryHandlerTest
  */
-final class PostgresUserDirectoryReadsTest extends TestCase
+final class PostgresUserDirectoryQueryHandlerTest extends TestCase
 {
     private const string USER = '07000000-0000-4000-8000-000000000001';
     private const array ROW = [
@@ -42,7 +42,7 @@ final class PostgresUserDirectoryReadsTest extends TestCase
     {
         $connection = $this->createStub(Connection::class);
         $connection->method('fetchAllAssociative')->willReturn([self::ROW + ['total' => 3]]);
-        $directory = new PostgresUserDirectoryReads($connection);
+        $directory = new PostgresUserDirectoryQueryHandler($connection);
         $queryType = $directory::queryRegistration();
         $query = $queryType::fromArray(['page' => 2, 'per_page' => 1, 'orderings' => ['ID' => 'DESC']]);
         $page = $directory->handle(QueryMessage::create($query));
@@ -64,7 +64,7 @@ final class PostgresUserDirectoryReadsTest extends TestCase
         $connection = $this->createStub(Connection::class);
         $connection->method('fetchAllAssociative')->willReturn([['id' => null, 'total' => 3]]);
         $query = new ListDirectoryUsers(Pagination::strict(5, 1));
-        $page = new PostgresUserDirectoryReads($connection)->handle(QueryMessage::create($query));
+        $page = new PostgresUserDirectoryQueryHandler($connection)->handle(QueryMessage::create($query));
 
         self::assertInstanceOf(ResultSet::class, $page);
         self::assertSame([5, 3, []], [$page->page(), $page->totalRecords(), $page->records()->toArray()]);
@@ -78,7 +78,7 @@ final class PostgresUserDirectoryReadsTest extends TestCase
         $connection = $this->createStub(Connection::class);
         $connection->method('fetchAssociative')->willReturn(self::ROW);
         $query = new GetDirectoryUser(UserId::fromString(self::USER));
-        $answer = new PostgresUserDirectoryReads($connection)->handle(QueryMessage::create($query));
+        $answer = new PostgresUserDirectoryQueryHandler($connection)->handle(QueryMessage::create($query));
 
         self::assertInstanceOf(DirectoryUser::class, $answer);
         self::assertSame('directory@example.test', $answer->canonicalEmail);
@@ -95,7 +95,7 @@ final class PostgresUserDirectoryReadsTest extends TestCase
         $connection->method('fetchAssociative')->willReturn(false);
         $this->expectException(ResourceNotFound::class);
         $query = new GetDirectoryUser(UserId::fromString(self::USER));
-        new PostgresUserDirectoryReads($connection)->handle(QueryMessage::create($query));
+        new PostgresUserDirectoryQueryHandler($connection)->handle(QueryMessage::create($query));
     }
 
     /**
@@ -107,7 +107,7 @@ final class PostgresUserDirectoryReadsTest extends TestCase
         $connection->expects(self::never())->method('fetchAllAssociative');
         $this->expectException(LogicException::class);
         $query = new ListDirectoryUsers(Pagination::strict(1, 1, ['Name' => 'ASC']));
-        new PostgresUserDirectoryReads($connection)->handle(QueryMessage::create($query));
+        new PostgresUserDirectoryQueryHandler($connection)->handle(QueryMessage::create($query));
     }
 
     /**
@@ -118,6 +118,8 @@ final class PostgresUserDirectoryReadsTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->expects(self::never())->method('fetchAssociative');
         $this->expectException(LogicException::class);
-        new PostgresUserDirectoryReads($connection)->handle(QueryMessage::create(new ListRoles(Pagination::strict())));
+        new PostgresUserDirectoryQueryHandler($connection)->handle(
+            QueryMessage::create(new ListRoles(Pagination::strict()))
+        );
     }
 }

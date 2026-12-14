@@ -20,16 +20,16 @@ use Fight\Common\Domain\Repository\ResultSet;
 use LogicException;
 
 /**
- * Class PostgresUserDirectoryReads
+ * Class PostgresUserDirectoryQueryHandler
  */
-final readonly class PostgresUserDirectoryReads implements QueryHandler
+final readonly class PostgresUserDirectoryQueryHandler implements QueryHandler
 {
     private const string DIRECTORY = 'SELECT member.id, member.canonical_email, member.state, member.created_at,
         member.updated_at, role.name AS role_name, CASE WHEN role.managed THEN 1 ELSE 0 END AS role_managed
         FROM account_user member JOIN account_role role ON role.id = member.role_id';
 
     /**
-     * Constructs PostgresUserDirectoryReads
+     * Constructs PostgresUserDirectoryQueryHandler
      */
     public function __construct(private Connection $connection)
     {
