@@ -3,10 +3,11 @@
 Project Slim is a starter for Fight libraries with a responsive React workspace, a theme switcher and local
 development commands. The loopback workspace needs no account. On prepared HTTPS, you can
 [configure account storage, invite the first administrator and sign in](docs/engineering/LOCAL_ACCOUNT.md).
-Use checkout-owned storage and private mail capture for local verification.
+Use checkout-owned storage and private mail capture for local verification. A user with `READ_USERS` can browse
+[the read-only Users directory](docs/engineering/LOCAL_ACCOUNT.md#users-directory) and open safe user details.
 
-Ongoing account administration and recovery, production rollout, releases, tags, Packagist publication, template
-enablement and create-project distribution are outside this slice.
+The directory does not offer account administration actions or invitation recovery. Production rollout, releases,
+tags, Packagist publication, template enablement and create-project distribution are outside this slice.
 
 Verification uses the committed `composer.lock` and retained application/integration tests. Framework-support
 receipts, lowest/latest certification lanes, upstream receipt readers and separate no-dev certification are

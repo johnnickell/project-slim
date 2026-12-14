@@ -6,6 +6,9 @@ namespace Tests\Integration;
 
 use App\Adapter\Persistence\Account\AccountDatabase;
 use App\Adapter\Persistence\Account\AccountSettings;
+use App\Application\Account\DirectoryUser;
+use App\Application\Account\GetDirectoryUser;
+use App\Application\Account\ListDirectoryUsers;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
@@ -13,14 +16,18 @@ use Fight\AccessControl\Domain\AccessControl\Role\Event\CustomRoleRenamed;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\ListRoles;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
+use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
+use Fight\AccessControl\Domain\AccessControl\User\Query\ListUsers;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Event\SynchronousEventDispatcher;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Service\Container;
+use Fight\Common\Domain\Exception\LookupException;
 use Fight\Common\Domain\Repository\Pagination;
 use Fight\Common\Domain\Repository\ResultSet;
 use Fight\Common\Domain\Utility\ClassName;
+use PHPUnit\Framework\Attributes\DataProvider;
 use SensitiveParameter;
 use Slim\App;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -59,6 +66,113 @@ final class CatalogReadsTest extends PostgresTestCase
 
         rmdir($this->directory);
         parent::tearDown();
+    }
+
+    /**
+     * Keeps the Slim projection from answering AccessControl identity queries
+     */
+    #[DataProvider('accessControlIdentityQueries')]
+    public function testDirectoryDoesNotHandleAccessControlIdentityQueries(ListUsers|GetUserById $query): void
+    {
+        [, $container] = $this->application();
+        $this->expectException(LookupException::class);
+
+        $container->get(QueryBus::class)->fetch($query);
+    }
+
+    /**
+     * Supplies the independent package identity contracts
+     *
+     * @return iterable<string, array{ListUsers|GetUserById}>
+     */
+    public static function accessControlIdentityQueries(): iterable
+    {
+        yield 'list' => [new ListUsers(Pagination::strict())];
+        yield 'detail' => [new GetUserById(UserId::generate())];
+    }
+
+    /**
+     * Checks live directory admission, safe output and paging over changing persisted data
+     */
+    public function testUsersDirectoryUsesFreshAdmissionAndReturnsOnlySafeFields(): void
+    {
+        [$app, $container] = $this->application();
+        $connection = $container->get(Connection::class);
+        $queryBus = $container->get(QueryBus::class);
+        $empty = $queryBus->fetch(new ListDirectoryUsers(Pagination::strict()));
+        self::assertInstanceOf(ResultSet::class, $empty);
+        self::assertSame([0, 1, 0], [$empty->totalRecords(), $empty->totalPages(), $empty->count()]);
+
+        $admin = '01000000-0000-4000-8000-000000000001';
+        $peer = '01000000-0000-4000-8000-000000000002';
+        $password = bin2hex(random_bytes(24));
+        $this->seed($connection, $admin, $peer, password_hash($password, PASSWORD_BCRYPT));
+        $typedPage = $queryBus->fetch(new ListDirectoryUsers(Pagination::strict(1, 1, ['ID' => 'DESC'])));
+        self::assertInstanceOf(ResultSet::class, $typedPage);
+        $detailView = $queryBus->fetch(new GetDirectoryUser(UserId::fromString($peer)));
+        self::assertInstanceOf(DirectoryUser::class, $detailView);
+        self::assertEquals([$detailView], $typedPage->records()->toArray());
+
+        $authentication = $container->get(UserAuthentication::class);
+        $session = $authentication->login('reader@example.test', $password);
+        $access = $session->getAccessToken()->toString();
+        $underprivileged = $authentication->login('peer@example.test', $password)->getAccessToken()->toString();
+        $connection->update('account_user', ['updated_at' => '2025-01-01T00:00:00.000000Z'], ['id' => $peer]);
+        $list = '/api/v1/users';
+        $detail = $list.'/'.$peer;
+        $absent = $list.'/'.UserId::generate()->toString();
+        foreach ([$list, $detail, $absent, $list.'/invalid'] as $path) {
+            self::assertSame(['message' => 'Authentication required.'], $this->request($app, $path, 401));
+            self::assertSame(['message' => 'Permission denied.'], $this->request($app, $path, 403, $underprivileged));
+        }
+
+        $peerView = [
+            'user_id'    => $peer,
+            'email'      => 'peer@example.test',
+            'state'      => 'active',
+            'roles'      => [['name' => 'ROLE_SUPER_ADMIN', 'managed' => true]],
+            'created_at' => '2025-01-01T00:00:00+00:00',
+            'updated_at' => '2025-01-01T00:00:00+00:00'
+        ];
+        self::assertSame($peerView, $this->request($app, $detail, 200, $access));
+        self::assertSame(['message' => 'Resource not found.'], $this->request($app, $absent, 404, $access));
+        $this->request($app, $list.'/invalid', 400, $access);
+        $this->request($app, $detail.'?page=1', 403, $access);
+
+        $invalidQueries = ['sort=Name', 'search=peer', 'filter=active', 'page=1&page=2', 'page=1001', 'per_page=101'];
+        foreach ($invalidQueries as $invalid) {
+            $this->request($app, $list.'?'.$invalid, 400, $access);
+        }
+        $createdPage = $this->request($app, $list.'?sort=Created&order=desc&per_page=1', 200, $access);
+        self::assertSame($admin, $createdPage['records'][0]['user_id']);
+        self::assertSame([
+            'page' => 1, 'per_page' => 1, 'total_pages' => 2, 'total_records' => 2, 'records' => [$peerView]
+        ], $this->request($app, $list.'?sort=ID&order=desc&per_page=1', 200, $access));
+
+        $connection->update('account_user', ['created_at' => '2024-01-01T00:00:00.000000Z'], ['id' => $peer]);
+        $updatedPage = $this->request($app, $list.'?per_page=1', 200, $access);
+        self::assertSame($peer, $updatedPage['records'][0]['user_id']);
+        $third = UserId::generate()->toString();
+        $connection->executeStatement(
+            'INSERT INTO account_user (id, email, canonical_email, state, created_at, updated_at,
+                authentication_version, authentication_revision, assignment_revision, canonical_email_revision, role_id)
+             SELECT ?, ?, ?, state, created_at, updated_at, authentication_version,
+                authentication_revision, assignment_revision, canonical_email_revision, role_id
+             FROM account_user WHERE id = ?',
+            [$third, 'third@example.test', 'third@example.test', $admin]
+        );
+        self::assertSame([
+            'page' => 4, 'per_page' => 1, 'total_pages' => 3, 'total_records' => 3, 'records' => []
+        ], $this->request($app, $list.'?page=4&per_page=1', 200, $access));
+
+        $connection->delete('account_catalog_read_grant', ['user_id' => $admin, 'permission' => 'READ_USERS']);
+        self::assertSame(['message' => 'Permission denied.'], $this->request($app, $detail, 403, $access));
+        $connection->update('account_refresh_session', ['revoked' => 1], [
+            'id' => $session->getRefreshSessionId()->toString()
+        ]);
+        foreach ([$list, $detail] as $path) {
+            self::assertSame(['message' => 'Authentication required.'], $this->request($app, $path, 401, $access));
+        }
     }
 
     /**
@@ -110,7 +224,8 @@ final class CatalogReadsTest extends PostgresTestCase
         self::assertSame(self::ADMIN_ROLE, $this->request($app, $roles.'?page=2&sort=Created&order=desc&per_page=1', 200, $access)['records'][0]['role_id']);
         self::assertSame(['page' => 4, 'per_page' => 1, 'total_pages' => 3, 'total_records' => 3, 'records' => []], $this->request($app, $roles.'?page=4&per_page=1', 200, $access));
         self::assertSame('DELETE_OWN_SESSIONS', $this->request($app, $permissions.'?per_page=1', 200, $access)['records'][0]['name']);
-        self::assertSame('READ_PERMISSIONS', $this->request($app, $permissions.'?sort=ID&order=desc&per_page=1', 200, $access)['records'][0]['name']);
+        $permissionsById = $this->request($app, $permissions.'?sort=ID&order=desc&per_page=1', 200, $access);
+        self::assertSame('READ_USERS', $permissionsById['records'][0]['name']);
         self::assertSame('READ_OWN_SESSIONS', $this->request($app, $permissions.'?sort=Created&order=desc&per_page=1', 200, $access)['records'][0]['name']);
         self::assertSame([], $this->request($app, $permissions.'?page=1000', 200, $access)['records']);
 
@@ -131,7 +246,7 @@ final class CatalogReadsTest extends PostgresTestCase
         $this->request($app, $membership, 403, $access);
         $connection->delete('account_role_permission', ['role_id' => self::ALPHA_ROLE]);
         $connection->delete('account_permission', ['id' => self::READ_ROLES]);
-        self::assertSame(3, $this->request($app, $permissions, 200, $access)['total_records']);
+        self::assertSame(4, $this->request($app, $permissions, 200, $access)['total_records']);
         $connection->executeStatement('DELETE FROM account_permission');
         self::assertSame(['page' => 1, 'per_page' => 25, 'total_pages' => 1, 'total_records' => 0, 'records' => []], $this->request($app, $permissions, 200, $access));
 

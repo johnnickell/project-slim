@@ -48,7 +48,7 @@ final class AccountDatabaseTest extends TestCase
     public function testOpeningChecksThatSetupCommitted(): void
     {
         $connection = $this->createStub(Connection::class);
-        $connection->method('fetchOne')->with('SELECT version FROM account_schema')->willReturn(4);
+        $connection->method('fetchOne')->with('SELECT version FROM account_schema')->willReturn(5);
 
         self::assertSame($connection, new AccountDatabase(static fn (): Connection => $connection)->open());
     }
@@ -73,7 +73,7 @@ final class AccountDatabaseTest extends TestCase
     public function testSetupMarksTheSchemaReadyAfterImport(): void
     {
         $pdo = $this->createMock(PDO::class);
-        $pdo->expects(self::exactly(4))->method('exec')->with('fixture DDL')->willReturn(0);
+        $pdo->expects(self::exactly(5))->method('exec')->with('fixture DDL')->willReturn(0);
         $connection = $this->createMock(Connection::class);
         $connection->method('getNativeConnection')->willReturn($pdo);
         $connection->method('fetchOne')->willReturn(null);
@@ -124,7 +124,7 @@ final class AccountDatabaseTest extends TestCase
     public function testSetupRefusesToReuseAnUnsupportedSchema(): void
     {
         $connection = $this->createMock(Connection::class);
-        $connection->method('fetchOne')->willReturn('account_schema', 5);
+        $connection->method('fetchOne')->willReturn('account_schema', 6);
         $connection->method('transactional')->willReturnCallback(static fn (Closure $operation) => $operation($connection));
         $connection->expects(self::never())->method('getNativeConnection');
         $connection->expects(self::never())->method('insert');
@@ -164,15 +164,17 @@ final class AccountDatabaseTest extends TestCase
     /** @return iterable<int, array{int, list<string>}> */
     public static function priorSchemas(): iterable
     {
-        yield [1, ['postgresql-catalog.sql', 'postgresql-custom-roles.sql', 'postgresql-role-audit.sql']];
-        yield [2, ['postgresql-custom-roles.sql', 'postgresql-role-audit.sql']];
-        yield [3, ['postgresql-role-audit.sql']];
+        $directory = 'postgresql-users-directory.sql';
+        yield [1, ['postgresql-catalog.sql', 'postgresql-custom-roles.sql', 'postgresql-role-audit.sql', $directory]];
+        yield [2, ['postgresql-custom-roles.sql', 'postgresql-role-audit.sql', $directory]];
+        yield [3, ['postgresql-role-audit.sql', $directory]];
+        yield [4, [$directory]];
     }
 
     public function testPreparedSchemaNeedsNoNewWrite(): void
     {
         $connection = $this->createMock(Connection::class);
-        $connection->method('fetchOne')->willReturn('account_schema', 4);
+        $connection->method('fetchOne')->willReturn('account_schema', 5);
         $connection->method('transactional')->willReturnCallback(static fn (Closure $operation) => $operation($connection));
         $connection->expects(self::never())->method('insert');
         $connection->expects(self::once())->method('close');

@@ -33,7 +33,7 @@ final readonly class CatalogInput
     /**
      * Validates canonical, bounded catalog paging and ordering fields
      */
-    public static function pagination(ServerRequestInterface $request): Pagination
+    public static function pagination(ServerRequestInterface $request, bool $users = false): Pagination
     {
         $query = $request->getUri()->getQuery();
         $fields = [];
@@ -50,9 +50,10 @@ final readonly class CatalogInput
 
         $page = self::positive($fields['page'] ?? '1', 1000);
         $size = self::positive($fields['per_page'] ?? '25', 100);
-        $sort = $fields['sort'] ?? 'Name';
+        $sort = $fields['sort'] ?? ($users ? 'Created' : 'Name');
+        $ordering = $users ? ['ID', 'Created'] : ['Name', 'ID', 'Created'];
         $order = $fields['order'] ?? 'asc';
-        if (!in_array($sort, ['Name', 'ID', 'Created'], true) || !in_array($order, ['asc', 'desc'], true)) {
+        if (!in_array($sort, $ordering, true) || !in_array($order, ['asc', 'desc'], true)) {
             throw SafeHttpFailure::badRequest();
         }
 

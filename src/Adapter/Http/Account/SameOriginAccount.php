@@ -38,7 +38,7 @@ final class SameOriginAccount implements MiddlewareInterface
             || $request->hasHeader('X-Method-Override')
             || ($request->getUri()->getQuery() !== '' && !(
                 $request->getMethod() === 'GET' && in_array($request->getUri()->getPath(), [
-                    '/api/v1/me/sessions', '/api/v1/roles', '/api/v1/permissions'
+                    '/api/v1/me/sessions', '/api/v1/roles', '/api/v1/permissions', '/api/v1/users'
                 ], true)
             ))
         ) {

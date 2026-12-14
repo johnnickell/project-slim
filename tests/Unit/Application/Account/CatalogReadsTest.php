@@ -6,7 +6,9 @@ namespace Tests\Unit\Application\Account;
 
 use App\Application\Account\AccountPrincipal;
 use App\Application\Account\CatalogReads;
+use App\Application\Account\GetDirectoryUser;
 use App\Application\Account\GetRoleMembership;
+use App\Application\Account\ListDirectoryUsers;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\GetPermissionById;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\ListPermissions;
@@ -18,6 +20,7 @@ use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Fight\Common\Application\Messaging\Query\QueryBus;
+use Fight\Common\Domain\Messaging\Query\Query;
 use Fight\Common\Domain\Repository\Pagination;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -46,7 +49,7 @@ final class CatalogReadsTest extends TestCase
      */
     #[DataProvider('deniedQueries')]
     public function testWrongGrantsCannotDispatch(
-        ListRoles|GetRoleById|ListPermissions|GetPermissionById|GetRoleMembership $query,
+        Query $query,
         array $grants
     ): void {
         $bus = $this->createMock(QueryBus::class);
@@ -59,7 +62,7 @@ final class CatalogReadsTest extends TestCase
     /**
      * Supplies catalog queries with unrelated grants or only half of membership admission
      *
-     * @return iterable<string, array{ListRoles|GetRoleById|ListPermissions|GetPermissionById|GetRoleMembership, list<string>}>
+     * @return iterable<string, array{Query, list<string>}>
      */
     public static function deniedQueries(): iterable
     {
@@ -71,6 +74,8 @@ final class CatalogReadsTest extends TestCase
         yield 'permissions detail' => [new GetPermissionById(PermissionId::fromString($roleId->toString())), ['READ_ROLES']];
         yield 'membership without roles' => [new GetRoleMembership($roleId), ['READ_PERMISSIONS']];
         yield 'membership without permissions' => [new GetRoleMembership($roleId), ['READ_ROLES']];
+        yield 'users list' => [new ListDirectoryUsers(Pagination::strict()), ['READ_ROLES']];
+        yield 'user detail' => [new GetDirectoryUser(UserId::fromString($roleId->toString())), ['READ_ROLES']];
     }
 
     /**

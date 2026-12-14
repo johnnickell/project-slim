@@ -29,7 +29,8 @@ final readonly class CatalogReads
      */
     public function read(
         ?AccountPrincipal $actor,
-        ListRoles|GetRoleById|ListPermissions|GetPermissionById|GetRoleMembership $query
+        ListRoles|GetRoleById|ListPermissions|GetPermissionById|GetRoleMembership
+        |ListDirectoryUsers|GetDirectoryUser $query
     ): mixed {
         if ($actor === null) {
             throw new AuthenticationRequired();
@@ -38,7 +39,8 @@ final readonly class CatalogReads
         $required = match (true) {
             $query instanceof ListRoles, $query instanceof GetRoleById => ['READ_ROLES'],
             $query instanceof ListPermissions, $query instanceof GetPermissionById => ['READ_PERMISSIONS'],
-            $query instanceof GetRoleMembership => ['READ_ROLES', 'READ_PERMISSIONS']
+            $query instanceof GetRoleMembership => ['READ_ROLES', 'READ_PERMISSIONS'],
+            $query instanceof ListDirectoryUsers, $query instanceof GetDirectoryUser => ['READ_USERS']
         };
         foreach ($required as $permission) {
             if (!in_array($permission, $actor->view['permissions'], true)) {

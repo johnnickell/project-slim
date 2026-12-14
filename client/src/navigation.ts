@@ -1,9 +1,16 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { authorityCatalogTablePolicy, permissionTablePolicy } from '@fight-systems/react-foundation/account';
+import { authorityCatalogTablePolicy, permissionTablePolicy, usersTablePolicy } from '@fight-systems/react-foundation/account';
 import { readTableQuery, writeTableQuery } from '@fight-systems/react-foundation/controls';
 
 const pages = new Set(['/', '/sign-in', '/sessions', '/change-password', '/roles', '/permissions']);
-export const usesAccountSession = (pathname: string) => pages.has(pathname);
+const usersList = '/users';
+export const userDetailId = (pathname: string) => /^\/users\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.exec(pathname)?.[1];
+export const isUsersPage = (pathname: string) => pathname === usersList || userDetailId(pathname) !== undefined;
+export const usesAccountSession = (pathname: string) => pages.has(pathname) || isUsersPage(pathname);
+
+export function usersHref(userId?: string) {
+  return `${usersList}${userId ? `/${userId}` : ''}${location.search}`;
+}
 const events = ['popstate', 'hashchange', 'slim:navigation'];
 
 function subscribe(listener: () => void) {
@@ -28,7 +35,8 @@ function sameAddress(target: URL, current: URL) {
 
 function effectiveTableAddress(url: URL) {
   const policy = url.pathname === '/roles' ? authorityCatalogTablePolicy
-    : url.pathname === '/permissions' ? permissionTablePolicy : undefined;
+    : url.pathname === '/permissions' ? permissionTablePolicy
+      : url.pathname === usersList ? usersTablePolicy : undefined;
   if (!policy) return url;
   const { query, invalid } = readTableQuery(url.search, policy);
   // Keep invalid input for the table's own restoration and notice.

@@ -14,10 +14,17 @@ use App\Adapter\Http\Api\V1\Role\ListRolesAction;
 use App\Adapter\Http\Api\V1\Role\RemoveCustomRoleAction;
 use App\Adapter\Http\Api\V1\Role\RenameCustomRoleAction;
 use App\Adapter\Http\Api\V1\Role\RevokeRolePermissionAction;
+use App\Adapter\Http\Api\V1\User\GetUserAction;
+use App\Adapter\Http\Api\V1\User\ListUsersAction;
 use App\Adapter\Http\Catalog\RoleWriteSecurity;
 use Slim\App;
 
 /** @var App $app */
+$app->get('/api/v1/users', ListUsersAction::class.':handle')
+    ->setName('api.v1.users.list')->add(AccountActionSecurity::class);
+$app->get('/api/v1/users/{userId}', GetUserAction::class.':handle')
+    ->setName('api.v1.users.show')->add(AccountActionSecurity::class);
+
 $app->get('/api/v1/roles', ListRolesAction::class.':handle')
     ->setName('api.v1.roles.list')->add(AccountActionSecurity::class);
 $app->get('/api/v1/roles/{roleId}', GetRoleAction::class.':handle')

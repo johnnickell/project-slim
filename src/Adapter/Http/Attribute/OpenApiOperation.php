@@ -34,6 +34,7 @@ final readonly class OpenApiOperation
      * @phpstan-param class-string $responder
      * @phpstan-param array<string, array<string, mixed>> $bodyProperties
      * @phpstan-param list<string> $uuidPathParameters
+     * @phpstan-param array<string, array<string, mixed>> $queryParameters
      */
     public function __construct(
         public string $operationId,
@@ -42,7 +43,8 @@ final readonly class OpenApiOperation
         public array $bodyProperties,
         public array $uuidPathParameters = [],
         public string $security = 'bearer',
-        public string $origin = 'Exact same HTTPS Origin required'
+        public string $origin = 'Exact same HTTPS Origin required',
+        public array $queryParameters = []
     ) {
     }
 }

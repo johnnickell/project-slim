@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   AccountLinksProvider, ActivationJourney, LoginPage, OwnedSessionsPage, PasswordChangePage, PermissionsPage, ResetCompletionJourney,
-  ResetRequestJourney, RolesPage, captureActivation, captureReset, createAccountSession, discardActivationFragment,
+  ResetRequestJourney, RolesPage, UsersPage, captureActivation, captureReset, createAccountSession, discardActivationFragment,
   discardResetFragment, evaluateAccess, takeActivation, takeReset, useAccountSession, useAuthority,
   type AccountSession, type AdministrationNotice, type ApiConfiguration, type AuthorityState, type ResolveAccountLink,
 } from '@fight-systems/react-foundation/account';
@@ -22,7 +22,7 @@ import '@fight-systems/react-foundation/styles.css';
 import fightMarkDark from './fight-mark-one-color-dark.svg?no-inline';
 import fightMarkLight from './fight-mark-one-color-light.svg?no-inline';
 import './workspace.css';
-import { navigate, useNavigation, usesAccountSession } from './navigation';
+import { isUsersPage, navigate, useNavigation, userDetailId, usersHref, usesAccountSession } from './navigation';
 
 const accountEnabled = document.getElementById('root')?.dataset.accountSchema === '2';
 const activation = accountEnabled && location.pathname === '/activate';
@@ -57,11 +57,12 @@ const destinations = [
   { id: 'local-workflow', label: 'Local workflow', icon: 'details' },
 ] satisfies { id: string; label: string; icon: PresentationIconName }[];
 
-function WorkspaceLinks({ current, pathname, canReadRoles, canReadPermissions, onNavigate }: {
+function WorkspaceLinks({ current, pathname, canReadRoles, canReadPermissions, canReadUsers, onNavigate }: {
   current: string;
   pathname: string;
   canReadRoles?: boolean;
   canReadPermissions?: boolean;
+  canReadUsers?: boolean;
   onNavigate?: () => void;
 }) {
   return (
@@ -77,6 +78,12 @@ function WorkspaceLinks({ current, pathname, canReadRoles, canReadPermissions, o
               </a>
             </li>
           ))}
+          {canReadUsers && <li>
+            <a href={current === 'users' ? usersHref() : '/users'}
+              aria-current={current === 'users' ? 'page' : undefined} onClick={onNavigate}>
+              <PresentationIcon name="users" /> Users
+            </a>
+          </li>}
           {canReadRoles && <li>
             <a href="/roles" aria-current={current === 'roles' ? 'page' : undefined} onClick={onNavigate}>
               <PresentationIcon name="roles" /> Roles
@@ -93,12 +100,13 @@ function WorkspaceLinks({ current, pathname, canReadRoles, canReadPermissions, o
   );
 }
 
-function Workspace({ url, onSignOut, canReadSessions, canReadRoles, canReadPermissions, children }: {
+function Workspace({ url, onSignOut, canReadSessions, canReadRoles, canReadPermissions, canReadUsers, children }: {
   url: URL;
   onSignOut?: () => void;
   canReadSessions?: boolean;
   canReadRoles?: boolean;
   canReadPermissions?: boolean;
+  canReadUsers?: boolean;
   children?: React.ReactNode;
 }) {
   const { effective } = useSyncExternalStore(theme.subscribe, theme.getSnapshot);
@@ -106,7 +114,7 @@ function Workspace({ url, onSignOut, canReadSessions, canReadRoles, canReadPermi
     name: 'Project Slim',
     logo: { src: effective === 'dark' ? fightMarkDark : fightMarkLight, alt: 'Fight logo' },
   };
-  const current = url.pathname === '/roles' ? 'roles'
+  const current = isUsersPage(url.pathname) ? 'users' : url.pathname === '/roles' ? 'roles'
     : url.pathname === '/permissions' ? 'permissions'
       : url.hash === '#local-workflow' ? 'local-workflow' : 'overview';
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -139,7 +147,8 @@ function Workspace({ url, onSignOut, canReadSessions, canReadRoles, canReadPermi
       <a className="skip-link" href="#main-content">Skip to content</a>
       <aside className="desktop-rail" ref={wideRail}>
         <BrandLink brand={brand} href="/" />
-        <WorkspaceLinks current={current} pathname={url.pathname} canReadRoles={canReadRoles} canReadPermissions={canReadPermissions} />
+        <WorkspaceLinks current={current} pathname={url.pathname} canReadUsers={canReadUsers}
+          canReadRoles={canReadRoles} canReadPermissions={canReadPermissions} />
       </aside>
       <dialog id="navigation-drawer" className="navigation-drawer" ref={drawer} aria-label="Application navigation"
         onClose={() => setDrawerOpen(false)}>
@@ -149,8 +158,8 @@ function Workspace({ url, onSignOut, canReadSessions, canReadRoles, canReadPermi
             <PresentationIcon name="collapse" />
           </button>
         </div>
-        <WorkspaceLinks current={current} pathname={url.pathname} canReadRoles={canReadRoles}
-          canReadPermissions={canReadPermissions} onNavigate={closeDrawer} />
+        <WorkspaceLinks current={current} pathname={url.pathname} canReadUsers={canReadUsers}
+          canReadRoles={canReadRoles} canReadPermissions={canReadPermissions} onNavigate={closeDrawer} />
       </dialog>
       <div className="workspace-body">
         <header className="workspace-toolbar">
@@ -273,11 +282,13 @@ function SignedInWorkspace({ session, url, tableRestoration }: {
   const sessions = pathname === '/sessions';
   const roles = pathname === '/roles';
   const permissions = pathname === '/permissions';
+  const users = isUsersPage(pathname);
   // Retain only the host's outcome state while live Role access is being checked.
   const refreshingRoles = roles && state.status === 'authenticated'
     && ['loading', 'stale', 'error'].includes(authority.status);
   const canReadRoles = evaluateAccess(authority, [{ kind: 'permissions', all: ['READ_ROLES'] }]) === 'allowed';
   const canReadPermissions = evaluateAccess(authority, [{ kind: 'permissions', all: ['READ_PERMISSIONS'] }]) === 'allowed';
+  const canReadUsers = evaluateAccess(authority, [{ kind: 'permissions', all: ['READ_USERS'] }]) === 'allowed';
   const canReadSessions = evaluateAccess(authority, [{ kind: 'permissions', all: ['READ_OWN_SESSIONS'] }]) === 'allowed';
   const signOut = () => { void session.coordinator.logout(); };
   const showWorkspace = signedIn || refreshingRoles;
@@ -303,8 +314,11 @@ function SignedInWorkspace({ session, url, tableRestoration }: {
     );
     return (
       <Workspace url={url} onSignOut={signOut} canReadSessions={canReadSessions} canReadRoles={canReadRoles}
-        canReadPermissions={canReadPermissions}>
-        {roles ? <LiveRoles session={session} authority={authority} canRead={canReadRoles} tableRestoration={tableRestoration} />
+        canReadPermissions={canReadPermissions} canReadUsers={canReadUsers}>
+        {users ? <UsersPage key={pathname} cache={session.authority} service={session.users}
+          detailId={userDetailId(pathname)} locationRestoration={tableRestoration}
+          detailHref={usersHref} backHref={usersHref()} />
+          : roles ? <LiveRoles session={session} authority={authority} canRead={canReadRoles} tableRestoration={tableRestoration} />
           : permissions ? <PermissionsPage cache={session.authority} catalog={session.authorityCatalog}
             locationRestoration={tableRestoration} /> : undefined}
       </Workspace>
