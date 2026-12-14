@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="406" viewBox="0 0 1140 406" role="img" aria-labelledby="title desc">
+  <title id="title">Slim API v1: matched request and response ownership</title>
+  <desc id="desc">Auth mutations validate input before their guard. Owned-session revoke and Role writes authorize before validation. Valid requests dispatch resource Actions, then resource or shared Responders format responses. The public form endpoint reads allowlisted Auth Action declarations through the same reader.</desc>
+  <rect width="1140" height="406" fill="#f7f9fc"/>
+  <g fill="#14243b" font-family="Arial, sans-serif">
+    <text x="28" y="39" font-size="26" font-weight="bold">Slim API v1: matched request and response ownership</text>
+    <text x="28" y="66" font-size="15">Existing implementation · 3401539cfd432d6cf1c0dfdd70162bb4a0518921 · Read each path left to right</text>
+    <rect x="28" y="82" width="1084" height="60" rx="8" fill="#e1eaf5"/>
+    <text x="44" y="106" font-size="17" font-weight="bold">Slim router: explicit route files select a resource Action’s handle()</text>
+    <text x="44" y="129" font-size="15">01-account.php + 03-catalog.php · Auth, Me, Validation, Role, Permission · Role membership stays with Role</text>
+    <g font-size="15">
+      <text x="44" y="174" font-weight="bold">Matched path</text>
+      <text x="236" y="174" font-weight="bold">1 → 2 · Middleware</text>
+      <text x="626" y="174" font-weight="bold">3 · Action (Api/V1)</text>
+      <text x="880" y="174" font-weight="bold">4 · Responder (Responder/Api/V1)</text>
+      <rect x="28" y="187" width="1084" height="39" rx="5" fill="#e1eef3"/>
+      <text x="44" y="211">Auth mutations</text>
+      <text x="236" y="211">AccountInput → account.guard.*</text>
+      <text x="626" y="211">e.g. Auth/LoginAction</text>
+      <text x="880" y="211">e.g. Auth/AuthResponder</text>
+      <rect x="28" y="233" width="1084" height="39" rx="5" fill="#e1eef3"/>
+      <text x="44" y="257">Owned-session revoke</text>
+      <text x="236" y="257">AccountActionSecurity → AccountInput</text>
+      <text x="626" y="257">Me/RevokeOwnedSessionAction</text>
+      <text x="880" y="257">Me/OwnedSessionsResponder</text>
+      <rect x="28" y="279" width="1084" height="39" rx="5" fill="#e1eef3"/>
+      <text x="44" y="303">Role writes</text>
+      <text x="236" y="303">RoleWriteSecurity → AccountInput</text>
+      <text x="626" y="303">e.g. Role/CreateCustomRoleAction</text>
+      <text x="880" y="303">Role/RoleWriteResponder</text>
+      <text x="44" y="349">AccountInput reads the matched handle() method’s Fight Common #[Validation]. A rejection stops before dispatch.</text>
+      <text x="44" y="377">Public forms: ValidationAction → AccountInput::validationFor() on five allowlisted Auth Actions → ValidationResponder.</text>
+    </g>
+  </g>
+</svg>
