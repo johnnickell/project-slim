@@ -6,11 +6,12 @@ namespace Tests\Unit\Adapter\Http;
 
 use App\Adapter\Http\Account\AccountCookies;
 use App\Adapter\Http\Account\AccountInput;
-use App\Adapter\Http\Account\AccountResponder;
-use App\Adapter\Http\Account\ActivateAction;
-use App\Adapter\Http\Account\LoginAction;
-use App\Adapter\Http\Account\LogoutAction;
-use App\Adapter\Http\Account\RefreshAction;
+use App\Adapter\Http\Api\V1\Auth\ActivateAction;
+use App\Adapter\Http\Api\V1\Auth\LoginAction;
+use App\Adapter\Http\Api\V1\Auth\LogoutAction;
+use App\Adapter\Http\Api\V1\Auth\RefreshAction;
+use App\Adapter\Http\Responder\Api\V1\AccountResponder;
+use App\Adapter\Http\Responder\Api\V1\Auth\AuthResponder;
 use DateInterval;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\RefreshCredentialGenerator;
@@ -325,8 +326,10 @@ final class AccountActionTest extends TestCase
     /**
      * Constructs the actual HTTP projection with in-memory responses
      */
-    private function responder(): AccountResponder
+    private function responder(): AuthResponder
     {
-        return new AccountResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()));
+        $responseFactory = new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
+
+        return new AuthResponder(new AccountResponder($responseFactory), $responseFactory);
     }
 }

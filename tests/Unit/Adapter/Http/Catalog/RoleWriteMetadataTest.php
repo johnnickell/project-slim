@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Adapter\Http\Catalog;
 
+use App\Adapter\Http\Api\V1\Role\CreateCustomRoleAction;
+use App\Adapter\Http\Api\V1\Role\GrantRolePermissionAction;
+use App\Adapter\Http\Api\V1\Role\RemoveCustomRoleAction;
+use App\Adapter\Http\Api\V1\Role\RenameCustomRoleAction;
+use App\Adapter\Http\Api\V1\Role\RevokeRolePermissionAction;
 use App\Adapter\Http\Attribute\OpenApiOperation;
 use App\Adapter\Http\Attribute\OpenApiResponse;
-use App\Adapter\Http\Catalog\CreateCustomRoleAction;
-use App\Adapter\Http\Catalog\GrantRolePermissionAction;
-use App\Adapter\Http\Catalog\RemoveCustomRoleAction;
-use App\Adapter\Http\Catalog\RenameCustomRoleAction;
-use App\Adapter\Http\Catalog\RevokeRolePermissionAction;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;

@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Tests\Unit\Adapter\Http\Catalog;
 
 use App\Adapter\Http\Account\AccountInput;
-use App\Adapter\Http\Account\AccountResponder;
-use App\Adapter\Http\Catalog\GrantRolePermissionAction;
-use App\Adapter\Http\Catalog\RevokeRolePermissionAction;
+use App\Adapter\Http\Api\V1\Role\GrantRolePermissionAction;
+use App\Adapter\Http\Api\V1\Role\RevokeRolePermissionAction;
+use App\Adapter\Http\Responder\Api\V1\AccountResponder;
+use App\Adapter\Http\Responder\Api\V1\Role\RoleWriteResponder;
 use App\Application\Account\AccountPrincipal;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
@@ -80,7 +81,8 @@ final class RolePermissionActionTest extends TestCase
             $bus->expects(self::once())->method('execute')->with($command);
         }
 
-        $responder = new AccountResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()));
+        $responseFactory = new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
+        $responder = new RoleWriteResponder(new AccountResponder($responseFactory));
         $action = match ($method) {
             'PUT' => new GrantRolePermissionAction($bus, $repository, $responder, static fn () => null),
             'DELETE' => new RevokeRolePermissionAction($bus, $repository, $responder, static fn () => null)

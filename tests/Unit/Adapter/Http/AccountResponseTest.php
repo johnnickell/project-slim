@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Tests\Unit\Adapter\Http;
 
 use App\Adapter\Http\Account\AccountCookies;
-use App\Adapter\Http\Account\AccountResponder;
 use App\Adapter\Http\Account\BrowserCsrf;
-use App\Adapter\Http\Account\CsrfAction;
-use App\Adapter\Http\Account\ValidationAction;
+use App\Adapter\Http\Api\V1\Auth\CsrfAction;
+use App\Adapter\Http\Api\V1\Validation\ValidationAction;
+use App\Adapter\Http\Responder\Api\V1\AccountResponder;
+use App\Adapter\Http\Responder\Api\V1\Auth\AuthResponder;
+use App\Adapter\Http\Responder\Api\V1\Validation\ValidationResponder;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Application\AccessControl\User\Security\AccessToken;
@@ -50,7 +52,7 @@ final class AccountResponseTest extends TestCase
             $accessExpiry
         );
 
-        $response = $this->responder()->session($tokens, $established);
+        $response = $this->authResponder()->session($tokens, $established);
 
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
         self::assertSame([
@@ -93,7 +95,7 @@ final class AccountResponseTest extends TestCase
     #[DataProvider('logoutCases')]
     public function testLogoutClearsExactlyTheOwnedCookies(bool $authorized, int $status, string $challenge): void
     {
-        $response = $this->responder()->signedOut($authorized);
+        $response = $this->authResponder()->signedOut($authorized);
 
         self::assertSame($status, $response->getStatusCode());
         self::assertSame($challenge, $response->getHeaderLine('WWW-Authenticate'));
@@ -123,7 +125,7 @@ final class AccountResponseTest extends TestCase
         $clock = $this->createStub(Clock::class);
         $clock->method('now')->willReturn(new DateTimeImmutable('2030-01-01T00:00:00Z'));
         $csrf = new BrowserCsrf(str_repeat('k', 32), $clock);
-        $action = new CsrfAction($csrf, $this->responder());
+        $action = new CsrfAction($csrf, $this->authResponder());
         $request = new ServerRequestFactory()->createServerRequest('GET', '/api/v1/auth/csrf');
 
         $issued = $action->handle($request);
@@ -145,10 +147,10 @@ final class AccountResponseTest extends TestCase
      * Exposes only agreed public fields and never exposes invitation authority metadata
      */
     #[DataProvider('publicForms')]
-    public function testPublicFormMetadataIsAllowlisted(string $form, array $fields): void
+    public function testPublicFormMetadataIsAllowlisted(string $form, array $fields, string $revision): void
     {
-        $action = new ValidationAction($this->responder());
-        $request = new ServerRequestFactory()->createServerRequest('GET', '/api/v1/validation/'.$form);
+        $action = new ValidationAction(new ValidationResponder(new AccountResponder($this->responseFactory())));
+        $request = new ServerRequestFactory()->createServerRequest('GET', '/api/v1/validations/'.$form);
 
         $response = $action->handle($request, new Response(), ['form' => $form]);
         $data = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
@@ -158,21 +160,42 @@ final class AccountResponseTest extends TestCase
 
         self::assertSame(1, $data['data']['schema_version']);
         self::assertSame($form, $data['data']['form_name']);
+        self::assertSame($revision, $data['data']['revision']);
         self::assertSame($fields, array_keys($data['data']['fields']));
     }
 
     /**
      * Supplies the browser forms and their public fields
      *
-     * @return iterable<string, array{string, list<string>}>
+     * @return iterable<string, array{string, list<string>, string}>
      */
     public static function publicForms(): iterable
     {
-        yield 'login' => ['login', ['email', 'password']];
-        yield 'activation' => ['invitation_activation', ['password', 'password_confirmation']];
-        yield 'request reset' => ['password_reset_request', ['email']];
-        yield 'complete reset' => ['password_reset_completion', ['password', 'password_confirmation']];
-        yield 'change password' => ['password_change', ['current_password', 'password', 'password_confirmation']];
+        yield 'login' => [
+            'login',
+            ['email', 'password'],
+            'b7939a8f29566bd994ef23a42d01ce0dfb31ca340bc83e83015bad6432c2ecd3'
+        ];
+        yield 'activation' => [
+            'invitation_activation',
+            ['password', 'password_confirmation'],
+            'b23c075a716821e418d17ab96cff3090e11691c69ae0841042a45e47c5dca9b3'
+        ];
+        yield 'request reset' => [
+            'password_reset_request',
+            ['email'],
+            'eeaa73018a35de9cd33bccda252dab5cce8356d47fcd7eebce91e562b4409c23'
+        ];
+        yield 'complete reset' => [
+            'password_reset_completion',
+            ['password', 'password_confirmation'],
+            'b23c075a716821e418d17ab96cff3090e11691c69ae0841042a45e47c5dca9b3'
+        ];
+        yield 'change password' => [
+            'password_change',
+            ['current_password', 'password', 'password_confirmation'],
+            '4c3f78ed4ccdecfc9adc7af87cfd96fb2745f44e73edfdbaaadd0e935a58d0aa'
+        ];
     }
 
     /**
@@ -180,8 +203,8 @@ final class AccountResponseTest extends TestCase
      */
     public function testInternalSessionSchemaIsNotPublic(): void
     {
-        $action = new ValidationAction($this->responder());
-        $request = new ServerRequestFactory()->createServerRequest('GET', '/api/v1/validation/session');
+        $action = new ValidationAction(new ValidationResponder(new AccountResponder($this->responseFactory())));
+        $request = new ServerRequestFactory()->createServerRequest('GET', '/api/v1/validations/session');
         $this->expectException(ResourceNotFound::class);
 
         $action->handle($request, new Response(), ['form' => 'session']);
@@ -190,8 +213,18 @@ final class AccountResponseTest extends TestCase
     /**
      * Constructs the responder with in-memory HTTP messages
      */
-    private function responder(): AccountResponder
+    private function authResponder(): AuthResponder
     {
-        return new AccountResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()));
+        $responseFactory = $this->responseFactory();
+
+        return new AuthResponder(new AccountResponder($responseFactory), $responseFactory);
+    }
+
+    /**
+     * Builds the shared response factory
+     */
+    private function responseFactory(): JSendResponseFactory
+    {
+        return new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
     }
 }

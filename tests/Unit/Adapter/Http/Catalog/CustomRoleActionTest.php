@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace Tests\Unit\Adapter\Http\Catalog;
 
 use App\Adapter\Http\Account\AccountInput;
-use App\Adapter\Http\Account\AccountResponder;
+use App\Adapter\Http\Api\V1\Role\CreateCustomRoleAction;
+use App\Adapter\Http\Api\V1\Role\RemoveCustomRoleAction;
+use App\Adapter\Http\Api\V1\Role\RenameCustomRoleAction;
 use App\Adapter\Http\Catalog\CatalogInput;
-use App\Adapter\Http\Catalog\CatalogResponder;
-use App\Adapter\Http\Catalog\CreateCustomRoleAction;
-use App\Adapter\Http\Catalog\RemoveCustomRoleAction;
-use App\Adapter\Http\Catalog\RenameCustomRoleAction;
+use App\Adapter\Http\Responder\Api\V1\AccountResponder;
+use App\Adapter\Http\Responder\Api\V1\CatalogResponder;
+use App\Adapter\Http\Responder\Api\V1\Role\RoleWriteResponder;
 use App\Application\Account\AccountPrincipal;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
@@ -60,7 +61,7 @@ final class CustomRoleActionTest extends TestCase
         };
         $bus->expects(self::once())->method('execute')->willReturnCallback($created);
 
-        $response = new CreateCustomRoleAction($bus, self::response(), static fn () => null)
+        $response = new CreateCustomRoleAction($bus, new RoleWriteResponder(self::response()), static fn () => null)
             ->handle(self::request('POST', ['name' => 'ROLE_NEW']));
 
         self::assertSame(201, $response->getStatusCode());
@@ -94,7 +95,7 @@ final class CustomRoleActionTest extends TestCase
         }
 
         $responder = self::response();
-        $action = new RemoveCustomRoleAction($commandBus, $responder, static fn () => null);
+        $action = new RemoveCustomRoleAction($commandBus, new RoleWriteResponder($responder), static fn () => null);
         if ($rename) {
             $roleRepository = $this->createMock(RoleRepository::class);
             $now = new DateTimeImmutable('2030-01-01T00:00:00Z');

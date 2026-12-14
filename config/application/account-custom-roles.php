@@ -2,14 +2,15 @@
 
 declare(strict_types=1);
 
-use App\Adapter\Http\Account\AccountResponder;
-use App\Adapter\Http\Catalog\CatalogResponder;
-use App\Adapter\Http\Catalog\CreateCustomRoleAction;
-use App\Adapter\Http\Catalog\GrantRolePermissionAction;
-use App\Adapter\Http\Catalog\RemoveCustomRoleAction;
-use App\Adapter\Http\Catalog\RenameCustomRoleAction;
-use App\Adapter\Http\Catalog\RevokeRolePermissionAction;
+use App\Adapter\Http\Api\V1\Role\CreateCustomRoleAction;
+use App\Adapter\Http\Api\V1\Role\GrantRolePermissionAction;
+use App\Adapter\Http\Api\V1\Role\RemoveCustomRoleAction;
+use App\Adapter\Http\Api\V1\Role\RenameCustomRoleAction;
+use App\Adapter\Http\Api\V1\Role\RevokeRolePermissionAction;
 use App\Adapter\Http\Catalog\RoleWriteSecurity;
+use App\Adapter\Http\Responder\Api\V1\AccountResponder;
+use App\Adapter\Http\Responder\Api\V1\CatalogResponder;
+use App\Adapter\Http\Responder\Api\V1\Role\RoleWriteResponder;
 use App\Adapter\Persistence\Account\CurrentAccountPrincipal;
 use App\Adapter\Persistence\Account\PostgresAuditEvidenceRepository;
 use App\Adapter\Persistence\Account\PostgresPermissionRepository;
@@ -90,10 +91,12 @@ return static function (Container $container): void {
         $router->registerHandler($handler::commandRegistration(), $handler);
     }
 
+    $container->set(RoleWriteResponder::class, static fn (Container $container): RoleWriteResponder =>
+        new RoleWriteResponder($container->get(AccountResponder::class)));
     foreach ([CreateCustomRoleAction::class, RemoveCustomRoleAction::class] as $action) {
         $container->set($action, static fn (Container $container): object => new $action(
             $container->get(CommandBus::class),
-            $container->get(AccountResponder::class),
+            $container->get(RoleWriteResponder::class),
             $container->get(PostgresRoleWriteTransaction::class)->fence(...)
         ));
     }
@@ -101,7 +104,7 @@ return static function (Container $container): void {
         $container->set($action, static fn (Container $container): object => new $action(
             $container->get(CommandBus::class),
             $container->get(PostgresRoleRepository::class),
-            $container->get(AccountResponder::class),
+            $container->get(RoleWriteResponder::class),
             $container->get(PostgresRoleWriteTransaction::class)->fence(...)
         ));
     }

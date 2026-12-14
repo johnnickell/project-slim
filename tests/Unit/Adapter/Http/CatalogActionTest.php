@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Adapter\Http;
 
-use App\Adapter\Http\Account\AccountResponder;
-use App\Adapter\Http\Catalog\CatalogResponder;
-use App\Adapter\Http\Catalog\GetPermissionAction;
-use App\Adapter\Http\Catalog\GetRoleAction;
-use App\Adapter\Http\Catalog\GetRoleMembershipAction;
-use App\Adapter\Http\Catalog\ListPermissionsAction;
-use App\Adapter\Http\Catalog\ListRolesAction;
+use App\Adapter\Http\Api\V1\Permission\GetPermissionAction;
+use App\Adapter\Http\Api\V1\Permission\ListPermissionsAction;
+use App\Adapter\Http\Api\V1\Role\GetRoleAction;
+use App\Adapter\Http\Api\V1\Role\GetRoleMembershipAction;
+use App\Adapter\Http\Api\V1\Role\ListRolesAction;
+use App\Adapter\Http\Responder\Api\V1\AccountResponder;
+use App\Adapter\Http\Responder\Api\V1\CatalogResponder;
 use App\Application\Account\AccountPrincipal;
 use App\Application\Account\CatalogReads;
 use App\Application\Account\GetRoleMembership;

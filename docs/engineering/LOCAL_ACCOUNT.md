@@ -139,7 +139,7 @@ Trusted CLI -> InviteFirstAdmin (Slim Application) -> fenced account transaction
 
 Trusted HTTPS -> Slim browser policy and exact transport -> safe Common failure boundary
   -> Slim error translation -> same-origin policy -> router
-  -> matched input -> CSRF/admission guard -> named Action
+  -> matched Action's JSON validation -> CSRF/admission guard -> named Action
   -> AccessControl authentication/session service -> shared account transaction
   -> Slim Responder -> no-store JSON + scoped cookies (safe failures get the browser policy too)
 
@@ -169,8 +169,10 @@ Arrows show runtime order. [Account preparation](../../scripts/prepare-account.p
 This view also describes the [invitation CLI](../../scripts/invite-first-admin.php), [Application use case](../../src/Application/Account/InviteFirstAdmin.php),
 [PostgreSQL transaction](../../src/Adapter/Persistence/Account/PostgresAccountUnitOfWork.php),
 [Slim pipeline](../../config/middleware.php), [browser policy](../../src/Adapter/Http/Account/AccountApiBoundary.php),
-[refresh Action](../../src/Adapter/Http/Account/RefreshAction.php),
-[change Action](../../src/Adapter/Http/Account/ChangePasswordAction.php),
+[refresh Action](../../src/Adapter/Http/Api/V1/Auth/RefreshAction.php),
+[change Action](../../src/Adapter/Http/Api/V1/Auth/ChangePasswordAction.php),
+[matched JSON validation](../../src/Adapter/Http/Account/AccountInput.php),
+[public validation schema](../../src/Adapter/Http/Api/V1/Validation/ValidationAction.php) from the same Action rules,
 [password composition](../../config/application/account-passwords.php),
 [recovery storage](../../src/Adapter/Persistence/Account/PostgresPasswordResetGrants.php),
 [live principal reader](../../src/Adapter/Persistence/Account/CurrentAccountPrincipal.php),

@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Tests\Unit\Adapter\Http;
 
 use App\Adapter\Http\Account\AccountInput;
-use App\Adapter\Http\Account\AccountResponder;
-use App\Adapter\Http\Account\CompletePasswordResetAction;
-use App\Adapter\Http\Account\RequestPasswordResetAction;
+use App\Adapter\Http\Api\V1\Auth\CompletePasswordResetAction;
+use App\Adapter\Http\Api\V1\Auth\RequestPasswordResetAction;
+use App\Adapter\Http\Responder\Api\V1\AccountResponder;
+use App\Adapter\Http\Responder\Api\V1\Auth\AuthResponder;
 use Closure;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\SessionRevocationService;
@@ -132,8 +133,10 @@ final class PasswordRecoveryActionTest extends TestCase
     /**
      * Constructs the responder with in-memory HTTP messages
      */
-    private function responder(): AccountResponder
+    private function responder(): AuthResponder
     {
-        return new AccountResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()));
+        $responseFactory = new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
+
+        return new AuthResponder(new AccountResponder($responseFactory), $responseFactory);
     }
 }

@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 use App\Adapter\Http\Account\AccountActionSecurity;
 use App\Adapter\Http\Account\AccountInput;
-use App\Adapter\Http\Catalog\CreateCustomRoleAction;
-use App\Adapter\Http\Catalog\GetPermissionAction;
-use App\Adapter\Http\Catalog\GetRoleAction;
-use App\Adapter\Http\Catalog\GetRoleMembershipAction;
-use App\Adapter\Http\Catalog\GrantRolePermissionAction;
-use App\Adapter\Http\Catalog\ListPermissionsAction;
-use App\Adapter\Http\Catalog\ListRolesAction;
-use App\Adapter\Http\Catalog\RemoveCustomRoleAction;
-use App\Adapter\Http\Catalog\RenameCustomRoleAction;
-use App\Adapter\Http\Catalog\RevokeRolePermissionAction;
+use App\Adapter\Http\Api\V1\Permission\GetPermissionAction;
+use App\Adapter\Http\Api\V1\Permission\ListPermissionsAction;
+use App\Adapter\Http\Api\V1\Role\CreateCustomRoleAction;
+use App\Adapter\Http\Api\V1\Role\GetRoleAction;
+use App\Adapter\Http\Api\V1\Role\GetRoleMembershipAction;
+use App\Adapter\Http\Api\V1\Role\GrantRolePermissionAction;
+use App\Adapter\Http\Api\V1\Role\ListRolesAction;
+use App\Adapter\Http\Api\V1\Role\RemoveCustomRoleAction;
+use App\Adapter\Http\Api\V1\Role\RenameCustomRoleAction;
+use App\Adapter\Http\Api\V1\Role\RevokeRolePermissionAction;
 use App\Adapter\Http\Catalog\RoleWriteSecurity;
 use Slim\App;
 
