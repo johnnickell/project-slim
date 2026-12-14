@@ -7,7 +7,8 @@ import stat
 import subprocess
 import sys
 
-from .resources import query, require, text
+from .resources import require, text
+from .runtime import container_inventory
 
 
 ACL_BATCH_SIZE = 64
@@ -129,18 +130,29 @@ def check_acl_batch(batch, safe):
                 f'Source ACL protection or unexpected listing; no automatic stripping: {str(path)!r}')
 
 
-def check(checkout, safe):
-    # Exact/child mounts always hold, including stopped containers. Parent-only
-    # exposure needs positive live qualification, not shared shutdown.
-    ids = text(['docker', 'ps', '-aq'], safe).splitlines()
-    for container in query(['docker', 'inspect', *ids], safe) if ids else []:
+def check_mounts(paths, safe):
+    # Inspect all mounts before any process probe. Exact/child binds hold even
+    # when stopped; only an overlapping parent needs a process observation.
+    overlaps = []
+    for container in container_inventory(safe):
         for mount in container['Mounts']:
-            if mount['Type'] == 'bind':
-                source = Path(mount['Source']).resolve()
-                require(source != checkout and checkout not in source.parents,
-                        'Source bind dependency remains; qualify the actual consumer before source removal')
-                if source in checkout.parents:
-                    parent_mount_unused(container, mount, checkout, source, safe)
+            if mount['Type'] != 'bind':
+                continue
+            raw = Path(mount['Source'])
+            require(raw.is_absolute() and PurePosixPath(mount['Destination']).is_absolute(),
+                    'Docker bind mount path visibility unavailable')
+            source = raw.resolve()
+            for path in paths:
+                require(not source.is_relative_to(path) and not raw.is_relative_to(path),
+                        'Bind dependency remains for ' + str(path) + ': ' + container['Id'][:12])
+                if source in path.parents or raw in path.parents:
+                    require(raw == source, 'Aliased overlapping Docker mount: ' + str(raw))
+                    overlaps.append((container, mount, path, source))
+    for container, mount, path, source in overlaps:
+        parent_mount_unused(container, mount, path, source, safe)
+
+
+def check_host(checkout, safe):
     result = subprocess.run(['lsof', '-nP', '-Fpuaftn', '+D', str(checkout)], cwd=safe,
                             capture_output=True, text=True, timeout=60)
     require(result.returncode in (0, 1) and not result.stderr.strip(), 'Source consumer visibility unavailable')
@@ -167,7 +179,9 @@ def check(checkout, safe):
             info = path.lstat()
             require(info.st_dev == device, 'Nested filesystem retained')
             require(info.st_uid == os.getuid() and not getattr(info, 'st_flags', 0), 'Source filesystem protection/foreign owner')
-            require(not stat.S_ISSOCK(info.st_mode), 'Source socket remains')
+            # A link is not followed, but recursive removal must not enter a
+            # nested filesystem or remove an unqualified live socket.
+            require(not stat.S_ISSOCK(info.st_mode), 'Socket remains: ' + str(path))
             if sys.platform == 'darwin' and (path != directory or directory == checkout):
                 batch[path] = stat.filemode(info.st_mode)[0].encode('ascii')
                 if len(batch) == ACL_BATCH_SIZE:

@@ -24,7 +24,7 @@ Local accepted requirements and gates prevail over provider application examples
 | Record templates and ID allocation | Target `planning/{epics,tickets,tasks}/` templates, live/archive inventory and `planning/MIGRATION.md` |
 | Planning refresh and delivery | Offline `./bin/planning-check --write` completes eligible parents and refreshes views; default check rejects drift. Land owns [publication closeout](../../planning/CONVENTIONS.md#publication-closeout), exact live subject validation and eligible resource retirement without a persistent delivery queue. The Board remains `planning/tickets/BOARD.md` |
 | Parent completion | Apply local bottom-up automatic parent completion in the same change; preserve terminal/archived parents and historical dependency edges |
-| Branch and checkout | Selected checkout, `feature/<description>` from `develop`; preserve an authorized existing branch |
+| Branch and checkout | Selected checkout, `feature/<description>` from `develop`; preserve an authorized existing branch and path. Work, Build and Sync use [Slim's declared layout](LOCAL_TOOLING.md#worktree-layout-support) only for new allocations. Land retires from the canonical base using the exact bound path. |
 | Runtime/gates | Target `./bin/*` wrappers and current `./bin/build`; do not invoke provider services, database resets or frontend builds |
 | Hosted verification | Preserve each explicit target criterion, including TASK-00009/TICKET-00011/EPIC-00001; missing required proof is Unverified |
 | PR body | No repository PR template currently exists; include TASK, scope, checks, review/QA provenance, risks and applicable evidence |
@@ -46,7 +46,8 @@ Adopt shared paths beneath ignored `.runs/`; these supersede the old date-slug-o
 - Scoped exploratory evidence: `.runs/notes/<subject>/` or `.runs/prototypes/<subject>/`.
 
 Resolve canonical base via Git common-directory and registered-worktree metadata, not a hardcoded path. Keep
-canonical reports outside disposable worktrees. Preserve all historical evidence, including old date-slug runs;
+canonical reports outside disposable worktrees. Identify a run by project, TASK, run and revision; record the exact
+checkout, Compose project and locator in local evidence, not as portable host paths. Preserve all historical evidence, including old date-slug runs;
 do not reorganize or reset another owner's ledger. All scratch is ignored and must never be staged.
 
 ## Review, QA and delivery
