@@ -6,7 +6,9 @@ namespace Tests\Unit\Application\Account;
 
 use App\Application\Account\AccountPrincipal;
 use App\Application\Account\CatalogReads;
+use App\Application\Account\GetDirectoryUser;
 use App\Application\Account\GetRoleMembership;
+use App\Application\Account\ListDirectoryUsers;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\GetPermissionById;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\ListPermissions;
@@ -14,8 +16,6 @@ use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\ListRoles;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
-use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
-use Fight\AccessControl\Domain\AccessControl\User\Query\ListUsers;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
@@ -74,8 +74,8 @@ final class CatalogReadsTest extends TestCase
         yield 'permissions detail' => [new GetPermissionById(PermissionId::fromString($roleId->toString())), ['READ_ROLES']];
         yield 'membership without roles' => [new GetRoleMembership($roleId), ['READ_PERMISSIONS']];
         yield 'membership without permissions' => [new GetRoleMembership($roleId), ['READ_ROLES']];
-        yield 'users list' => [new ListUsers(Pagination::strict()), ['READ_ROLES']];
-        yield 'user detail' => [new GetUserById(UserId::fromString($roleId->toString())), ['READ_ROLES']];
+        yield 'users list' => [new ListDirectoryUsers(Pagination::strict()), ['READ_ROLES']];
+        yield 'user detail' => [new GetDirectoryUser(UserId::fromString($roleId->toString())), ['READ_ROLES']];
     }
 
     /**

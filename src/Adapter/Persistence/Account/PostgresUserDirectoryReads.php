@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Adapter\Persistence\Account;
 
 use App\Application\Account\DirectoryUser;
+use App\Application\Account\GetDirectoryUser;
+use App\Application\Account\ListDirectoryUsers;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
-use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
-use Fight\AccessControl\Domain\AccessControl\User\Query\ListUsers;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
@@ -40,7 +40,7 @@ final readonly class PostgresUserDirectoryReads implements QueryHandler
      */
     public static function queryRegistration(): string
     {
-        return ListUsers::class;
+        return ListDirectoryUsers::class;
     }
 
     /**
@@ -51,17 +51,17 @@ final readonly class PostgresUserDirectoryReads implements QueryHandler
     public function handle(QueryMessage $queryMessage): ResultSet|DirectoryUser
     {
         $query = $queryMessage->payload();
-        if ($query instanceof ListUsers) {
-            return $this->page($query->getPagination());
+        if ($query instanceof ListDirectoryUsers) {
+            return $this->page($query->pagination);
         }
 
-        if (!$query instanceof GetUserById) {
+        if (!$query instanceof GetDirectoryUser) {
             throw new LogicException('Unsupported User directory query.');
         }
 
         $row = $this->connection->fetchAssociative(
             self::DIRECTORY.' WHERE member.id = ?',
-            [$query->getUserId()->toString()]
+            [$query->userId->toString()]
         );
 
         return $row === false ? throw new ResourceNotFound() : self::view($row);

@@ -11,7 +11,7 @@ use App\Adapter\Http\Catalog\CatalogInput;
 use App\Adapter\Http\Responder\Api\V1\UserDirectoryResponder;
 use App\Application\Account\CatalogReads;
 use App\Application\Account\DirectoryUser;
-use Fight\AccessControl\Domain\AccessControl\User\Query\ListUsers;
+use App\Application\Account\ListDirectoryUsers;
 use Fight\Common\Domain\Repository\ResultSet;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -50,7 +50,7 @@ final readonly class ListUsersAction
         /** @var ResultSet<DirectoryUser> $page */
         $page = $this->catalogReads->read(
             AccountActionSecurity::principal($request),
-            new ListUsers(CatalogInput::pagination($request, users: true))
+            new ListDirectoryUsers(CatalogInput::pagination($request, users: true))
         );
 
         return $this->responder->respond($page);

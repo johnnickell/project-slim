@@ -8,8 +8,8 @@ use App\Adapter\Http\Responder\Api\V1\AccountResponder;
 use App\Adapter\Http\Responder\Api\V1\UserDirectoryResponder;
 use App\Adapter\Persistence\Account\PostgresUserDirectoryReads;
 use App\Application\Account\CatalogReads;
+use App\Application\Account\GetDirectoryUser;
 use Doctrine\DBAL\Connection;
-use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
 use Fight\Common\Adapter\Messaging\Query\Routing\ServiceAwareQueryRouter;
 use Fight\Common\Application\Service\Container;
 
@@ -22,7 +22,7 @@ return static function (Container $container): void {
     /** @var ServiceAwareQueryRouter $router */
     $router = $container->get('messaging.query.router');
     $router->registerHandler(PostgresUserDirectoryReads::queryRegistration(), PostgresUserDirectoryReads::class);
-    $router->registerHandler(GetUserById::class, PostgresUserDirectoryReads::class);
+    $router->registerHandler(GetDirectoryUser::class, PostgresUserDirectoryReads::class);
 
     foreach ([ListUsersAction::class, GetUserAction::class] as $action) {
         $container->set($action, static fn (Container $container): object => new $action(

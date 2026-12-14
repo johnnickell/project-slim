@@ -6,10 +6,10 @@ namespace Tests\Unit\Adapter\Persistence\Account;
 
 use App\Adapter\Persistence\Account\PostgresUserDirectoryReads;
 use App\Application\Account\DirectoryUser;
+use App\Application\Account\GetDirectoryUser;
+use App\Application\Account\ListDirectoryUsers;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\ListRoles;
-use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
-use Fight\AccessControl\Domain\AccessControl\User\Query\ListUsers;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
@@ -63,7 +63,7 @@ final class PostgresUserDirectoryReadsTest extends TestCase
     {
         $connection = $this->createStub(Connection::class);
         $connection->method('fetchAllAssociative')->willReturn([['id' => null, 'total' => 3]]);
-        $query = new ListUsers(Pagination::strict(5, 1));
+        $query = new ListDirectoryUsers(Pagination::strict(5, 1));
         $page = new PostgresUserDirectoryReads($connection)->handle(QueryMessage::create($query));
 
         self::assertInstanceOf(ResultSet::class, $page);
@@ -77,7 +77,7 @@ final class PostgresUserDirectoryReadsTest extends TestCase
     {
         $connection = $this->createStub(Connection::class);
         $connection->method('fetchAssociative')->willReturn(self::ROW);
-        $query = new GetUserById(UserId::fromString(self::USER));
+        $query = new GetDirectoryUser(UserId::fromString(self::USER));
         $answer = new PostgresUserDirectoryReads($connection)->handle(QueryMessage::create($query));
 
         self::assertInstanceOf(DirectoryUser::class, $answer);
@@ -94,7 +94,7 @@ final class PostgresUserDirectoryReadsTest extends TestCase
         $connection = $this->createStub(Connection::class);
         $connection->method('fetchAssociative')->willReturn(false);
         $this->expectException(ResourceNotFound::class);
-        $query = new GetUserById(UserId::fromString(self::USER));
+        $query = new GetDirectoryUser(UserId::fromString(self::USER));
         new PostgresUserDirectoryReads($connection)->handle(QueryMessage::create($query));
     }
 
@@ -106,7 +106,7 @@ final class PostgresUserDirectoryReadsTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->expects(self::never())->method('fetchAllAssociative');
         $this->expectException(LogicException::class);
-        $query = new ListUsers(Pagination::strict(1, 1, ['Name' => 'ASC']));
+        $query = new ListDirectoryUsers(Pagination::strict(1, 1, ['Name' => 'ASC']));
         new PostgresUserDirectoryReads($connection)->handle(QueryMessage::create($query));
     }
 

@@ -11,7 +11,7 @@ use App\Adapter\Http\Catalog\CatalogInput;
 use App\Adapter\Http\Responder\Api\V1\UserDirectoryResponder;
 use App\Application\Account\CatalogReads;
 use App\Application\Account\DirectoryUser;
-use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
+use App\Application\Account\GetDirectoryUser;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -45,7 +45,7 @@ final readonly class GetUserAction
         /** @var DirectoryUser $user */
         $user = $this->catalogReads->read(
             AccountActionSecurity::principal($request),
-            new GetUserById(UserId::fromString(CatalogInput::id($request, 'userId')))
+            new GetDirectoryUser(UserId::fromString(CatalogInput::id($request, 'userId')))
         );
 
         return $this->responder->respond($user);

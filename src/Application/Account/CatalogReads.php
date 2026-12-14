@@ -8,8 +8,6 @@ use Fight\AccessControl\Domain\AccessControl\Permission\Query\GetPermissionById;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\ListPermissions;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\ListRoles;
-use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
-use Fight\AccessControl\Domain\AccessControl\User\Query\ListUsers;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Fight\Common\Application\Messaging\Query\QueryBus;
@@ -31,7 +29,8 @@ final readonly class CatalogReads
      */
     public function read(
         ?AccountPrincipal $actor,
-        ListRoles|GetRoleById|ListPermissions|GetPermissionById|GetRoleMembership|ListUsers|GetUserById $query
+        ListRoles|GetRoleById|ListPermissions|GetPermissionById|GetRoleMembership
+        |ListDirectoryUsers|GetDirectoryUser $query
     ): mixed {
         if ($actor === null) {
             throw new AuthenticationRequired();
@@ -41,7 +40,7 @@ final readonly class CatalogReads
             $query instanceof ListRoles, $query instanceof GetRoleById => ['READ_ROLES'],
             $query instanceof ListPermissions, $query instanceof GetPermissionById => ['READ_PERMISSIONS'],
             $query instanceof GetRoleMembership => ['READ_ROLES', 'READ_PERMISSIONS'],
-            $query instanceof ListUsers, $query instanceof GetUserById => ['READ_USERS']
+            $query instanceof ListDirectoryUsers, $query instanceof GetDirectoryUser => ['READ_USERS']
         };
         foreach ($required as $permission) {
             if (!in_array($permission, $actor->view['permissions'], true)) {

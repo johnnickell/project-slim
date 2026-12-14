@@ -15,12 +15,15 @@ use App\Adapter\Http\Attribute\OpenApiOperation;
 use App\Adapter\Http\Attribute\OpenApiResponse;
 use App\Adapter\Http\Responder\Api\V1\AccountResponder;
 use App\Adapter\Http\Responder\Api\V1\CatalogResponder;
+use App\Adapter\Http\Responder\Api\V1\UserDirectoryResponder;
 use App\Application\Account\AccountPrincipal;
 use App\Application\Account\CatalogReads;
-use App\Adapter\Http\Responder\Api\V1\UserDirectoryResponder;
 use App\Application\Account\DirectoryUser;
+use App\Application\Account\GetDirectoryUser;
 use App\Application\Account\GetRoleMembership;
+use App\Application\Account\ListDirectoryUsers;
 use App\Application\Account\RoleMembership;
+use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionTier;
@@ -34,9 +37,6 @@ use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
-use DateTimeImmutable;
-use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
-use Fight\AccessControl\Domain\AccessControl\User\Query\ListUsers;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
@@ -83,8 +83,8 @@ final class CatalogActionTest extends TestCase
         $bus = $this->createMock(QueryBus::class);
         $bus->expects(self::once())->method('fetch')->with($expectedQuery)->willReturn($result);
         $isDirectory = $action === GetUserAction::class || $action === ListUsersAction::class;
-        $responseFactory = new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
-        $responder = $isDirectory ? new UserDirectoryResponder(new AccountResponder($responseFactory)) : self::responder();
+        $accountResponder = new AccountResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()));
+        $responder = $isDirectory ? new UserDirectoryResponder($accountResponder) : self::responder();
         $entry = new $action(new CatalogReads($bus), $responder);
         $app = AppFactory::create(new ResponseFactory());
         $app->get($route, $entry->handle(...));
@@ -158,13 +158,13 @@ final class CatalogActionTest extends TestCase
         ];
         yield 'users page' => [
             '/users', '/users?page=2&per_page=1', ListUsersAction::class, ['READ_USERS'],
-            new ListUsers(Pagination::strict(2, 1, ['Created' => 'ASC'])),
+            new ListDirectoryUsers(Pagination::strict(2, 1, ['Created' => 'ASC'])),
             ResultSet::strict(2, 1, 4, ArrayList::of()->replace([$user])),
             $page + ['records' => [$userData]]
         ];
         yield 'user detail' => [
             '/users/{userId}', '/users/'.self::ACTOR, GetUserAction::class, ['READ_USERS'],
-            new GetUserById($userId), $user, $userData
+            new GetDirectoryUser($userId), $user, $userData
         ];
         yield 'role membership' => [
             '/roles/{roleId}/permissions', '/roles/'.self::ROLE.'/permissions', GetRoleMembershipAction::class, ['READ_ROLES', 'READ_PERMISSIONS'],
@@ -190,7 +190,8 @@ final class CatalogActionTest extends TestCase
         self::assertSame($list ? [] : ['userId'], $operation->uuidPathParameters);
         self::assertSame($list ? ['page', 'per_page', 'sort', 'order'] : [], array_keys($operation->queryParameters));
         $matches = [];
-        foreach (new ReflectionMethod($operation->responder, 'respond')->getAttributes(OpenApiResponse::class) as $item) {
+        $responder = new ReflectionMethod($operation->responder, 'respond');
+        foreach ($responder->getAttributes(OpenApiResponse::class) as $item) {
             $description = $item->newInstance();
             if ($description->operationId === $operation->operationId) {
                 $matches[] = $description;

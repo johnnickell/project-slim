@@ -158,8 +158,9 @@ Catalog reads (arrows show request order):
   1. AccountActionSecurity -> resolve live PostgreSQL principal and check the matched Action's grants
   2. Catalog Action -> validate bounded input and pass the query and admitted principal to CatalogReads
   3. CatalogReads -> enforce the query's grant(s), then dispatch through the private in-process QueryBus
-  4. QueryBus (configured handler dispatch) -> PostgresCatalogReads -> PostgreSQL statement snapshot
-  5. Safe Views -> CatalogResponder -> no-store JSON
+  4. QueryBus dispatches to the registered catalog handler:
+     Roles/Permissions -> PostgresCatalogReads -> PostgreSQL -> safe Views -> CatalogResponder -> no-store JSON
+     Users -> PostgresUserDirectoryReads -> PostgreSQL -> DirectoryUser views -> UserDirectoryResponder -> no-store JSON
   Denial at either grant check stops before dispatching the catalog query.
 ```
 
@@ -178,8 +179,15 @@ This view also describes the [invitation CLI](../../scripts/invite-first-admin.p
 [live principal reader](../../src/Adapter/Persistence/Account/CurrentAccountPrincipal.php),
 [protected Action admission](../../src/Adapter/Http/Account/AccountActionSecurity.php),
 [shared-bus session registration](../../config/application/account-owned-sessions.php),
-[the catalog use case](../../src/Application/Account/CatalogReads.php), and
-[shared-bus catalog registration](../../config/application/account-catalog.php) at this document's revision.
+and the [catalog use case](../../src/Application/Account/CatalogReads.php). The shared bus has separate
+[Roles and Permissions](../../config/application/account-catalog.php) and
+[Users directory](../../config/application/account-users.php) registrations. The Users branch uses Slim's
+[`ListDirectoryUsers`](../../src/Application/Account/ListDirectoryUsers.php) and
+[`GetDirectoryUser`](../../src/Application/Account/GetDirectoryUser.php) queries for the joined User and Role labels.
+It does not register handlers for AccessControl's User identity queries. The
+[PostgreSQL directory reader](../../src/Adapter/Persistence/Account/PostgresUserDirectoryReads.php) projects safe
+rows and reads the list total in the same statement; the
+[Users responder](../../src/Adapter/Http/Responder/Api/V1/UserDirectoryResponder.php) presents those results.
 This is a source trace, not an observation of live HTTPS ingress or browser behavior.
 
 The existing private Compose TLS gateway validates Host and SNI and connects to a Unix socket; its checkout relay
