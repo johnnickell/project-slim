@@ -1,4 +1,5 @@
 """Reuse a successful local gate only after fresh planning and exact input/evidence checks."""
+from contextlib import contextmanager
 import fcntl
 import hashlib
 import json
@@ -68,6 +69,20 @@ def artifacts(root, config):
     return {value: tree(root / value) for value in config.get('outputs', [])}
 
 
+@contextmanager
+def build_lock(path):
+    descriptor = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        require(stat.S_ISREG(os.fstat(descriptor).st_mode), 'Not a regular build lock: ' + str(path))
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Hold('Build lock is held: ' + str(path)) from None
+        yield descriptor
+    finally:
+        os.close(descriptor)
+
+
 def main(root):
     config = configuration(root)
     require(all(arg in ['--force', *config.get('build_options', [])] for arg in sys.argv[1:]),
@@ -78,13 +93,19 @@ def main(root):
     if outputs != root and not locator(safe, checkout, project, state):
         run([root / 'bin/planning-check'], root)
         raise Hold('Prepare the selected checkout before building')
-    cache = outputs / 'var/build.json'
+    cache = directory(outputs / 'var') / 'build.json'
     cache.parent.mkdir(parents=True, exist_ok=True)
     require(Path(project).name == project and project not in ('', '.', '..'), 'Invalid gate project name')
     gate_root = directory(safe / '.runs/build/gates' / project)
     gate_root.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with os.fdopen(os.open(gate_root / 'build.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), 'r+') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    # The old wrapper opens this inode even if it was absent at intake. Keep one
+    # stable compatibility lock rather than checking for absence and racing it.
+    legacy = cache.parent / 'build.lock'
+    with build_lock(gate_root / 'build.lock') as canonical, build_lock(legacy) as compatibility:
+        incomplete = gate_root / 'incomplete'
+        require(not incomplete.exists() and not incomplete.is_symlink(),
+                'Earlier build effects are not reconciled: ' + str(incomplete))
+        locks = (canonical, compatibility)
         force = '--force' in sys.argv[1:]
         if force:
             cache.unlink(missing_ok=True)
@@ -126,29 +147,33 @@ def main(root):
                 reason = str(error)
         cache.unlink(missing_ok=True)
         print('Build cache miss: ' + reason, flush=True)
-        # Dependency resolution belongs only to a miss. Capture its resulting
-        # inputs before running the gate so later builds can reuse that result.
-        prepare = config.get('build_prepare', [])
-        if prepare:
-            run(prepare, root)
-            try:
-                source_fingerprint = source(root, config)
-            except (Hold, OSError, ValueError, KeyError) as error:
-                source_fingerprint = None
-                print('Build cache unavailable after preparation: ' + str(error), flush=True)
         run_dir = Path(mkdtemp(prefix='run-', dir=gate_root))
         receipt = {'schema': 3, 'checkout': str(checkout), 'project': project,
                    'head': text(['git', 'rev-parse', 'HEAD'], checkout), 'command': config['gate'],
                    'started': time.time(), 'exit': None, 'cache_miss': reason}
         write_private(run_dir / 'receipt.json', json.dumps(receipt, indent=2) + '\n')
+        # Children share both locks. An interrupted owner may still leave Docker
+        # or a descendant without those descriptors; missing locks are not proof.
+        write_private(incomplete, run_dir.name + '\n')
+        # Preparation only runs on a miss; fingerprint its resulting inputs.
+        prepare = config.get('build_prepare', [])
+        if prepare:
+            subprocess.run(prepare, cwd=root, pass_fds=locks, check=True, timeout=1800)
+            try:
+                source_fingerprint = source(root, config)
+            except (Hold, OSError, ValueError, KeyError) as error:
+                source_fingerprint = None
+                print('Build cache unavailable after preparation: ' + str(error), flush=True)
         with (run_dir / 'build.log').open('w') as log:
-            process = subprocess.Popen(config['gate'], cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            process = subprocess.Popen(config['gate'], cwd=root, stdout=subprocess.PIPE,
+                                       stderr=subprocess.STDOUT, pass_fds=locks)
             for line in iter(process.stdout.readline, b''):
                 sys.stdout.buffer.write(line)
                 sys.stdout.buffer.flush()
                 log.write(line.decode(errors='replace'))
                 log.flush()
             status = process.wait()
+        settled = 0 <= status < 128
         receipt.update(exit=status, finished=time.time())
         cacheable = status == 0 and source_fingerprint is not None
         if cacheable:
@@ -168,6 +193,10 @@ def main(root):
         if cacheable:
             write_private(cache, json.dumps({'schema': 3, 'receipt': str((run_dir / 'receipt.json').relative_to(safe)),
                                             'receipt_sha256': tree(run_dir / 'receipt.json')}) + '\n')
+        if settled:
+            incomplete.unlink()
+        else:
+            print('Check for surviving build effects before retrying: ' + str(incomplete), file=sys.stderr)
         print('Build receipt: ' + str(run_dir / 'receipt.json'), flush=True)
         return status
 

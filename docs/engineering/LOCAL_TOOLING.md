@@ -94,7 +94,11 @@ original evidence. Database contents/schema/identity, containers, runtime tools 
 values are not fingerprinted or queried for cache reuse. Ordinary planning record Markdown is
 excluded from application inputs; planning conventions, agent instructions, ADRs, templates and executable
 planning inputs remain covered. Symlink targets and bytes/modes are covered. Missing, changed or unreadable
-evidence cannot qualify a hit. Concurrent builds refuse the same checkout's lock.
+evidence cannot qualify a hit. Concurrent builds of the same checkout are refused. During cutover, the
+wrapper also takes the old lock at `<selected output root>/var/build.lock`. It keeps an existing inode or
+creates one empty compatibility lock on first use if none exists: skipping a missing path would let an
+older wrapper create and lock it mid-build. Do not replace or delete either lock file. The old path receives
+no new logs or receipts. A different checkout has separate locks and can still build.
 
 A cache hit skips build preparation, including dependency installation/update and image builds.
 On a miss, configured preparation runs first and its resulting dependency contents become the gate inputs.
@@ -120,8 +124,19 @@ screen -dmS "$attempt" /bin/zsh -lc '
 ```
 
 Use fresh filenames for a distinct attempt. Inspect the exact log, then require an exit file containing `0`.
-If the exit file is missing, check whether the original process is still running; do not replay an uncertain
-build. A gate receipt records the application result, not the detached launcher's status or independent acceptance.
+If the exit file is missing, do not restart the wrapper, switch to an older wrapper or use `--force` to
+bypass recovery. The preparation and gate commands inherit both locks. A free lock or an exited launcher
+still does not prove that a descendant or Docker operation has stopped. An unsettled attempt leaves
+`<base>/.runs/build/gates/<compose-project>/incomplete`, which names the original `run-*` directory. A new
+wrapper refuses that checkout while the file remains, even with `--force`.
+
+The operator must keep the exact checkout out of new builds while reconciling the original attempt. Check
+its receipt and log, the original host process tree, and any in-flight operations and work in the exact
+Compose project. For an interrupted older wrapper, these same checks are necessary before adopting the new
+wrapper; the old wrapper does not record an `incomplete` file. If absence cannot be established, leave the
+hold in place. Only after recording positive absence in the bound TASK run may the operator remove just the
+transient `incomplete` file, if present, and launch a new attempt. Preserve both locks and the original
+receipt and log. A gate receipt is not the detached launcher's exit file or independent acceptance.
 
 ### Runtime state and evidence retention
 
