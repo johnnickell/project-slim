@@ -142,6 +142,7 @@ Completed edges remain history, not blockers. Readiness never grants execution a
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [TASK-00064 — Let Slim finish beside a missing unrelated Docker bind](../tasks/00064-TASK.md) | Standalone bug | ready-for-agent | — | — | live |
+| 2 | [TASK-00065 — Assign Slim backlog testing and evidence collection to the QA agent](../tasks/00065-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
 | — | [TASK-00025 — Invite users and recover pending invitations](../tasks/00025-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | — | live |
 | — | [TASK-00026 — Enable, disable, and restore users](../tasks/00026-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | — | live |
 | — | [TASK-00027 — Assign and remove user roles](../tasks/00027-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md), [TASK-00022](../tasks/00022-TASK.md) | — | live |

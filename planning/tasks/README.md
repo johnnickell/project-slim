@@ -23,6 +23,7 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | 2 | [TASK-00049 — Align Slim's HTTP Action and Responder layout](00049-TASK.md) | Standalone chore | done | [TASK-00032](00032-TASK.md), [TASK-00050](00050-TASK.md) | — | live |
 | 2 | [TASK-00050 — Use the shared CommandBus for Role writes](00050-TASK.md) | Standalone chore | done | [TASK-00023](00023-TASK.md) | — | live |
 | 2 | [TASK-00063 — Restore layer ownership for Users directory queries](00063-TASK.md) | Standalone chore | done | [TASK-00024](00024-TASK.md) | — | live |
+| 2 | [TASK-00065 — Assign Slim backlog testing and evidence collection to the QA agent](00065-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
 | 3 | [TASK-00003 — Establish Independent Review Handoffs](00003-TASK.md) | [TICKET-00007](../tickets/00007-TICKET.md) | done | [TASK-00001](00001-TASK.md) | — | live |
 | 4 | [TASK-00004 — Establish Ownership and PHP Conventions](00004-TASK.md) | [TICKET-00008](../tickets/00008-TICKET.md) | done | [TASK-00001](00001-TASK.md) | — | live |
 | 4 | [TASK-00060 — Keep Slim run evidence in its owning workspace](00060-TASK.md) | Standalone chore | done | [TASK-00058](00058-TASK.md) | — | live |
