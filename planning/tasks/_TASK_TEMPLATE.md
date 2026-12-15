@@ -27,8 +27,11 @@ a feature always requires a parent TICKET.
 
 ## Verification
 
-State focused checks and the canonical `./bin/build` gate. For bugs, reproduce with a failing regression test before
-repair when possible; otherwise record why. Validate tooling directly rather than adding product tests of tools.
+State Work's focused checks and the canonical `./bin/build` gate. For bugs, reproduce with a failing regression test
+before repair when possible; otherwise record why. Validate tooling directly rather than adding product tests of tools.
+For independent QA, specify the disposable setup, interface, actions, expected and rejected outcomes, and evidence
+QA collects. Identify any required capabilities or access without assigning tests to their owners. Follow the
+[QA ownership and missing-prerequisite rules](../../docs/engineering/WORKFLOWS.md#qa-owns-verification-and-evidence).
 
 ## Review and Delivery
 

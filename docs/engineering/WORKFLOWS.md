@@ -91,6 +91,26 @@ executable instructions as well as UI. Use real API/library/CLI behavior where p
 as walkthroughs. Missing runtime/capture prerequisites remain INCOMPLETE. Only actual visual changes require visual
 proof; do not invent screenshots for prose. QA reports defects without repairing them or publishing captures.
 
+### QA owns verification and evidence
+
+After independent Review accepts the candidate, the QA agent runs the applicable checks and collects evidence for
+that exact revision. Read the TASK's acceptance criteria, verification steps and linked procedures together. Use
+Slim's [isolated runtime and preview instructions](LOCAL_TOOLING.md#local-qa-and-shared-https), controlled fixtures,
+browser or terminal automation, direct inspection and applicable prior evidence. Record the scenario, expected
+and observed outcomes (including refusals), environment identity and sanitized evidence in the canonical QA report.
+Work still runs implementation checks; neither Work's gate nor a voluntary human preview replaces independent QA.
+Agent OS's human preview workflow is not a Slim QA prerequisite.
+
+If a required check cannot run within existing authority, QA records the unverified behavior, impact, missing
+prerequisite, its owner and the next action needed to make it available. Continue independent checks that can run.
+Do not count the missing check as passed or N/A; report INCOMPLETE unless a confirmed defect requires FAIL.
+Hold delivery where required proof is missing. Once the prerequisite is available, QA resumes the check and collects
+the evidence. Do not ask a person to run a test, reproduce a problem, watch a session, return logs or screenshots,
+confirm the result or waive the check. Access, enrollment, product and rollout decisions, and human merge remain
+separately owned. This rule grants no new access or permission to change shared services.
+
+### Completion and delivery
+
 Local TASK `done` means implemented with all required acceptance verification; it does not imply independent review,
 QA, publication, merge, archive, release or deployment. Preserve these facts separately. Land marks the TASK `done`, refreshes planning, and publishes the subject PR ready for human review. Convert an existing draft to ready. Verify the published head and ready state, report hosted CI as observed, and remove eligible task resources and the worktree in the same session. Required hosted checks gate merge.
 

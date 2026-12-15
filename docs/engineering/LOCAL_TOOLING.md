@@ -133,12 +133,12 @@ but free locks and an exited launcher do not prove that a descendant or Docker o
 Do not restart, switch to an older wrapper or use `--force` while the original effects are uncertain. A new
 wrapper refuses that checkout while the hold remains, even with `--force`.
 
-The operator must keep the exact checkout out of new builds while reconciling the original attempt. Check
-its receipt and log, the original host process tree, and any in-flight operations and work in the exact
-Compose project. For an interrupted older wrapper, these same checks are necessary before adopting the new
+Keep the exact checkout out of new builds while the stage owning the interrupted attempt reconciles it.
+Within that stage's authority, inspect the receipt and log, original host process tree, and any in-flight
+operations and work in the exact Compose project. For an interrupted older wrapper, these same checks are necessary before adopting the new
 wrapper; the old wrapper does not record an `incomplete` file. If absence cannot be established, leave the
-hold in place. Only after recording positive absence in the bound TASK run may the operator remove just the
-transient `incomplete` file, if present, and launch a new attempt. Preserve both locks and the original
+hold in place. Only after the owning stage records positive absence in the bound TASK run may the operator
+remove just the transient `incomplete` file, if present, and launch a new attempt. Preserve both locks and the original
 receipt and log. A gate receipt is not the detached launcher's exit file or independent acceptance.
 
 ### Runtime state and evidence retention
@@ -213,10 +213,16 @@ application or QA environments use the Docker-first path above.
 
 ## Local QA and shared HTTPS
 
-Prepare dependencies and start the exact isolated checkout using the commands above. For a browser smoke
-check, use the loopback URL reported by `./bin/runtime docker compose ps`. To preview the same running
-checkout through shared HTTPS, run from that checkout with an absolute path to a Fight Agent OS supplier
-checkout that supports framework previews.
+For a TASK's required checks, the [QA agent runs the scenario and collects evidence](WORKFLOWS.md#qa-owns-verification-and-evidence).
+Use the bound checkout and revision, the commands above, and disposable data. For an unenrolled browser smoke
+check, use the loopback URL reported by `./bin/runtime docker compose ps`. If the scenario requires enrolled HTTPS,
+verify the browser's origin and served checkout against the binding with normal DNS and verified TLS. A loopback
+smoke check is not a substitute. If the required browser, supplier, binding or trust setup is unavailable, record
+what could not be verified and who owns the prerequisite; continue checks that do not need it.
+
+A person can preview voluntarily; do not require them to start or observe a QA session or return its evidence.
+For an authorized explicit preview of the same running checkout through shared HTTPS, run from that checkout
+with an absolute path to a Fight Agent OS supplier checkout that supports framework previews.
 
 ```sh
 ./bin/ingress certificate --certificate-action setup --supplier "$supplier"

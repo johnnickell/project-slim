@@ -170,6 +170,10 @@ child TASK. Optional `pr` records a URL, not proof of publication or merge.
 | `done` | Acceptance and required verification are complete |
 | `wontfix` | Intentionally closed without implementation |
 
+A missing QA prerequisite can hold the affected check, but never route testing or evidence collection to a person.
+Name the actual prerequisite and its owner; keep genuine human or supplier decisions distinct from
+[QA ownership](../docs/engineering/WORKFLOWS.md#qa-owns-verification-and-evidence).
+
 Blocking is derived from unfinished `blocked_by` edges, not a stored status. Preserve completed edges as history.
 Requirement approval is not requirement completion. A TICKET becomes done only when its accepted outcomes and child
 implementation evidence are complete. TASK done does not assert independent review, publication, merge, archive,
