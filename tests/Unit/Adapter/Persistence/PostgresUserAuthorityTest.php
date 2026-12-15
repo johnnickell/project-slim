@@ -21,7 +21,6 @@ use Fight\AccessControl\Domain\AccessControl\User\Exception\DuplicateEmailExcept
 use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
-use Fight\Common\Domain\Repository\Pagination;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -358,7 +357,6 @@ final class PostgresUserAuthorityTest extends TestCase
      */
     public static function unsupportedOperations(): iterable
     {
-        yield 'list accounts' => [static fn (PostgresUsers $users) => $users->getAll(new Pagination(1, 10))];
         yield 'change role assignments' => [static fn (PostgresUsers $users, User $user) => $users->replaceRoleAssignments($user, $user)];
         yield 'reserve email change' => [static fn (PostgresUsers $users, User $user) => $users->replaceEmailChangeReservation($user, $user)];
         yield 'confirm email change' => [static fn (PostgresUsers $users, User $user) => $users->replaceEmailChangeConfirmation($user, $user)];

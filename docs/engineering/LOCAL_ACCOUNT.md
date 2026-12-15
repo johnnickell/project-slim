@@ -156,12 +156,14 @@ Own sessions: matched Action's declared permission + live PostgreSQL principal s
     -> AccessControl checks target usability, ownership and current-session exclusion -> commit -> safe response
 Catalog reads (arrows show request order):
   1. AccountActionSecurity -> resolve live PostgreSQL principal and check the matched Action's grants
-  2. Catalog Action -> validate bounded input and pass the query and admitted principal to CatalogReads
-  3. CatalogReads -> enforce the query's grant(s), then dispatch through the private in-process QueryBus
-  4. QueryBus dispatches to the registered catalog handler:
-     Roles/Permissions -> PostgresCatalogReads -> PostgreSQL -> safe Views -> CatalogResponder -> no-store JSON
-     Users -> PostgresUserDirectoryQueryHandler -> PostgreSQL -> DirectoryUser views -> UserDirectoryResponder -> no-store JSON
-  Denial at either grant check stops before dispatching the catalog query.
+  2. Catalog Action -> validate bounded input -> dispatch directly through the private in-process QueryBus
+  3. Roles and Permissions -> QueryBus -> package GetRoleById handler for Role detail,
+       PostgresCatalogReads for the other reads -> CatalogResponder -> no-store JSON
+     Users -> QueryBus -> package ListUsers/GetUserById handlers -> PostgresUsers -> safe User views
+       -> Action resolves each distinct assigned Role via QueryBus -> package GetRoleById handler
+       -> PostgresRoleRepository -> safe Role views -> UserDirectoryResponder -> no-store JSON
+     An absent User is not found; a missing assigned Role is a safe server error.
+  Denial at admission stops before input mapping and dispatch.
 ```
 
 Arrows show runtime order. [Account preparation](../../scripts/prepare-account.php) uses
@@ -178,16 +180,13 @@ This view also describes the [invitation CLI](../../scripts/invite-first-admin.p
 [recovery storage](../../src/Adapter/Persistence/Account/PostgresPasswordResetGrants.php),
 [live principal reader](../../src/Adapter/Persistence/Account/CurrentAccountPrincipal.php),
 [protected Action admission](../../src/Adapter/Http/Account/AccountActionSecurity.php),
-[shared-bus session registration](../../config/application/account-owned-sessions.php),
-and the [catalog use case](../../src/Application/Account/CatalogReads.php). The shared bus has separate
-[Roles and Permissions](../../config/application/account-catalog.php) and
-[Users directory](../../config/application/account-users.php) registrations. The Users branch uses Slim's
-[`ListDirectoryUsers`](../../src/Application/Account/ListDirectoryUsers.php) and
-[`GetDirectoryUser`](../../src/Application/Account/GetDirectoryUser.php) queries for the joined User and Role labels.
-It does not register handlers for AccessControl's User identity queries. The
-[PostgreSQL directory query handler](../../src/Adapter/Persistence/Account/PostgresUserDirectoryQueryHandler.php)
-projects safe rows and reads the list total in the same statement; the
-[Users responder](../../src/Adapter/Http/Responder/Api/V1/UserDirectoryResponder.php) presents those results.
+and [shared-bus session registration](../../config/application/account-owned-sessions.php). The shared bus registers
+AccessControl's `ListUsers` and `GetUserById` handlers in [Users composition](../../config/application/account-users.php)
+and its `GetRoleById` handler in [Roles and Permissions composition](../../config/application/account-catalog.php).
+Each package handler depends on its repository contract. [PostgresUsers](../../src/Adapter/Persistence/Account/PostgresUsers.php)
+hydrates Users and reads the ordered page and total in one statement. The Users Actions resolve only assigned Roles,
+not the catalog. Role labels can reflect a later commit than the User read and are not authority. The
+[Users responder](../../src/Adapter/Http/Responder/Api/V1/UserDirectoryResponder.php) maps safe fields without reading data.
 This is a source trace, not an observation of live HTTPS ingress or browser behavior.
 
 The existing private Compose TLS gateway validates Host and SNI and connects to a Unix socket; its checkout relay
@@ -264,10 +263,9 @@ token cannot read the principal because `/me` checks live authority.
 ## Catalog reads
 
 The [Slim routes](../../config/routes/03-catalog.php) and [protected Action admission](../../src/Adapter/Http/Account/AccountActionSecurity.php)
-check the live Bearer and every declared grant before validating list options or path IDs. The Action passes the server-resolved
-principal, not an identity or grants supplied in the input, to [CatalogReads](../../src/Application/Account/CatalogReads.php).
-That use case checks the exact query's grants again before dispatch. Other trusted in-process entries must resolve current
-actor authority and use this boundary; the raw QueryBus is storage dispatch infrastructure, not an authenticated API.
+check the live Bearer and every grant declared on the matched Action before validating list options or path IDs.
+The Action sends the validated query directly to the existing QueryBus. The raw bus is trusted in-process infrastructure,
+not an authenticated API; any other entry must establish its own authoritative admission before dispatch.
 Neither a role label nor a refresh cookie admits the request. On a prepared HTTPS origin, missing or stale authority returns a generic `401` with
 `WWW-Authenticate: Bearer`. A live caller missing a required grant gets a generic `403`. Neither denial includes
 records or tells the caller whether a target exists. Responses are no-store JSend JSON, with the same safe error
@@ -312,7 +310,8 @@ are available in this slice.
 A User record is `{user_id, email, state, roles, created_at, updated_at}`. The email is canonical and timestamps
 are UTC to the second. `roles` contains the current assignment as `{name, managed}`. Credentials, revisions,
 role identifiers, session data and grants are not included. `READ_USERS` admits the entire installation directory;
-reading the role labels does not require `READ_ROLES` or grant access to Role definitions.
+reading the role labels does not require `READ_ROLES` or grant access to Role definitions. Labels are for display only
+and may reflect a later commit than the User read. A missing assigned Role returns a generic server error.
 
 Users list accepts the same bounded page and size as Roles, only `ID` or `Created` (default `Created`), and
 `asc` or `desc` (default `asc`). `Name`, search, filters and other or duplicate fields are refused. The same

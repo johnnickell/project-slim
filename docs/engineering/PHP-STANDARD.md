@@ -72,10 +72,10 @@ probe you created and confirm it is absent before running any gate or committing
 `RequiresPermission('READ_ROLES')`. [`AccountActionSecurity::process()`](../../src/Adapter/Http/Account/AccountActionSecurity.php)
 reads the matched Action requirement and admits the authenticated principal before the Action validates the route
 ID through [`CatalogInput::id()`](../../src/Adapter/Http/Catalog/CatalogInput.php). The Action constructs one
-`GetRoleById` query with a typed `RoleId`; [`CatalogReads::read()`](../../src/Application/Account/CatalogReads.php)
-also checks the actor and calls `QueryBus::fetch()` once. [Composition](../../config/application/account-catalog.php)
-routes that query to `PostgresCatalogReads`. [`CatalogResponder::respond()`](../../src/Adapter/Http/Responder/Api/V1/CatalogResponder.php)
-projects the result without reads or policy. Review `testCatalogContract` in
+`GetRoleById` query with a typed `RoleId` and calls `QueryBus::fetch()` once. [Composition](../../config/application/account-catalog.php)
+routes that query to the installed AccessControl `GetRoleByIdHandler`, which reads through the Role repository contract.
+[`CatalogResponder::respond()`](../../src/Adapter/Http/Responder/Api/V1/CatalogResponder.php) projects the result
+without reads or policy and excludes membership. Review `testCatalogContract` in
 [`tests/Integration/CatalogReadsTest.php`](../../tests/Integration/CatalogReadsTest.php) for the allowed result,
 anonymous and unauthorized responses, and malformed ID. The route is a read, so create-ID allocation is N/A.
 
@@ -116,7 +116,8 @@ explicit private readonly properties), or treat renaming parameters as a separat
 - **Layout and visibility gaps:** The owned `Application/Account` directory mixes catalog and bootstrap
   responsibilities; `AccountPrincipal` exposes public
   promoted fields consumed by account authorization and response code. Plan moves and visibility changes with
-  callers, autoloading and public use checked first. There is no owned `src/Domain/` to assess for aggregate layout.
+  callers, autoloading and public use checked first. Slim's Users directory uses package Domain queries and has no
+  owned aggregate to assess.
   Do not add a forwarding layer or invent a Slim aggregate to satisfy the layout.
 - **Coverage review:** For the [Home Action](../../src/Adapter/Http/Action/Web/HomeAction.php) and
   [Home Responder](../../src/Adapter/Http/Responder/Web/HomeResponder.php), compare the `summary.json` result with

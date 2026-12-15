@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Api\V1\User;
 
-use App\Adapter\Http\Account\AccountActionSecurity;
 use App\Adapter\Http\Attribute\OpenApiOperation;
 use App\Adapter\Http\Attribute\RequiresPermission;
 use App\Adapter\Http\Catalog\CatalogInput;
 use App\Adapter\Http\Responder\Api\V1\UserDirectoryResponder;
-use App\Application\Account\CatalogReads;
-use App\Application\Account\DirectoryUser;
-use App\Application\Account\GetDirectoryUser;
+use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
+use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
+use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
+use Fight\AccessControl\Domain\AccessControl\User\Query\UserView;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Application\Error\Exception\ResourceNotFound;
+use Fight\Common\Application\Messaging\Query\QueryBus;
+use LogicException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -25,7 +28,7 @@ final readonly class GetUserAction
     /**
      * Constructs GetUserAction
      */
-    public function __construct(private CatalogReads $catalogReads, private UserDirectoryResponder $responder)
+    public function __construct(private QueryBus $queryBus, private UserDirectoryResponder $responder)
     {
     }
 
@@ -42,12 +45,16 @@ final readonly class GetUserAction
     )]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        /** @var DirectoryUser $user */
-        $user = $this->catalogReads->read(
-            AccountActionSecurity::principal($request),
-            new GetDirectoryUser(UserId::fromString(CatalogInput::id($request, 'userId')))
-        );
+        /** @var UserView $user */
+        $user = $this->queryBus->fetch(new GetUserById(UserId::fromString(CatalogInput::id($request, 'userId'))));
+        $roleId = $user->getRoleIds()[0] ?? throw new LogicException('The stored User has no Role assignment.');
+        try {
+            /** @var RoleView $role */
+            $role = $this->queryBus->fetch(new GetRoleById($roleId));
+        } catch (ResourceNotFound $error) {
+            throw new LogicException('The assigned Role is unavailable.', previous: $error);
+        }
 
-        return $this->responder->respond($user);
+        return $this->responder->respond($user, [$roleId->toString() => $role]);
     }
 }

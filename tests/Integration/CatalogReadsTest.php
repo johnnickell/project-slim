@@ -6,28 +6,30 @@ namespace Tests\Integration;
 
 use App\Adapter\Persistence\Account\AccountDatabase;
 use App\Adapter\Persistence\Account\AccountSettings;
-use App\Application\Account\DirectoryUser;
-use App\Application\Account\GetDirectoryUser;
-use App\Application\Account\ListDirectoryUsers;
+use App\Adapter\Persistence\Account\PostgresUsers;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
 use Fight\AccessControl\Domain\AccessControl\Role\Event\CustomRoleRenamed;
+use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\ListRoles;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
 use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
 use Fight\AccessControl\Domain\AccessControl\User\Query\ListUsers;
+use Fight\AccessControl\Domain\AccessControl\User\Query\UserView;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Adapter\Messaging\Query\QueryPipeline;
+use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Event\SynchronousEventDispatcher;
 use Fight\Common\Application\Messaging\Query\QueryBus;
+use Fight\Common\Application\Messaging\Query\QueryFilter;
 use Fight\Common\Application\Service\Container;
-use Fight\Common\Domain\Exception\LookupException;
+use Fight\Common\Domain\Messaging\Query\QueryMessage;
 use Fight\Common\Domain\Repository\Pagination;
 use Fight\Common\Domain\Repository\ResultSet;
 use Fight\Common\Domain\Utility\ClassName;
-use PHPUnit\Framework\Attributes\DataProvider;
 use SensitiveParameter;
 use Slim\App;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -69,29 +71,6 @@ final class CatalogReadsTest extends PostgresTestCase
     }
 
     /**
-     * Keeps the Slim projection from answering AccessControl identity queries
-     */
-    #[DataProvider('accessControlIdentityQueries')]
-    public function testDirectoryDoesNotHandleAccessControlIdentityQueries(ListUsers|GetUserById $query): void
-    {
-        [, $container] = $this->application();
-        $this->expectException(LookupException::class);
-
-        $container->get(QueryBus::class)->fetch($query);
-    }
-
-    /**
-     * Supplies the independent package identity contracts
-     *
-     * @return iterable<string, array{ListUsers|GetUserById}>
-     */
-    public static function accessControlIdentityQueries(): iterable
-    {
-        yield 'list' => [new ListUsers(Pagination::strict())];
-        yield 'detail' => [new GetUserById(UserId::generate())];
-    }
-
-    /**
      * Checks live directory admission, safe output and paging over changing persisted data
      */
     public function testUsersDirectoryUsesFreshAdmissionAndReturnsOnlySafeFields(): void
@@ -99,7 +78,10 @@ final class CatalogReadsTest extends PostgresTestCase
         [$app, $container] = $this->application();
         $connection = $container->get(Connection::class);
         $queryBus = $container->get(QueryBus::class);
-        $empty = $queryBus->fetch(new ListDirectoryUsers(Pagination::strict()));
+        $userRepository = $container->get(PostgresUsers::class);
+        $emptyUsers = $userRepository->getAll(Pagination::strict());
+        self::assertSame([0, 0], [$emptyUsers->totalRecords(), $emptyUsers->count()]);
+        $empty = $queryBus->fetch(new ListUsers(Pagination::strict()));
         self::assertInstanceOf(ResultSet::class, $empty);
         self::assertSame([0, 1, 0], [$empty->totalRecords(), $empty->totalPages(), $empty->count()]);
 
@@ -107,10 +89,10 @@ final class CatalogReadsTest extends PostgresTestCase
         $peer = '01000000-0000-4000-8000-000000000002';
         $password = bin2hex(random_bytes(24));
         $this->seed($connection, $admin, $peer, password_hash($password, PASSWORD_BCRYPT));
-        $typedPage = $queryBus->fetch(new ListDirectoryUsers(Pagination::strict(1, 1, ['ID' => 'DESC'])));
+        $typedPage = $queryBus->fetch(new ListUsers(Pagination::strict(1, 1, ['ID' => 'DESC'])));
         self::assertInstanceOf(ResultSet::class, $typedPage);
-        $detailView = $queryBus->fetch(new GetDirectoryUser(UserId::fromString($peer)));
-        self::assertInstanceOf(DirectoryUser::class, $detailView);
+        $detailView = $queryBus->fetch(new GetUserById(UserId::fromString($peer)));
+        self::assertInstanceOf(UserView::class, $detailView);
         self::assertEquals([$detailView], $typedPage->records()->toArray());
 
         $authentication = $container->get(UserAuthentication::class);
@@ -161,6 +143,8 @@ final class CatalogReadsTest extends PostgresTestCase
              FROM account_user WHERE id = ?',
             [$third, 'third@example.test', 'third@example.test', $admin]
         );
+        $pastEnd = $userRepository->getAll(Pagination::strict(4, 1));
+        self::assertSame([3, 0], [$pastEnd->totalRecords(), $pastEnd->count()]);
         self::assertSame([
             'page' => 4, 'per_page' => 1, 'total_pages' => 3, 'total_records' => 3, 'records' => []
         ], $this->request($app, $list.'?page=4&per_page=1', 200, $access));
@@ -173,6 +157,71 @@ final class CatalogReadsTest extends PostgresTestCase
         foreach ([$list, $detail] as $path) {
             self::assertSame(['message' => 'Authentication required.'], $this->request($app, $path, 401, $access));
         }
+    }
+
+    /**
+     * Shows assigned labels with only READ_USERS and looks up each assigned Role once per request
+     */
+    public function testUsersDirectoryResolvesOnlyAssignedRolesForAUsersReader(): void
+    {
+        [$app, $container] = $this->application();
+        $connection = $container->get(Connection::class);
+        $admin = '01000000-0000-4000-8000-000000000001';
+        $peer = '01000000-0000-4000-8000-000000000002';
+        $password = bin2hex(random_bytes(24));
+        $this->seed($connection, $admin, $peer, password_hash($password, PASSWORD_BCRYPT));
+        $session = $container->get(UserAuthentication::class)->login('reader@example.test', $password);
+        $access = $session->getAccessToken()->toString();
+        $connection->delete('account_catalog_read_grant', ['user_id' => $admin, 'permission' => 'READ_ROLES']);
+        $connection->delete('account_catalog_read_grant', ['user_id' => $admin, 'permission' => 'READ_PERMISSIONS']);
+
+        $lookups = [];
+        $roleUnavailable = false;
+        $observer = $this->createStub(QueryFilter::class);
+        $observer->method('process')->willReturnCallback(static function (
+            QueryMessage $message,
+            callable $next
+        ) use (
+            &$lookups,
+            &$roleUnavailable
+        ): void {
+            $query = $message->payload();
+            if ($query instanceof GetRoleById) {
+                $roleId = $query->getRoleId()->toString();
+                $lookups[] = $roleId;
+                if ($roleUnavailable && $roleId === self::ALPHA_ROLE) {
+                    throw new ResourceNotFound('The assigned Role is unavailable.');
+                }
+            } elseif ($query instanceof ListRoles) {
+                self::fail('Directory presentation must not load the Role catalog.');
+            }
+            $next($message);
+        });
+        /** @var QueryPipeline $pipeline */
+        $pipeline = $container->get(QueryBus::class);
+        $pipeline->addFilter($observer);
+
+        $this->request($app, '/api/v1/roles', 403, $access);
+        $this->request($app, '/api/v1/roles/'.self::ADMIN_ROLE, 403, $access);
+        $managed = [['name' => 'ROLE_SUPER_ADMIN', 'managed' => true]];
+        $page = $this->request($app, '/api/v1/users', 200, $access);
+        self::assertSame([$managed, $managed], array_column($page['records'], 'roles'));
+        self::assertSame([self::ADMIN_ROLE], $lookups);
+
+        $connection->update('account_user', ['role_id' => self::ALPHA_ROLE], ['id' => $peer]);
+        $lookups = [];
+        $custom = [['name' => 'ROLE_ALPHA', 'managed' => false]];
+        $page = $this->request($app, '/api/v1/users', 200, $access);
+        self::assertSame([$managed, $custom], array_column($page['records'], 'roles'));
+        self::assertSame([self::ADMIN_ROLE, self::ALPHA_ROLE], $lookups);
+        $detail = $this->request($app, '/api/v1/users/'.$peer, 200, $access);
+        self::assertSame($custom, $detail['roles']);
+        self::assertSame([self::ADMIN_ROLE, self::ALPHA_ROLE, self::ALPHA_ROLE], $lookups);
+
+        // The database forbids dangling assignments; simulate a Role disappearing after the User read.
+        $roleUnavailable = true;
+        self::assertNull($this->request($app, '/api/v1/users', 500, $access));
+        self::assertNull($this->request($app, '/api/v1/users/'.$peer, 500, $access));
     }
 
     /**

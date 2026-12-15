@@ -6,7 +6,8 @@ namespace App\Adapter\Http\Responder\Api\V1;
 
 use App\Adapter\Http\Attribute\OpenApiOperation;
 use App\Adapter\Http\Attribute\OpenApiResponse;
-use App\Application\Account\DirectoryUser;
+use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
+use Fight\AccessControl\Domain\AccessControl\User\Query\UserView;
 use Fight\Common\Domain\Repository\ResultSet;
 use Psr\Http\Message\ResponseInterface;
 
@@ -49,7 +50,8 @@ final readonly class UserDirectoryResponder
     /**
      * Returns only directory fields and bounded page metadata
      *
-     * @param ResultSet<DirectoryUser>|DirectoryUser $view
+     * @param ResultSet<UserView>|UserView $view
+     * @param array<string, RoleView>     $roles
      */
     #[OpenApiResponse('account_users_list', 200, [
         'type'                 => 'object',
@@ -68,15 +70,15 @@ final readonly class UserDirectoryResponder
         403 => 'Grant absent or account transport, Origin or query input refused.',
         404 => 'User not found.'
     ] + self::FAILURES)]
-    public function respond(ResultSet|DirectoryUser $view): ResponseInterface
+    public function respond(ResultSet|UserView $view, array $roles): ResponseInterface
     {
-        if ($view instanceof DirectoryUser) {
-            return $this->response->respond(self::record($view));
+        if ($view instanceof UserView) {
+            return $this->response->respond(self::record($view, $roles));
         }
 
         $records = [];
         foreach ($view as $user) {
-            $records[] = self::record($user);
+            $records[] = self::record($user, $roles);
         }
 
         return $this->response->respond([
@@ -91,17 +93,21 @@ final readonly class UserDirectoryResponder
     /**
      * Maps the published directory record
      *
+     * @phpstan-param array<string, RoleView> $roles
+     *
      * @return array<string, mixed>
      */
-    private static function record(DirectoryUser $user): array
+    private static function record(UserView $user, array $roles): array
     {
+        $role = $roles[$user->getRoleIds()[0]->toString()];
+
         return [
-            'user_id'    => $user->userId->toString(),
-            'email'      => $user->canonicalEmail,
-            'state'      => $user->state->value,
-            'roles'      => [['name' => $user->roleName->toString(), 'managed' => $user->managedRole]],
-            'created_at' => $user->createdAt->format(DATE_ATOM),
-            'updated_at' => $user->updatedAt->format(DATE_ATOM)
+            'user_id'    => $user->getUserId()->toString(),
+            'email'      => $user->getEmail()->canonical(),
+            'state'      => $user->getState()->value,
+            'roles'      => [['name' => $role->getName()->toString(), 'managed' => $role->isManaged()]],
+            'created_at' => $user->getCreatedAt()->format(DATE_ATOM),
+            'updated_at' => $user->getUpdatedAt()->format(DATE_ATOM)
         ];
     }
 }

@@ -33,8 +33,10 @@ A forwarding/renaming wrapper fails this test. Shared command/query/event module
 traverses its pipelines. No alternate bus or direct handler invocation bypasses filters or authorization.
 
 Actions map transport to one use case; Responders map safe outcomes without fetching or deciding policy. Keep the
-simple root response simple. Authorization belongs to the authoritative use case across entry paths. Use package
-safe-error middleware where released and compatible; consumer integration owns scope, safe diagnostics and routing.
+simple root response simple. Authorization belongs to the authoritative use case across entry paths, except for the
+[seven routed catalog reads](../../docs/engineering/STANDARDS.md#routed-catalog-read-exception) defined in the Slim
+standards. Use package safe-error middleware where released and compatible; consumer integration owns scope, safe
+diagnostics and routing.
 
 The state-changing use-case owner declares transactions through the exact public installed capability, including
 atomic state/audit/durable intent where required. Execute external effects only after commit. CQRS implies no

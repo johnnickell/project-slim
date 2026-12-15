@@ -15,6 +15,7 @@ use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\AccessControl\Domain\AccessControl\User\UserState;
+use Fight\Common\Domain\Collection\ArrayList;
 use Fight\Common\Domain\Repository\Pagination;
 use Fight\Common\Domain\Repository\ResultSet;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
@@ -23,7 +24,7 @@ use LogicException;
 /**
  * Class PostgresUsers
  *
- * Implements the User authority needed for first access, not account administration.
+ * Implements the User authority needed for first access and directory reads
  */
 final readonly class PostgresUsers implements UserRepository
 {
@@ -184,7 +185,30 @@ final readonly class PostgresUsers implements UserRepository
      */
     public function getAll(Pagination $pagination): ResultSet
     {
-        throw self::outsideScope();
+        $sort = array_key_first($pagination->orderings()) ?? 'Created';
+        $column = match ($sort) {
+            'ID' => 'id COLLATE "C"',
+            'Created' => 'created_at COLLATE "C"',
+            default => throw new LogicException('Unsupported User directory sort.')
+        };
+        $direction = ($pagination->orderings()[$sort] ?? Pagination::ASC) === Pagination::DESC ? 'DESC' : 'ASC';
+        $order = "$column $direction, id COLLATE \"C\" ASC";
+        $rows = $this->connection->fetchAllAssociative(
+            "SELECT totals.total, page.* FROM (SELECT COUNT(*) AS total FROM account_user) totals
+             LEFT JOIN (SELECT * FROM account_user ORDER BY $order LIMIT ? OFFSET ?) page ON TRUE ORDER BY $order",
+            [$pagination->limit(), $pagination->offset()]
+        );
+        /** @var ArrayList<User> $users */
+        $users = ArrayList::of(User::class);
+        foreach ($rows as $row) {
+            if ($row['id'] !== null) {
+                $users->add(StoredUser::hydrate($row));
+            }
+        }
+
+        $total = new AccountRow($rows[0])->number('total');
+
+        return ResultSet::strict($pagination->page(), $pagination->perPage(), $total, $users);
     }
 
     /**
