@@ -16,11 +16,8 @@ use App\Adapter\Http\Attribute\OpenApiResponse;
 use App\Adapter\Http\Responder\Api\V1\AccountResponder;
 use App\Adapter\Http\Responder\Api\V1\CatalogResponder;
 use App\Adapter\Http\Responder\Api\V1\UserDirectoryResponder;
-use App\Application\Account\DirectoryUser;
 use App\Application\Account\GetRoleMembership;
 use App\Application\Account\RoleMembership;
-use App\Domain\Account\User\Query\GetDirectoryUser;
-use App\Domain\Account\User\Query\ListDirectoryUsers;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
@@ -34,15 +31,21 @@ use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
+use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
+use Fight\AccessControl\Domain\AccessControl\User\Query\ListUsers;
+use Fight\AccessControl\Domain\AccessControl\User\Query\UserView;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
+use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Collection\ArrayList;
 use Fight\Common\Domain\Messaging\Query\Query;
 use Fight\Common\Domain\Repository\Pagination;
 use Fight\Common\Domain\Repository\ResultSet;
+use Fight\Common\Domain\Value\Internet\EmailAddress;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
@@ -64,7 +67,8 @@ final class CatalogActionTest extends TestCase
     /**
      * Maps admitted inputs to the intended query and explicit no-store representation
      *
-     * @phpstan-param array<string, mixed> $data
+     * @phpstan-param array<string, mixed>             $data
+     * @phpstan-param array{GetRoleById, RoleView}|null $assignedRole
      */
     #[DataProvider('catalogResponses')]
     public function testCatalogResponse(
@@ -73,10 +77,22 @@ final class CatalogActionTest extends TestCase
         string $action,
         Query $expectedQuery,
         mixed $result,
-        array $data
+        array $data,
+        ?array $assignedRole = null
     ): void {
         $bus = $this->createMock(QueryBus::class);
-        $bus->expects(self::once())->method('fetch')->with($expectedQuery)->willReturn($result);
+        $results = [[$expectedQuery, $result]];
+        if ($assignedRole !== null) {
+            $results[] = $assignedRole;
+        }
+        $bus->expects(self::exactly(count($results)))->method('fetch')->willReturnCallback(
+            static function (Query $query) use (&$results): mixed {
+                [$expected, $response] = array_shift($results);
+                self::assertEquals($expected, $query);
+
+                return $response;
+            }
+        );
         $isDirectory = $action === GetUserAction::class || $action === ListUsersAction::class;
         $accountResponder = new AccountResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()));
         $responder = $isDirectory ? new UserDirectoryResponder($accountResponder) : self::responder();
@@ -100,7 +116,9 @@ final class CatalogActionTest extends TestCase
     /**
      * Supplies each distinct catalog interaction and its query and wire data
      *
-     * @return iterable<string, array{string, string, class-string, Query, mixed, array<string, mixed>}>
+     * @return iterable<string, array{
+     *     string, string, class-string, Query, mixed, array<string, mixed>, 6?: array{GetRoleById, RoleView}
+     * }>
      */
     public static function catalogResponses(): iterable
     {
@@ -133,15 +151,15 @@ final class CatalogActionTest extends TestCase
         ];
         $userId = UserId::fromString(self::ACTOR);
         $timestamp = new DateTimeImmutable('2025-06-07T08:09:10+00:00');
-        $user = new DirectoryUser(
+        $user = new UserView(
             $userId,
-            'directory@example.test',
+            EmailAddress::fromString('Directory@example.test'),
             UserState::ACTIVE,
-            RoleName::fromString('ROLE_READER'),
-            false,
+            [$roleId],
             $timestamp,
             $timestamp
         );
+        $assignedRole = [new GetRoleById($roleId), $role];
         $userData = [
             'user_id'    => self::ACTOR,
             'email'      => 'directory@example.test',
@@ -152,19 +170,64 @@ final class CatalogActionTest extends TestCase
         ];
         yield 'users page' => [
             '/users', '/users?page=2&per_page=1', ListUsersAction::class,
-            new ListDirectoryUsers(Pagination::strict(2, 1, ['Created' => 'ASC'])),
+            new ListUsers(Pagination::strict(2, 1, ['Created' => 'ASC'])),
             ResultSet::strict(2, 1, 4, ArrayList::of()->replace([$user])),
-            $page + ['records' => [$userData]]
+            $page + ['records' => [$userData]], $assignedRole
         ];
         yield 'user detail' => [
             '/users/{userId}', '/users/'.self::ACTOR, GetUserAction::class,
-            new GetDirectoryUser($userId), $user, $userData
+            new GetUserById($userId), $user, $userData, $assignedRole
         ];
         yield 'role membership' => [
             '/roles/{roleId}/permissions', '/roles/'.self::ROLE.'/permissions', GetRoleMembershipAction::class,
             new GetRoleMembership($roleId), new RoleMembership($roleId, $revision, [$permission]),
             ['role_id' => self::ROLE, 'revision' => self::REVISION, 'permissions' => [$permissionData]]
         ];
+    }
+
+    /**
+     * Distinguishes an unavailable assigned Role from a missing requested User
+     *
+     * @param class-string<GetUserAction|ListUsersAction> $action
+     */
+    #[DataProvider('userEndpoints')]
+    public function testUnavailableAssignedRoleIsNotAUserNotFound(string $action, string $route, string $path): void
+    {
+        $timestamp = new DateTimeImmutable('2025-06-07T08:09:10+00:00');
+        $user = new UserView(
+            UserId::fromString(self::ACTOR),
+            EmailAddress::fromString('directory@example.test'),
+            UserState::ACTIVE,
+            [RoleId::fromString(self::ROLE)],
+            $timestamp,
+            $timestamp
+        );
+        $bus = $this->createStub(QueryBus::class);
+        $missing = new ResourceNotFound('Stored Role is unavailable.');
+        $bus->method('fetch')->willReturnCallback(static fn (Query $query): mixed => match (true) {
+            $query instanceof ListUsers => ResultSet::strict(1, 25, 1, ArrayList::of()->replace([$user])),
+            $query instanceof GetUserById => $user,
+            $query instanceof GetRoleById => throw $missing,
+            default => self::fail('Unexpected directory query.')
+        });
+        $accountResponder = new AccountResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()));
+        $responder = new UserDirectoryResponder($accountResponder);
+        $app = AppFactory::create(new ResponseFactory());
+        $app->get($route, new $action($bus, $responder)->handle(...));
+
+        $this->expectException(LogicException::class);
+        $app->handle(new ServerRequestFactory()->createServerRequest('GET', $path));
+    }
+
+    /**
+     * Supplies the list and detail paths that compose assigned labels
+     *
+     * @return iterable<string, array{class-string<GetUserAction|ListUsersAction>, string, string}>
+     */
+    public static function userEndpoints(): iterable
+    {
+        yield 'list' => [ListUsersAction::class, '/users', '/users'];
+        yield 'detail' => [GetUserAction::class, '/users/{userId}', '/users/'.self::ACTOR];
     }
 
     /**

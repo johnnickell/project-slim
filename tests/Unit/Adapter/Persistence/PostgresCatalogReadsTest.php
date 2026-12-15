@@ -14,7 +14,6 @@ use Fight\AccessControl\Domain\AccessControl\Permission\Query\ListPermissions;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\PermissionView;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\ListActiveSessions;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
-use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\ListRoles;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
@@ -82,22 +81,6 @@ final class PostgresCatalogReadsTest extends TestCase
     }
 
     /**
-     * Projects the exact role identity and does not infer any membership from its row
-     */
-    public function testRoleIdentityDoesNotIncludeMembership(): void
-    {
-        $connection = $this->createStub(Connection::class);
-        $connection->method('fetchAssociative')->willReturn(self::ROLE_ROW);
-        $view = new PostgresCatalogReads($connection)->handle(QueryMessage::create(new GetRoleById(RoleId::fromString(self::ROLE))));
-
-        self::assertInstanceOf(RoleView::class, $view);
-        self::assertSame([self::ROLE, 'ROLE_READER', true, self::REVISION, []], [
-            $view->getRoleId()->toString(), $view->getName()->toString(), $view->isManaged(),
-            $view->getRevision()->toString(), $view->getPermissionIds()
-        ]);
-    }
-
-    /**
      * Projects a Permission definition without interpreting membership or actor authority
      */
     public function testProjectsPermissionDefinition(): void
@@ -135,7 +118,9 @@ final class PostgresCatalogReadsTest extends TestCase
     {
         $role = RoleId::fromString(self::ROLE);
 
-        yield 'missing detail' => [new GetRoleById($role), 'fetchAssociative', false];
+        $permission = PermissionId::fromString(self::PERMISSION);
+
+        yield 'missing detail' => [new GetPermissionById($permission), 'fetchAssociative', false];
         yield 'missing membership target' => [new GetRoleMembership($role), 'fetchAllAssociative', []];
     }
 

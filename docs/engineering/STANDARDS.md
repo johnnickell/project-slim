@@ -74,8 +74,9 @@ exception messages, request bodies, credentials, tokens, configuration values or
 The exception covers only the [seven existing catalog GET entries](LOCAL_ACCOUNT.md#catalog-reads): list and detail
 for Users, Roles and Permissions, plus Role membership. `AccountActionSecurity` resolves the caller's live authority
 on each request and checks every `RequiresPermission` on the matched Action before letting it dispatch directly
-through the shared `QueryBus`. Role membership requires both `READ_ROLES` and `READ_PERMISSIONS`. These read-only
-handlers do not repeat route admission.
+through the shared `QueryBus`. Role membership requires both `READ_ROLES` and `READ_PERMISSIONS`. Users list and
+detail include assigned Role labels under `READ_USERS`; Actions resolve the referenced Roles through the bus, not
+the separate catalog. These read-only handlers do not repeat route admission.
 
 Do not expose these queries through an unadmitted alternative entry or treat direct bus or handler access as
 admission. Writes, other use cases and future transports remain under the ordinary rule: enforce authoritative

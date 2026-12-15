@@ -8,10 +8,14 @@ use App\Adapter\Http\Attribute\OpenApiOperation;
 use App\Adapter\Http\Attribute\RequiresPermission;
 use App\Adapter\Http\Catalog\CatalogInput;
 use App\Adapter\Http\Responder\Api\V1\UserDirectoryResponder;
-use App\Application\Account\DirectoryUser;
-use App\Domain\Account\User\Query\ListDirectoryUsers;
+use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
+use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
+use Fight\AccessControl\Domain\AccessControl\User\Query\ListUsers;
+use Fight\AccessControl\Domain\AccessControl\User\Query\UserView;
+use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Repository\ResultSet;
+use LogicException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -46,11 +50,24 @@ final readonly class ListUsersAction
     )]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        /** @var ResultSet<DirectoryUser> $page */
-        $page = $this->queryBus->fetch(
-            new ListDirectoryUsers(CatalogInput::pagination($request, users: true))
-        );
+        /** @var ResultSet<UserView> $page */
+        $page = $this->queryBus->fetch(new ListUsers(CatalogInput::pagination($request, users: true)));
 
-        return $this->responder->respond($page);
+        $roles = [];
+        try {
+            foreach ($page as $user) {
+                $roleId = $user->getRoleIds()[0] ?? throw new LogicException('The stored User has no Role assignment.');
+                $roleKey = $roleId->toString();
+                if (!isset($roles[$roleKey])) {
+                    /** @var RoleView $role */
+                    $role = $this->queryBus->fetch(new GetRoleById($roleId));
+                    $roles[$roleKey] = $role;
+                }
+            }
+        } catch (ResourceNotFound $error) {
+            throw new LogicException('The assigned Role is unavailable.', previous: $error);
+        }
+
+        return $this->responder->respond($page, $roles);
     }
 }

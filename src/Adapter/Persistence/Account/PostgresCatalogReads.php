@@ -14,7 +14,6 @@ use Fight\AccessControl\Domain\AccessControl\Permission\PermissionTier;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\GetPermissionById;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\ListPermissions;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\PermissionView;
-use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\ListRoles;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
@@ -53,9 +52,9 @@ final readonly class PostgresCatalogReads implements QueryHandler
     /**
      * Handles the configured catalog queries without exposing stored entities
      *
-     * @return ResultSet<RoleView>|ResultSet<PermissionView>|RoleView|PermissionView|RoleMembership
+     * @return ResultSet<RoleView>|ResultSet<PermissionView>|PermissionView|RoleMembership
      */
-    public function handle(QueryMessage $queryMessage): ResultSet|RoleView|PermissionView|RoleMembership
+    public function handle(QueryMessage $queryMessage): ResultSet|PermissionView|RoleMembership
     {
         $query = $queryMessage->payload();
 
@@ -72,11 +71,8 @@ final readonly class PostgresCatalogReads implements QueryHandler
                 $query->getPagination(),
                 self::permission(...)
             ),
-            $query instanceof GetRoleById => self::role(
-                $this->lookup('account_role', 'revision', $query->getRoleId()->toString())
-            ),
             $query instanceof GetPermissionById => self::permission(
-                $this->lookup('account_permission', 'tier', $query->getPermissionId()->toString())
+                $this->permissionById($query->getPermissionId())
             ),
             $query instanceof GetRoleMembership => $this->membership($query->roleId),
             default => throw new LogicException('Unsupported catalog query.')
@@ -158,17 +154,16 @@ final readonly class PostgresCatalogReads implements QueryHandler
     }
 
     /**
-     * Reads one exact identity; only authoritative absence is not found
+     * Reads one exact Permission identity; only authoritative absence is not found
      *
-     * @phpstan-param 'account_role'|'account_permission' $table
-     * @phpstan-param 'revision'|'tier' $field
-     * @phpstan-return array<string, mixed>
+     * @return array<string, mixed>
      */
-    private function lookup(string $table, string $field, string $id): array
+    private function permissionById(PermissionId $id): array
     {
         $row = $this->connection->fetchAssociative(
-            "SELECT id, name, CASE WHEN managed THEN 1 ELSE 0 END AS managed, $field FROM $table WHERE id = ?",
-            [$id]
+            'SELECT id, name, CASE WHEN managed THEN 1 ELSE 0 END AS managed, tier
+             FROM account_permission WHERE id = ?',
+            [$id->toString()]
         );
 
         return $row === false ? throw new ResourceNotFound() : $row;

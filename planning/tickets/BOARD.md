@@ -28,7 +28,7 @@ Requirements are not executable work; see the [requirement index](README.md). [M
 | Needs Info / Human Action | [TASK-00030 — Make Slim account storage and delivery configurable across environments](../tasks/00030-TASK.md) | needs-triage | — |
 | Needs Info / Human Action | [TASK-00033 — Keep Slim startup and account setup on the enrolled checkout origin](../tasks/00033-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00061 — Retire the Slim file backlog at hosted activation](../tasks/00061-TASK.md) | needs-info | — |
-| Ready Frontier | [TASK-00064 — Let Slim finish beside a missing unrelated Docker bind](../tasks/00064-TASK.md) | ready-for-agent | — |
+| Active Work | [TASK-00063 — Restore layer ownership for Users directory queries](../tasks/00063-TASK.md) | in-progress | — |
 <!-- planning:next:end -->
 
 ## Now
@@ -106,7 +106,9 @@ archive apply/link repair has not been dynamically exercised. No actual archive 
 ## Active Work
 
 <!-- planning:active:start -->
-None.
+| Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2 | [TASK-00063 — Restore layer ownership for Users directory queries](../tasks/00063-TASK.md) | Standalone chore | in-progress | [TASK-00024](../tasks/00024-TASK.md) | — | live |
 <!-- planning:active:end -->
 
 ## Current Planning Handoff
@@ -214,7 +216,6 @@ preserved as historical narrative, not a second status authority.
 | 2 | [TASK-00002 — Generate Planning Views Safely](../tasks/00002-TASK.md) | [TICKET-00007](00007-TICKET.md) | done | [TASK-00001](../tasks/00001-TASK.md) | — | live |
 | 2 | [TASK-00049 — Align Slim's HTTP Action and Responder layout](../tasks/00049-TASK.md) | Standalone chore | done | [TASK-00032](../tasks/00032-TASK.md), [TASK-00050](../tasks/00050-TASK.md) | — | live |
 | 2 | [TASK-00050 — Use the shared CommandBus for Role writes](../tasks/00050-TASK.md) | Standalone chore | done | [TASK-00023](../tasks/00023-TASK.md) | — | live |
-| 2 | [TASK-00063 — Restore layer ownership for Users directory queries](../tasks/00063-TASK.md) | Standalone chore | done | [TASK-00024](../tasks/00024-TASK.md) | — | live |
 | 3 | [TASK-00003 — Establish Independent Review Handoffs](../tasks/00003-TASK.md) | [TICKET-00007](00007-TICKET.md) | done | [TASK-00001](../tasks/00001-TASK.md) | — | live |
 | 4 | [TASK-00004 — Establish Ownership and PHP Conventions](../tasks/00004-TASK.md) | [TICKET-00008](00008-TICKET.md) | done | [TASK-00001](../tasks/00001-TASK.md) | — | live |
 | 4 | [TASK-00060 — Keep Slim run evidence in its owning workspace](../tasks/00060-TASK.md) | Standalone chore | done | [TASK-00058](../tasks/00058-TASK.md) | — | live |
