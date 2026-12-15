@@ -6,6 +6,8 @@ namespace Tests\Integration;
 
 use App\Adapter\Persistence\Account\AccountDatabase;
 use App\Adapter\Persistence\Account\AccountSettings;
+use App\Adapter\Persistence\Account\PostgresRoleRepository;
+use App\Adapter\Persistence\Account\PostgresUsers;
 use App\Application\Account\DirectoryUser;
 use App\Domain\Account\User\Query\GetDirectoryUser;
 use App\Domain\Account\User\Query\ListDirectoryUsers;
@@ -14,7 +16,9 @@ use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthen
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
 use Fight\AccessControl\Domain\AccessControl\Role\Event\CustomRoleRenamed;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\ListRoles;
+use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
 use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
 use Fight\AccessControl\Domain\AccessControl\User\Query\ListUsers;
@@ -99,6 +103,9 @@ final class CatalogReadsTest extends PostgresTestCase
         [$app, $container] = $this->application();
         $connection = $container->get(Connection::class);
         $queryBus = $container->get(QueryBus::class);
+        $userRepository = $container->get(PostgresUsers::class);
+        $emptyUsers = $userRepository->getAll(Pagination::strict());
+        self::assertSame([0, 0], [$emptyUsers->totalRecords(), $emptyUsers->count()]);
         $empty = $queryBus->fetch(new ListDirectoryUsers(Pagination::strict()));
         self::assertInstanceOf(ResultSet::class, $empty);
         self::assertSame([0, 1, 0], [$empty->totalRecords(), $empty->totalPages(), $empty->count()]);
@@ -161,6 +168,8 @@ final class CatalogReadsTest extends PostgresTestCase
              FROM account_user WHERE id = ?',
             [$third, 'third@example.test', 'third@example.test', $admin]
         );
+        $pastEnd = $userRepository->getAll(Pagination::strict(4, 1));
+        self::assertSame([3, 0], [$pastEnd->totalRecords(), $pastEnd->count()]);
         self::assertSame([
             'page' => 4, 'per_page' => 1, 'total_pages' => 3, 'total_records' => 3, 'records' => []
         ], $this->request($app, $list.'?page=4&per_page=1', 200, $access));
@@ -172,6 +181,49 @@ final class CatalogReadsTest extends PostgresTestCase
         ]);
         foreach ([$list, $detail] as $path) {
             self::assertSame(['message' => 'Authentication required.'], $this->request($app, $path, 401, $access));
+        }
+    }
+
+    /**
+     * Keeps the projected Role on the User snapshot despite a commit between repository reads
+     */
+    public function testDirectoryUsesOneSnapshotAcrossBothRepositories(): void
+    {
+        [, $container] = $this->application();
+        $reader = $container->get(Connection::class);
+        $writer = $container->get(AccountDatabase::class)->open();
+        $admin = '01000000-0000-4000-8000-000000000001';
+        $peer = '01000000-0000-4000-8000-000000000002';
+        $this->seed($reader, $admin, $peer, password_hash(bin2hex(random_bytes(24)), PASSWORD_BCRYPT));
+        $reader->update('account_user', ['role_id' => self::ALPHA_ROLE], ['id' => $peer]);
+        $writer->executeStatement("SET statement_timeout = '5s'");
+        $postgresRoles = new PostgresRoleRepository($reader);
+        $roles = $this->createStub(RoleRepository::class);
+        $renamed = false;
+        $roles->method('getById')->willReturnCallback(static function (RoleId $roleId) use (
+            $writer,
+            $postgresRoles,
+            &$renamed
+        ): ?Role {
+            if (!$renamed) {
+                $writer->update('account_role', ['name' => 'ROLE_RENAMED'], ['id' => self::ALPHA_ROLE]);
+                $renamed = true;
+            }
+
+            return $postgresRoles->getById($roleId);
+        });
+        $container->set(RoleRepository::class, static fn (): RoleRepository => $roles);
+
+        try {
+            $bus = $container->get(QueryBus::class);
+            $page = $bus->fetch(new ListDirectoryUsers(Pagination::strict(1, 1, ['ID' => 'DESC'])));
+            $detail = $bus->fetch(new GetDirectoryUser(UserId::fromString($peer)));
+
+            self::assertSame('ROLE_ALPHA', $page->records()->toArray()[0]->roleName->toString());
+            self::assertSame('ROLE_RENAMED', $detail->roleName->toString());
+            self::assertFalse($reader->isTransactionActive());
+        } finally {
+            $writer->close();
         }
     }
 

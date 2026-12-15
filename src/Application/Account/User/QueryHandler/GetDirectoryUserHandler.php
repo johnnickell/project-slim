@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace App\Application\Account\User\QueryHandler;
 
 use App\Application\Account\DirectoryUser;
-use App\Application\Account\User\UserDirectory;
 use App\Domain\Account\User\Query\GetDirectoryUser;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
+use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Messaging\Query\QueryHandler;
 use Fight\Common\Domain\Messaging\Query\QueryMessage;
@@ -20,7 +21,7 @@ final readonly class GetDirectoryUserHandler implements QueryHandler
     /**
      * Constructs GetDirectoryUserHandler
      */
-    public function __construct(private UserDirectory $userDirectory)
+    public function __construct(private UserRepository $userRepository, private RoleRepository $roleRepository)
     {
     }
 
@@ -42,6 +43,10 @@ final readonly class GetDirectoryUserHandler implements QueryHandler
             throw new LogicException('Unsupported User directory query.');
         }
 
-        return $this->userDirectory->find($query->userId) ?? throw new ResourceNotFound();
+        $user = $this->userRepository->getById($query->userId) ?? throw new ResourceNotFound();
+        $roleId = $user->getRoleIds()[0] ?? throw new LogicException('The stored User has no Role assignment.');
+        $role = $this->roleRepository->getById($roleId) ?? throw new LogicException('The assigned Role is missing.');
+
+        return DirectoryUser::fromUserAndRole($user, $role);
     }
 }

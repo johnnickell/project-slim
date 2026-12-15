@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Api\V1\User;
 
-use App\Adapter\Http\Account\AccountActionSecurity;
 use App\Adapter\Http\Attribute\OpenApiOperation;
 use App\Adapter\Http\Attribute\RequiresPermission;
 use App\Adapter\Http\Catalog\CatalogInput;
 use App\Adapter\Http\Responder\Api\V1\UserDirectoryResponder;
-use App\Application\Account\CatalogReads;
 use App\Application\Account\DirectoryUser;
 use App\Domain\Account\User\Query\ListDirectoryUsers;
+use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Repository\ResultSet;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -25,7 +24,7 @@ final readonly class ListUsersAction
     /**
      * Constructs ListUsersAction
      */
-    public function __construct(private CatalogReads $catalogReads, private UserDirectoryResponder $responder)
+    public function __construct(private QueryBus $queryBus, private UserDirectoryResponder $responder)
     {
     }
 
@@ -48,8 +47,7 @@ final readonly class ListUsersAction
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         /** @var ResultSet<DirectoryUser> $page */
-        $page = $this->catalogReads->read(
-            AccountActionSecurity::principal($request),
+        $page = $this->queryBus->fetch(
             new ListDirectoryUsers(CatalogInput::pagination($request, users: true))
         );
 

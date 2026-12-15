@@ -10,7 +10,6 @@ use App\Adapter\Http\Api\V1\Role\ListRolesAction;
 use App\Adapter\Http\Responder\Api\V1\AccountResponder;
 use App\Adapter\Http\Responder\Api\V1\CatalogResponder;
 use App\Adapter\Persistence\Account\PostgresCatalogReads;
-use App\Application\Account\CatalogReads;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\GetPermissionById;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\ListPermissions;
@@ -23,8 +22,6 @@ use Fight\Common\Application\Service\Container;
 return static function (Container $container): void {
     $container->set(PostgresCatalogReads::class, static fn (Container $container): PostgresCatalogReads =>
         new PostgresCatalogReads($container->get(Connection::class)));
-    $container->set(CatalogReads::class, static fn (Container $container): CatalogReads =>
-        new CatalogReads($container->get(QueryBus::class)));
     $container->set(CatalogResponder::class, static fn (Container $container): CatalogResponder =>
         new CatalogResponder($container->get(AccountResponder::class)));
 
@@ -42,7 +39,7 @@ return static function (Container $container): void {
         ListPermissionsAction::class, GetPermissionAction::class] as $action
     ) {
         $container->set($action, static fn (Container $container): object => new $action(
-            $container->get(CatalogReads::class),
+            $container->get(QueryBus::class),
             $container->get(CatalogResponder::class)
         ));
     }

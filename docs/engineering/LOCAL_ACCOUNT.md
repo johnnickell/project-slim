@@ -156,15 +156,14 @@ Own sessions: matched Action's declared permission + live PostgreSQL principal s
     -> AccessControl checks target usability, ownership and current-session exclusion -> commit -> safe response
 Catalog reads (arrows show request order):
   1. AccountActionSecurity -> resolve live PostgreSQL principal and check the matched Action's grants
-  2. Catalog Action -> validate bounded input and pass the query and admitted principal to CatalogReads
-  3. CatalogReads -> enforce the query's grant(s), then dispatch through the private in-process QueryBus
-  4. QueryBus dispatches to the registered catalog handler:
+  2. Catalog Action -> validate bounded input -> dispatch directly through the private in-process QueryBus
+  3. QueryBus dispatches to the registered catalog handler:
      Roles/Permissions -> PostgresCatalogReads -> PostgreSQL -> safe Views -> CatalogResponder -> no-store JSON
-     Users -> ListDirectoryUsersHandler / GetDirectoryUserHandler (Application)
-       -> UserDirectory read interface -> PostgresUserDirectory (Adapter) -> PostgreSQL
-       -> DirectoryUser views -> UserDirectoryResponder -> no-store JSON
+     Users -> read-only PostgreSQL snapshot -> ListDirectoryUsersHandler / GetDirectoryUserHandler (Application)
+       -> AccessControl UserRepository and RoleRepository -> shared PostgreSQL connection
+       -> DirectoryUser views -> close snapshot -> UserDirectoryResponder -> no-store JSON
      An absent User detail becomes not found in the Application handler.
-  Denial at either grant check stops before dispatching the catalog query.
+  Denial at admission stops before input mapping and dispatch.
 ```
 
 Arrows show runtime order. [Account preparation](../../scripts/prepare-account.php) uses
@@ -181,8 +180,7 @@ This view also describes the [invitation CLI](../../scripts/invite-first-admin.p
 [recovery storage](../../src/Adapter/Persistence/Account/PostgresPasswordResetGrants.php),
 [live principal reader](../../src/Adapter/Persistence/Account/CurrentAccountPrincipal.php),
 [protected Action admission](../../src/Adapter/Http/Account/AccountActionSecurity.php),
-[shared-bus session registration](../../config/application/account-owned-sessions.php),
-and the [catalog use case](../../src/Application/Account/CatalogReads.php). The shared bus has separate
+and [shared-bus session registration](../../config/application/account-owned-sessions.php). The shared bus has separate
 [Roles and Permissions](../../config/application/account-catalog.php) and
 [Users directory](../../config/application/account-users.php) registrations. The Users branch uses Slim's
 Domain queries [`ListDirectoryUsers`](../../src/Domain/Account/User/Query/ListDirectoryUsers.php) and
@@ -190,11 +188,12 @@ Domain queries [`ListDirectoryUsers`](../../src/Domain/Account/User/Query/ListDi
 The existing QueryBus indirectly dispatches them to Application's
 [`ListDirectoryUsersHandler`](../../src/Application/Account/User/QueryHandler/ListDirectoryUsersHandler.php) and
 [`GetDirectoryUserHandler`](../../src/Application/Account/User/QueryHandler/GetDirectoryUserHandler.php), not to
-handlers for AccessControl's User identity queries. Static dependencies point inward: the handlers depend on
-Domain messages and Application's [`UserDirectory`](../../src/Application/Account/User/UserDirectory.php) interface,
-not on the [PostgreSQL adapter](../../src/Adapter/Persistence/Account/PostgresUserDirectory.php) that implements it.
-The adapter maps safe rows to Application's [`DirectoryUser`](../../src/Application/Account/DirectoryUser.php) view
-and reads the ordered page and total in one statement. The
+handlers for AccessControl's User identity queries. Static dependencies point inward: the handlers use only
+Domain messages and the installed AccessControl `UserRepository` and `RoleRepository` contracts, not PostgreSQL
+classes. [PostgresUsers](../../src/Adapter/Persistence/Account/PostgresUsers.php) hydrates Users and reads the ordered
+page and total in one statement. The [directory query filter](../../src/Adapter/Persistence/Account/PostgresDirectorySnapshot.php)
+uses a read-only, repeatable-read transaction on the same connection as both repositories, so the Role labels match
+the User snapshot. Application maps the entities to safe [`DirectoryUser`](../../src/Application/Account/DirectoryUser.php) views. The
 [Users responder](../../src/Adapter/Http/Responder/Api/V1/UserDirectoryResponder.php) presents the results.
 This is a source trace, not an observation of live HTTPS ingress or browser behavior.
 
@@ -272,10 +271,9 @@ token cannot read the principal because `/me` checks live authority.
 ## Catalog reads
 
 The [Slim routes](../../config/routes/03-catalog.php) and [protected Action admission](../../src/Adapter/Http/Account/AccountActionSecurity.php)
-check the live Bearer and every declared grant before validating list options or path IDs. The Action passes the server-resolved
-principal, not an identity or grants supplied in the input, to [CatalogReads](../../src/Application/Account/CatalogReads.php).
-That use case checks the exact query's grants again before dispatch. Other trusted in-process entries must resolve current
-actor authority and use this boundary; the raw QueryBus is storage dispatch infrastructure, not an authenticated API.
+check the live Bearer and every grant declared on the matched Action before validating list options or path IDs.
+The Action sends the validated query directly to the existing QueryBus. The raw bus is trusted in-process infrastructure,
+not an authenticated API; any other entry must establish its own authoritative admission before dispatch.
 Neither a role label nor a refresh cookie admits the request. On a prepared HTTPS origin, missing or stale authority returns a generic `401` with
 `WWW-Authenticate: Bearer`. A live caller missing a required grant gets a generic `403`. Neither denial includes
 records or tells the caller whether a target exists. Responses are no-store JSend JSON, with the same safe error

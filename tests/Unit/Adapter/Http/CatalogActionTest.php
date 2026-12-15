@@ -16,8 +16,6 @@ use App\Adapter\Http\Attribute\OpenApiResponse;
 use App\Adapter\Http\Responder\Api\V1\AccountResponder;
 use App\Adapter\Http\Responder\Api\V1\CatalogResponder;
 use App\Adapter\Http\Responder\Api\V1\UserDirectoryResponder;
-use App\Application\Account\AccountPrincipal;
-use App\Application\Account\CatalogReads;
 use App\Application\Account\DirectoryUser;
 use App\Application\Account\GetRoleMembership;
 use App\Application\Account\RoleMembership;
@@ -30,7 +28,6 @@ use Fight\AccessControl\Domain\AccessControl\Permission\PermissionTier;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\GetPermissionById;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\ListPermissions;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\PermissionView;
-use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\ListRoles;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
@@ -67,15 +64,13 @@ final class CatalogActionTest extends TestCase
     /**
      * Maps admitted inputs to the intended query and explicit no-store representation
      *
-     * @param list<string>         $grants
-     * @param array<string, mixed> $data
+     * @phpstan-param array<string, mixed> $data
      */
     #[DataProvider('catalogResponses')]
     public function testCatalogResponse(
         string $route,
         string $path,
         string $action,
-        array $grants,
         Query $expectedQuery,
         mixed $result,
         array $data
@@ -85,11 +80,10 @@ final class CatalogActionTest extends TestCase
         $isDirectory = $action === GetUserAction::class || $action === ListUsersAction::class;
         $accountResponder = new AccountResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()));
         $responder = $isDirectory ? new UserDirectoryResponder($accountResponder) : self::responder();
-        $entry = new $action(new CatalogReads($bus), $responder);
+        $entry = new $action($bus, $responder);
         $app = AppFactory::create(new ResponseFactory());
         $app->get($route, $entry->handle(...));
-        $response = $app->handle(new ServerRequestFactory()->createServerRequest('GET', $path)
-            ->withAttribute(AccountPrincipal::class, self::actor($grants)));
+        $response = $app->handle(new ServerRequestFactory()->createServerRequest('GET', $path));
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
@@ -104,9 +98,9 @@ final class CatalogActionTest extends TestCase
     }
 
     /**
-     * Supplies each distinct catalog interaction and its grant, query and wire data
+     * Supplies each distinct catalog interaction and its query and wire data
      *
-     * @return iterable<string, array{string, string, class-string, list<string>, Query, mixed, array<string, mixed>}>
+     * @return iterable<string, array{string, string, class-string, Query, mixed, array<string, mixed>}>
      */
     public static function catalogResponses(): iterable
     {
@@ -120,21 +114,21 @@ final class CatalogActionTest extends TestCase
         $page = ['page' => 2, 'per_page' => 1, 'total_pages' => 4, 'total_records' => 4];
 
         yield 'roles page' => [
-            '/roles', '/roles?page=2&per_page=1&sort=ID&order=desc', ListRolesAction::class, ['READ_ROLES'],
+            '/roles', '/roles?page=2&per_page=1&sort=ID&order=desc', ListRolesAction::class,
             new ListRoles(Pagination::strict(2, 1, ['ID' => 'DESC'])), ResultSet::strict(2, 1, 4, ArrayList::of()->replace([$role])),
             $page + ['records' => [$roleData]]
         ];
         yield 'permissions page' => [
-            '/permissions', '/permissions?page=2&per_page=1', ListPermissionsAction::class, ['READ_PERMISSIONS'],
+            '/permissions', '/permissions?page=2&per_page=1', ListPermissionsAction::class,
             new ListPermissions(Pagination::strict(2, 1, ['Name' => 'ASC'])), ResultSet::strict(2, 1, 4, ArrayList::of()->replace([$permission])),
             $page + ['records' => [$permissionData]]
         ];
         yield 'role without membership' => [
-            '/roles/{roleId}', '/roles/'.self::ROLE, GetRoleAction::class, ['READ_ROLES'],
+            '/roles/{roleId}', '/roles/'.self::ROLE, GetRoleAction::class,
             new GetRoleById($roleId), $role, $roleData
         ];
         yield 'permission detail' => [
-            '/permissions/{permissionId}', '/permissions/'.self::PERMISSION, GetPermissionAction::class, ['READ_PERMISSIONS'],
+            '/permissions/{permissionId}', '/permissions/'.self::PERMISSION, GetPermissionAction::class,
             new GetPermissionById($permissionId), $permission, $permissionData
         ];
         $userId = UserId::fromString(self::ACTOR);
@@ -157,17 +151,17 @@ final class CatalogActionTest extends TestCase
             'updated_at' => '2025-06-07T08:09:10+00:00'
         ];
         yield 'users page' => [
-            '/users', '/users?page=2&per_page=1', ListUsersAction::class, ['READ_USERS'],
+            '/users', '/users?page=2&per_page=1', ListUsersAction::class,
             new ListDirectoryUsers(Pagination::strict(2, 1, ['Created' => 'ASC'])),
             ResultSet::strict(2, 1, 4, ArrayList::of()->replace([$user])),
             $page + ['records' => [$userData]]
         ];
         yield 'user detail' => [
-            '/users/{userId}', '/users/'.self::ACTOR, GetUserAction::class, ['READ_USERS'],
+            '/users/{userId}', '/users/'.self::ACTOR, GetUserAction::class,
             new GetDirectoryUser($userId), $user, $userData
         ];
         yield 'role membership' => [
-            '/roles/{roleId}/permissions', '/roles/'.self::ROLE.'/permissions', GetRoleMembershipAction::class, ['READ_ROLES', 'READ_PERMISSIONS'],
+            '/roles/{roleId}/permissions', '/roles/'.self::ROLE.'/permissions', GetRoleMembershipAction::class,
             new GetRoleMembership($roleId), new RoleMembership($roleId, $revision, [$permission]),
             ['role_id' => self::ROLE, 'revision' => self::REVISION, 'permissions' => [$permissionData]]
         ];
@@ -211,23 +205,10 @@ final class CatalogActionTest extends TestCase
         $bus = $this->createMock(QueryBus::class);
         $bus->expects(self::never())->method('fetch');
         $app = AppFactory::create(new ResponseFactory());
-        $app->get('/roles/{roleId}', new GetRoleAction(new CatalogReads($bus), self::responder())->handle(...));
+        $app->get('/roles/{roleId}', new GetRoleAction($bus, self::responder())->handle(...));
         $this->expectException(SafeHttpFailure::class);
 
-        $app->handle(new ServerRequestFactory()->createServerRequest('GET', '/roles/not-an-id')
-            ->withAttribute(AccountPrincipal::class, self::actor(['READ_ROLES'])));
-    }
-
-    /**
-     * Supplies an already-admitted synthetic actor at the Action seam
-     *
-     * @param list<string> $grants
-     */
-    private static function actor(array $grants): AccountPrincipal
-    {
-        return new AccountPrincipal(UserId::fromString(self::ACTOR), RefreshSessionId::fromString(self::ACTOR), [
-            'user_id' => self::ACTOR, 'email' => 'catalog@example.test', 'roles' => [], 'permissions' => $grants
-        ]);
+        $app->handle(new ServerRequestFactory()->createServerRequest('GET', '/roles/not-an-id'));
     }
 
     /**

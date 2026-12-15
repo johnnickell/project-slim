@@ -72,8 +72,7 @@ probe you created and confirm it is absent before running any gate or committing
 `RequiresPermission('READ_ROLES')`. [`AccountActionSecurity::process()`](../../src/Adapter/Http/Account/AccountActionSecurity.php)
 reads the matched Action requirement and admits the authenticated principal before the Action validates the route
 ID through [`CatalogInput::id()`](../../src/Adapter/Http/Catalog/CatalogInput.php). The Action constructs one
-`GetRoleById` query with a typed `RoleId`; [`CatalogReads::read()`](../../src/Application/Account/CatalogReads.php)
-also checks the actor and calls `QueryBus::fetch()` once. [Composition](../../config/application/account-catalog.php)
+`GetRoleById` query with a typed `RoleId` and calls `QueryBus::fetch()` once. [Composition](../../config/application/account-catalog.php)
 routes that query to `PostgresCatalogReads`. [`CatalogResponder::respond()`](../../src/Adapter/Http/Responder/Api/V1/CatalogResponder.php)
 projects the result without reads or policy. Review `testCatalogContract` in
 [`tests/Integration/CatalogReadsTest.php`](../../tests/Integration/CatalogReadsTest.php) for the allowed result,
