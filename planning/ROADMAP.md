@@ -16,7 +16,7 @@ The [current planning handoff](tickets/BOARD.md#current-planning-handoff) owns d
 | Needs Info / Human Action | [TASK-00030 — Make Slim account storage and delivery configurable across environments](tasks/00030-TASK.md) | needs-triage | — |
 | Needs Info / Human Action | [TASK-00033 — Keep Slim startup and account setup on the enrolled checkout origin](tasks/00033-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00061 — Retire the Slim file backlog at hosted activation](tasks/00061-TASK.md) | needs-info | — |
-| Active Work | [TASK-00063 — Restore layer ownership for Users directory queries](tasks/00063-TASK.md) | in-progress | — |
+| Ready Frontier | [TASK-00064 — Let Slim finish beside a missing unrelated Docker bind](tasks/00064-TASK.md) | ready-for-agent | — |
 <!-- planning:execution:end -->
 
 [TASK-00009's canonical gate](tasks/00009-TASK.md#post-merge-reconciliation--pr-20) is integrated through PR #20.
