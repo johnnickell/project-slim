@@ -61,13 +61,26 @@ fetching, policy or transactions. The existing plain root response needs no synt
 
 Use safe Views rather than entities/secrets across presentation boundaries. PHP properties are camelCase; JSON
 and database fields are snake_case. Scope JSend explicitly. Do not map arbitrary lookup failures to 404, infer
-permissions from role names/UI visibility, or make middleware the only authorization boundary. Protected use cases
-must enforce authoritative permission/ownership rules on every entry path. A raw package bus is trusted in-process
-infrastructure, never an authenticated public API.
+permissions from role names/UI visibility, or make middleware the only authorization boundary except for the
+catalog reads below. Otherwise, protected use cases must enforce authoritative permission and ownership rules on
+every entry path. A raw package bus is trusted in-process infrastructure, never an authenticated public API.
 
 Prefer released Common safe HTTP middleware and its public extension points over a duplicate error framework.
 Document intentional wire changes and preserve routing headers. Public errors and diagnostics must not expose raw
 exception messages, request bodies, credentials, tokens, configuration values or stack traces.
+
+### Routed catalog read exception
+
+The exception covers only the [seven existing catalog GET entries](LOCAL_ACCOUNT.md#catalog-reads): list and detail
+for Users, Roles and Permissions, plus Role membership. `AccountActionSecurity` resolves the caller's live authority
+on each request and checks every `RequiresPermission` on the matched Action before letting it dispatch directly
+through the shared `QueryBus`. Role membership requires both `READ_ROLES` and `READ_PERMISSIONS`. These read-only
+handlers do not repeat route admission.
+
+Do not expose these queries through an unadmitted alternative entry or treat direct bus or handler access as
+admission. Writes, other use cases and future transports remain under the ordinary rule: enforce authoritative
+permission and ownership rules on every entry path. Any new entry to these reads must establish its own
+authoritative admission before dispatch.
 
 ## PHP and naming
 

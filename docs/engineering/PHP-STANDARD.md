@@ -115,7 +115,7 @@ explicit private readonly properties), or treat renaming parameters as a separat
 - **Layout and visibility gaps:** The owned `Application/Account` directory mixes catalog and bootstrap
   responsibilities; `AccountPrincipal` exposes public
   promoted fields consumed by account authorization and response code. Plan moves and visibility changes with
-  callers, autoloading and public use checked first. There is no owned `src/Domain/` to assess for aggregate layout.
+  callers, autoloading and public use checked first. Slim has Domain queries but no owned aggregate to assess.
   Do not add a forwarding layer or invent a Slim aggregate to satisfy the layout.
 - **Coverage review:** For the [Home Action](../../src/Adapter/Http/Action/Web/HomeAction.php) and
   [Home Responder](../../src/Adapter/Http/Responder/Web/HomeResponder.php), compare the `summary.json` result with
