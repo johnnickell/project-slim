@@ -121,11 +121,11 @@ def container_inventory(root):
     # Retry only after a fresh list proves that exact race; an unchanged failing
     # inventory remains an error, never evidence of absence.
     for attempt in range(3):
-        ids = text(['docker', 'ps', '-aq'], root).splitlines()
+        ids = text(['docker', 'ps', '-aq', '--no-trunc'], root).splitlines()
         try:
-            return query(['docker', 'inspect', *ids], root) if ids else []
+            return query(['docker', 'container', 'inspect', *ids], root) if ids else []
         except Hold:
-            current = text(['docker', 'ps', '-aq'], root).splitlines()
+            current = text(['docker', 'ps', '-aq', '--no-trunc'], root).splitlines()
             require(set(ids) != set(current), 'Docker container inventory unavailable')
     raise Hold('Docker container inventory changed repeatedly; retry after concurrent jobs finish')
 
@@ -141,10 +141,15 @@ def guard(root, checkout, project):
         require(all(Path(m['Source']).resolve() == checkout for m in container['Mounts']
                     if m['Type'] == 'bind' and m['Destination'] == '/app'), 'Project container mounts another checkout')
         owned.add(container['Id'])
+    qualified = {'containers': owned, 'volumes': {}, 'networks': {}}
     for kind in ('volumes', 'networks'):
         for resource in native_ids(root, kind, project):
             value = query(['docker', kind[:-1], 'inspect', resource], root)[0]
-            require((value.get('Labels') or {}).get('io.fight.checkout') == str(checkout),
+            labels = value.get('Labels') or {}
+            identity = value['Name'] if kind == 'volumes' else value['Id']
+            require(labels.get('com.docker.compose.project') == project and
+                    labels.get('io.fight.checkout') == str(checkout) and
+                    (identity == resource if kind == 'volumes' else identity.startswith(resource)),
                     'Unknown/foreign project ' + kind + '; retain it')
             if kind == 'volumes':
                 require(not any(c['Id'] not in owned and any(m.get('Name') == value['Name']
@@ -153,6 +158,8 @@ def guard(root, checkout, project):
                 require(not any(c['Id'] not in owned and any(n.get('NetworkID') == value['Id']
                         for n in c['NetworkSettings']['Networks'].values()) for c in containers),
                         'Network has a foreign/stopped consumer')
+            qualified[kind][resource] = identity
+    return qualified
 
 
 def image_tags(root, project):
@@ -195,30 +202,28 @@ def down(root, selector=None):
                '--env-file', '/dev/null', '--file', str(cleanup), 'down', '--remove-orphans']
     if isolated:
         command.append('--volumes')
+    guard(safe, checkout, project)
     runtime_state()
     run(command, safe, env=environment())
     # Native Compose omits labeled plain `docker run` jobs such as docs previews.
-    # Requalify ownership before retiring the exact remaining project containers.
-    runtime_state()
-    guard(safe, checkout, project)
-    remaining = native_ids(safe, 'containers', project)
-    if remaining:
+    # Use only the full IDs from the ownership check; observe again after stop.
+    for action in ('stop', 'rm'):
         runtime_state()
-        run(['docker', 'container', 'stop', *remaining], safe)
+        remaining = sorted(guard(safe, checkout, project)['containers'])
+        if not remaining:
+            break
         runtime_state()
-        guard(safe, checkout, project)
-        remaining = native_ids(safe, 'containers', project)
-        if remaining:
-            runtime_state()
-            run(['docker', 'container', 'rm', *remaining], safe)
+        run(['docker', 'container', action, *remaining], safe)
     # Empty models cannot enumerate declared volumes/networks: retire remaining exact native objects.
     for kind in ('networks', 'volumes'):
         if kind == 'volumes' and not isolated:
             continue
         for resource in native_ids(safe, kind, project):
-            guard(safe, checkout, project)
+            qualified = guard(safe, checkout, project)[kind]
+            require(resource in qualified, 'Project ' + kind + ' changed before removal; remaining resources retained')
+            exact = qualified[resource]
             runtime_state()
-            run(['docker', kind[:-1], 'rm', resource], safe)
+            run(['docker', kind[:-1], 'rm', exact], safe)
     for kind in ('containers', 'networks', 'volumes'):
         if kind != 'volumes' or isolated:
             require(not native_ids(safe, kind, project), 'Remaining project resources: ' + kind)
