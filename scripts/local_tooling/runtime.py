@@ -186,7 +186,6 @@ def down(root, selector=None):
             locator(safe, checkout, project, state) == located and
             (directory_identity(state) if path_stat(state) is not None else None) == original,
             'Runtime locator or directory identity changed before teardown; resources retained')
-    # A source-free model uses native project labels for orphan discovery. No secrets or live source needed.
     pin(safe, checkout, project, state, entry)
     pinned = directory_identity(state)
 
@@ -196,17 +195,8 @@ def down(root, selector=None):
                 locator(safe, checkout, project, state) == entry,
                 'Runtime locator or directory identity changed during teardown; remaining resources retained')
 
-    cleanup = state / 'down.json'
-    write_private(cleanup, json.dumps({'services': {}, 'name': project}) + '\n', staging_dir=state.parent)
-    command = ['docker', 'compose', '--project-directory', str(state), '--project-name', project,
-               '--env-file', '/dev/null', '--file', str(cleanup), 'down', '--remove-orphans']
-    if isolated:
-        command.append('--volumes')
-    guard(safe, checkout, project)
-    runtime_state()
-    run(command, safe, env=environment())
-    # Native Compose omits labeled plain `docker run` jobs such as docs previews.
-    # Use only the full IDs from the ownership check; observe again after stop.
+    # Use only the full IDs from the ownership check, including plain-run previews.
+    # Observe again after stop instead of letting Compose select by project name.
     for action in ('stop', 'rm'):
         runtime_state()
         remaining = sorted(guard(safe, checkout, project)['containers'])
@@ -214,7 +204,6 @@ def down(root, selector=None):
             break
         runtime_state()
         run(['docker', 'container', action, *remaining], safe)
-    # Empty models cannot enumerate declared volumes/networks: retire remaining exact native objects.
     for kind in ('networks', 'volumes'):
         if kind == 'volumes' and not isolated:
             continue
