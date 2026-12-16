@@ -24,11 +24,12 @@ Requirements are not executable work; see the [requirement index](README.md). [M
 <!-- planning:next:start -->
 | Route | TASK | Status | Unfinished blockers |
 | --- | --- | --- | --- |
+| Needs Info / Human Action | [TASK-00066 — Adopt shared PHP tools and verified Docker retirement in Slim](../tasks/00066-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00013 — Prepare Fight Common 2.0 Migration](../tasks/00013-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00030 — Make Slim account storage and delivery configurable across environments](../tasks/00030-TASK.md) | needs-triage | — |
 | Needs Info / Human Action | [TASK-00033 — Keep Slim startup and account setup on the enrolled checkout origin](../tasks/00033-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00061 — Retire the Slim file backlog at hosted activation](../tasks/00061-TASK.md) | needs-info | — |
-| Ready Frontier | [TASK-00064 — Let Slim finish beside a missing unrelated Docker bind](../tasks/00064-TASK.md) | ready-for-agent | — |
+| Ready Frontier | [TASK-00025 — Invite users and recover pending invitations](../tasks/00025-TASK.md) | ready-for-agent | — |
 <!-- planning:next:end -->
 
 ## Now
@@ -141,7 +142,6 @@ Completed edges remain history, not blockers. Readiness never grants execution a
 <!-- planning:ready:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [TASK-00064 — Let Slim finish beside a missing unrelated Docker bind](../tasks/00064-TASK.md) | Standalone bug | ready-for-agent | — | — | live |
 | — | [TASK-00025 — Invite users and recover pending invitations](../tasks/00025-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | — | live |
 | — | [TASK-00026 — Enable, disable, and restore users](../tasks/00026-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | — | live |
 | — | [TASK-00027 — Assign and remove user roles](../tasks/00027-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md), [TASK-00022](../tasks/00022-TASK.md) | — | live |
@@ -190,6 +190,7 @@ TASK-00013 still needs the Common 2.0 contract, deprecation-removal inventory an
 <!-- planning:info:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
+| 1 | [TASK-00066 — Adopt shared PHP tools and verified Docker retirement in Slim](../tasks/00066-TASK.md) | Standalone chore | needs-info | — | — | live |
 | — | [TASK-00013 — Prepare Fight Common 2.0 Migration](../tasks/00013-TASK.md) | [TICKET-00014](00014-TICKET.md) | needs-info | — | — | live |
 | — | [TASK-00030 — Make Slim account storage and delivery configurable across environments](../tasks/00030-TASK.md) | Standalone chore | needs-triage | — | — | live |
 | — | [TASK-00033 — Keep Slim startup and account setup on the enrolled checkout origin](../tasks/00033-TASK.md) | Standalone bug | needs-info | — | — | live |
@@ -211,6 +212,7 @@ preserved as historical narrative, not a second status authority.
 | 1 | [TASK-00032 — Keep Slim account navigation in one React document](../tasks/00032-TASK.md) | Standalone bug | done | [TASK-00019](../tasks/00019-TASK.md) | — | live |
 | 1 | [TASK-00048 — Align Slim messaging and dependency rules with the PHP standard](../tasks/00048-TASK.md) | Standalone chore | done | — | — | live |
 | 1 | [TASK-00058 — Pilot isolated Slim checkouts outside the shared web mount](../tasks/00058-TASK.md) | Standalone chore | done | — | — | live |
+| 1 | [TASK-00064 — Let Slim finish beside a missing unrelated Docker bind](../tasks/00064-TASK.md) | Standalone bug | wontfix | — | — | live |
 | 2 | [TASK-00002 — Generate Planning Views Safely](../tasks/00002-TASK.md) | [TICKET-00007](00007-TICKET.md) | done | [TASK-00001](../tasks/00001-TASK.md) | — | live |
 | 2 | [TASK-00049 — Align Slim's HTTP Action and Responder layout](../tasks/00049-TASK.md) | Standalone chore | done | [TASK-00032](../tasks/00032-TASK.md), [TASK-00050](../tasks/00050-TASK.md) | — | live |
 | 2 | [TASK-00050 — Use the shared CommandBus for Role writes](../tasks/00050-TASK.md) | Standalone chore | done | [TASK-00023](../tasks/00023-TASK.md) | — | live |

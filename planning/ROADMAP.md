@@ -12,11 +12,12 @@ The [current planning handoff](tickets/BOARD.md#current-planning-handoff) owns d
 <!-- planning:execution:start -->
 | Route | TASK | Status | Unfinished blockers |
 | --- | --- | --- | --- |
+| Needs Info / Human Action | [TASK-00066 — Adopt shared PHP tools and verified Docker retirement in Slim](tasks/00066-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00013 — Prepare Fight Common 2.0 Migration](tasks/00013-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00030 — Make Slim account storage and delivery configurable across environments](tasks/00030-TASK.md) | needs-triage | — |
 | Needs Info / Human Action | [TASK-00033 — Keep Slim startup and account setup on the enrolled checkout origin](tasks/00033-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00061 — Retire the Slim file backlog at hosted activation](tasks/00061-TASK.md) | needs-info | — |
-| Ready Frontier | [TASK-00064 — Let Slim finish beside a missing unrelated Docker bind](tasks/00064-TASK.md) | ready-for-agent | — |
+| Ready Frontier | [TASK-00025 — Invite users and recover pending invitations](tasks/00025-TASK.md) | ready-for-agent | — |
 <!-- planning:execution:end -->
 
 [TASK-00009's canonical gate](tasks/00009-TASK.md#post-merge-reconciliation--pr-20) is integrated through PR #20.
