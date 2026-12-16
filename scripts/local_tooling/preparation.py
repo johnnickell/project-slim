@@ -83,7 +83,7 @@ def pin(safe, checkout, project, state, entry):
     if checkout != safe:
         data.update(main=str(safe), runtime=str(state), identity=directory_identity(state))
     if current != entry or json.loads((state / 'locator.json').read_text()) != data:
-        write_private(state / 'locator.json', json.dumps(data) + '\n')
+        write_private(state / 'locator.json', json.dumps(data) + '\n', staging_dir=state.parent)
 
 
 def resolve(root, selector=None, removed=False):

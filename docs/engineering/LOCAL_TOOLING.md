@@ -175,7 +175,8 @@ visibility. A missing stopped bind can pass only if its path and visible ancesto
 prove it is separate from both source and runtime. Denied traversal is not absence. A running container can still
 use the old mounted object after its host path disappears; without proof of that live object's identity, finish
 holds source without stopping the peer. Host readers, writers, working directories and filesystem protections
-still hold removal. Finish rechecks effective
+still hold removal. Finish checks host and Docker consumers again after the final live publication check, then
+rechecks source and runtime identity. These observations do not lock out new readers. Finish rechecks effective
 pre/post-remove hooks in both canonical and target contexts. Only absent hooks or the exact repository hook
 in `.config/wt.toml` are admitted; unknown/user/changed hooks retain source without suppressing Docker down.
 Native per-invocation consent never persists trust or skips a hook. A canonical checkout missing the supported
@@ -188,8 +189,15 @@ Finish uses Worktrunk's ordinary clean-source and non-force branch checks. If Wo
 unmerged local ref, record that outcome; do not force it. The remote PR branch survives.
 Verify source, registration, local ref, runtime and generated config absence separately.
 After an interruption or a source hold, run the same `finish` command from the canonical checkout with the
-original absolute path, outcome file, full published OID and PR URL. First check the exact Git registration/ref,
-runtime locator and scoped Docker inventory; a missing checkout or an exit code does not prove retirement.
+original absolute path, outcome file, full published OID and PR URL. First confirm the interrupted operation
+has stopped and check the exact Git registration/ref, runtime locator and scoped Docker inventory. A missing
+checkout or an exit code does not prove retirement. Private configuration writes stage a new file beside the
+runtime directory before renaming it into place. A retry does not reuse or delete an abandoned draft. If a writer
+still holds the directory lock, leave it alone and wait for the owning operation to settle before retrying.
+Older fixed `*.tmp` files inside the runtime directory can hold recovery. With a valid locator, Docker teardown
+can still proceed, but finish retains source and generated configuration. Keep unknown files in place. Only after
+you verify a particular file belongs to the interrupted operation and its writer is gone, record its path and
+identity, move it to private evidence outside the disposable paths, and retry with the same checkout and outcome.
 If source is already gone, Docker cleanup still needs the original locator to identify surviving project resources.
 Without that proof, leave them in place and record the hold. Keep the locator and outcome outside disposable source
 until finish verifies absence. Repeating after successful retirement uses the original path, never a surviving ref.

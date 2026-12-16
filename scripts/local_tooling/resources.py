@@ -1,7 +1,10 @@
 """Small native-command helpers; Compose owns resource identity, not a second ledger."""
+import fcntl
 import json
 import os
+from pathlib import Path
 import subprocess
+from tempfile import NamedTemporaryFile
 
 
 class Hold(Exception):
@@ -31,15 +34,22 @@ def query(argv, cwd, env=None):
     return json.loads(run(argv, cwd, capture=True, env=env))
 
 
-def write_private(path, content):
-    require(not path.is_symlink(), 'Refusing aliased runtime configuration: ' + str(path))
+def write_private(path, content, *, staging_dir=None):
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    temporary = path.with_suffix(path.suffix + '.tmp')
-    # Exclusive creation refuses an unexpected concurrent writer/alias.
-    with temporary.open('x') as stream:
-        os.chmod(temporary, 0o600)
-        stream.write(content)
-    temporary.replace(path)
+    directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        try:
+            fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise Hold('Another private configuration write owns: ' + str(path.parent)) from error
+        require(not path.is_symlink(), 'Refusing aliased runtime configuration: ' + str(path))
+        # A killed writer must leave neither a blocking filename nor residue inside disposable runtime state.
+        with NamedTemporaryFile(mode='w', dir=staging_dir or path.parent,
+                                prefix='.' + path.parent.name + '-' + path.name + '-', delete=False) as stream:
+            stream.write(content)
+        Path(stream.name).replace(path)
+    finally:
+        os.close(directory)
 
 
 def registrations(root):

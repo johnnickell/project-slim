@@ -111,7 +111,7 @@ def compose(root, selector=None, main=False):
     if outputs != checkout:
         for relative in ('var', 'public/build'):
             directory(outputs / relative).mkdir(parents=True, exist_ok=True, mode=0o700)
-    write_private(state / 'override.yaml', '\n'.join(override) + '\n')
+    write_private(state / 'override.yaml', '\n'.join(override) + '\n', staging_dir=state.parent)
     args += ['--file', str(state / 'override.yaml')]
     return args, env, (safe, checkout, project, entry, isolated)
 
@@ -190,7 +190,7 @@ def down(root, selector=None):
                 'Runtime locator or directory identity changed during teardown; remaining resources retained')
 
     cleanup = state / 'down.json'
-    write_private(cleanup, json.dumps({'services': {}, 'name': project}) + '\n')
+    write_private(cleanup, json.dumps({'services': {}, 'name': project}) + '\n', staging_dir=state.parent)
     command = ['docker', 'compose', '--project-directory', str(state), '--project-name', project,
                '--env-file', '/dev/null', '--file', str(cleanup), 'down', '--remove-orphans']
     if isolated:

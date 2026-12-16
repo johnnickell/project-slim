@@ -116,6 +116,9 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
                 locator(safe, checkout, project, state) == located and
                 directory_ids(paths) == pinned,
                 'Runtime locator or directory identity changed; configuration retained')
+        for name in ('locator.json.tmp', 'override.yaml.tmp', 'down.json.tmp'):
+            residue = state / name
+            require(path_stat(residue) is None, 'Unqualified legacy write residue retained: ' + str(residue))
 
     def consumers(include_source):
         current = ([checkout] if include_source else []) + list(pinned)
@@ -148,10 +151,8 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
         # Runtime-free inspection never creates or disposes application state.
         teardown()
         runtime_state()
-        consumers(False)
-        if pinned:
-            check_mounts(list(pinned), safe)
         runtime_absent()
+        consumers(False)
         runtime_state()
         postconditions()
         # Keep the locator available until other generated paths are retired.
@@ -218,8 +219,7 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
     if delivery:
         delivery(safe, checkout, ref, paths)
     runtime_absent()
-    if present or pinned:
-        check_mounts(([checkout] if present else []) + list(pinned), safe)
+    consumers(present)
     source_state()
     runtime_state()
     target = str(checkout) if present else branch
