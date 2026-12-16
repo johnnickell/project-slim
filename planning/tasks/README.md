@@ -18,7 +18,8 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | 1 | [TASK-00032 — Keep Slim account navigation in one React document](00032-TASK.md) | Standalone bug | done | [TASK-00019](00019-TASK.md) | — | live |
 | 1 | [TASK-00048 — Align Slim messaging and dependency rules with the PHP standard](00048-TASK.md) | Standalone chore | done | — | — | live |
 | 1 | [TASK-00058 — Pilot isolated Slim checkouts outside the shared web mount](00058-TASK.md) | Standalone chore | done | — | — | live |
-| 1 | [TASK-00064 — Let Slim finish beside a missing unrelated Docker bind](00064-TASK.md) | Standalone bug | ready-for-agent | — | — | live |
+| 1 | [TASK-00064 — Let Slim finish beside a missing unrelated Docker bind](00064-TASK.md) | Standalone bug | wontfix | — | — | live |
+| 1 | [TASK-00066 — Adopt shared PHP tools and verified Docker retirement in Slim](00066-TASK.md) | Standalone chore | needs-info | — | — | live |
 | 2 | [TASK-00002 — Generate Planning Views Safely](00002-TASK.md) | [TICKET-00007](../tickets/00007-TICKET.md) | done | [TASK-00001](00001-TASK.md) | — | live |
 | 2 | [TASK-00049 — Align Slim's HTTP Action and Responder layout](00049-TASK.md) | Standalone chore | done | [TASK-00032](00032-TASK.md), [TASK-00050](00050-TASK.md) | — | live |
 | 2 | [TASK-00050 — Use the shared CommandBus for Role writes](00050-TASK.md) | Standalone chore | done | [TASK-00023](00023-TASK.md) | — | live |
