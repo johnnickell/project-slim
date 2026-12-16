@@ -4,7 +4,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
-from .preparation import directory_identity, locations, locator, resolve
+from .preparation import directory_identity, locations, locator, path_stat, resolve
 from .resources import native_ids, query, registrations, require, run, text
 
 
@@ -73,14 +73,24 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
         require(project not in builders and not cache,
                 'Runtime-free fixture has a task builder/cache; use its owning teardown')
 
+    def directory_ids(paths):
+        return {path: directory_identity(path) for path in paths if path_stat(path) is not None}
+
+    original_runtime = directory_ids(paths)
+    original_locator = locator(safe, checkout, project, state)
+    original_source = directory_ids((checkout,))
     teardown()
     require(locations(safe, checkout, project) == (state, cache), 'Runtime layout changed during teardown')
     located = locator(safe, checkout, project, state)
-    pinned = {path: directory_identity(path) for path in paths if path.exists()}
+    pinned = directory_ids(paths)
+    require((original_locator is None or original_locator == located) and
+            all(pinned.get(path) == identity for path, identity in original_runtime.items()),
+            'Runtime locator or directory identity changed during teardown; configuration retained')
+    require(directory_ids((checkout,)) == original_source, 'Source directory identity changed during teardown')
     require(not pinned or located == entry and located is not None,
             'Unlocated or changed generated configuration remains; inspect exact state')
     if entry is None:
-        require(not checkout.exists() and not checkout.is_symlink() and
+        require(path_stat(checkout) is None and
                 str(checkout) not in [value['path'] for value in registrations(safe)],
                 'No locator; original source path/registration must remain absent')
         print(json.dumps({'project': project, 'eligible_closeout': True, 'already_absent': True,
@@ -93,7 +103,7 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
     ref = 'refs/heads/' + branch if branch else None
     require(not delivery or ref is not None, 'Published teardown requires an exact branch locator')
     present = str(checkout) in [value['path'] for value in registrations(safe)]
-    require(present == checkout.exists(), 'Source path/registration mismatch; inspect partial effects')
+    require(present == bool(original_source), 'Source path/registration mismatch; inspect partial effects')
 
     def ref_oid():
         rows = text(['git', 'for-each-ref', '--format=%(refname) %(objectname)', ref], safe).splitlines() if ref else []
@@ -104,7 +114,7 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
     def runtime_state():
         require(locations(safe, checkout, project) == (state, cache) and
                 locator(safe, checkout, project, state) == located and
-                {path: directory_identity(path) for path in paths if path.exists()} == pinned,
+                directory_ids(paths) == pinned,
                 'Runtime locator or directory identity changed; configuration retained')
 
     def consumers(include_source):
@@ -114,10 +124,19 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
             for path in current:
                 check_host(path, safe)
 
+    def runtime_absent():
+        if runtime_free_fixture:
+            teardown()
+            return
+        from .runtime import image_tags
+        for kind in ('containers', 'volumes', 'networks'):
+            require(not native_ids(safe, kind, project), 'Project resources reappeared: ' + kind)
+        require(not image_tags(safe, project), 'Task image tags reappeared')
+
     def complete(branch_outcome='already_absent'):
         def postconditions():
             entries = registrations(safe)
-            require(not checkout.exists() and not checkout.is_symlink() and
+            require(path_stat(checkout) is None and
                     not any(value['path'] == str(checkout) or (branch and value['branch'] == branch)
                             for value in entries),
                     'Worktrunk retained/recreated source or registered owner; inspect actual outcome, never force')
@@ -130,10 +149,11 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
         teardown()
         runtime_state()
         consumers(False)
-        postconditions()
         if pinned:
             check_mounts(list(pinned), safe)
+        runtime_absent()
         runtime_state()
+        postconditions()
         # Keep the locator available until other generated paths are retired.
         for path in reversed(paths):
             if path in pinned:
@@ -155,6 +175,7 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
     def source_state():
         entries = registrations(safe)
         if present:
+            require(directory_ids((checkout,)) == original_source, 'Source directory identity changed before removal')
             current = next((value for value in entries if value['path'] == str(checkout)), None)
             require(current == entry and resolve(safe, str(checkout))[3] == entry,
                     'Source registration changed before removal')
@@ -166,7 +187,7 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
                 require(not text(['git', 'ls-files', '--others', '--ignored', '--exclude-standard'], checkout),
                         'Ignored/private output remains; dispose only known temporary output after consumers end')
         else:
-            require(not checkout.exists() and not checkout.is_symlink() and
+            require(path_stat(checkout) is None and
                     not any(value['path'] == str(checkout) for value in entries),
                     'Absent source path/registration changed before removal')
             require(not any(value['branch'] == branch for value in entries),
@@ -194,14 +215,13 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
     # the native effect, using the same inherited config/environment as removal.
     removal_hooks(safe, checkout if present else safe, runtime_free_fixture=runtime_free_fixture)
     # Runtime/hook inventory is native work too: recheck source ownership last.
-    if runtime_free_fixture:
-        teardown()
     if delivery:
         delivery(safe, checkout, ref, paths)
-    source_state()
-    runtime_state()
+    runtime_absent()
     if present or pinned:
         check_mounts(([checkout] if present else []) + list(pinned), safe)
+    source_state()
+    runtime_state()
     target = str(checkout) if present else branch
     require(target, 'No exact native removal target')
     result = subprocess.run(['wt', 'remove', '--foreground', '--format=json', '--yes', '--', target],

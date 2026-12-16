@@ -4,18 +4,27 @@ import json
 from pathlib import Path
 import stat
 
-from .resources import registrations, require, text, write_private
+from .resources import Hold, registrations, require, text, write_private
 
 
 def identity(safe, checkout):
     return 'fight-wt-' + hashlib.sha256((str(safe) + '\0' + str(checkout)).encode()).hexdigest()[:12]
 
 
+def path_stat(path):
+    try:
+        return path.lstat()
+    except FileNotFoundError:
+        return None
+    except OSError as error:
+        raise Hold('Worktree/runtime path visibility unavailable: ' + str(path)) from error
+
+
 def directory(path):
-    require(path.is_absolute() and path.resolve() == path and not path.is_symlink(),
-            'Aliased worktree/runtime path: ' + str(path))
+    require(path.is_absolute() and path.resolve() == path, 'Aliased worktree/runtime path: ' + str(path))
     for part in (path, *path.parents):
-        require(not part.is_symlink() and (not part.exists() or part.is_dir()),
+        info = path_stat(part)
+        require(info is None or stat.S_ISDIR(info.st_mode),
                 'Aliased or non-directory worktree/runtime path: ' + str(part))
     return path
 
@@ -47,9 +56,10 @@ def directory_identity(path):
 
 def locator(safe, checkout, project, state):
     path = state / 'locator.json'
-    if not path.exists() and not path.is_symlink():
+    info = path_stat(path)
+    if info is None:
         return None
-    require(stat.S_ISREG(path.lstat().st_mode), 'Invalid runtime locator file: ' + str(path))
+    require(stat.S_ISREG(info.st_mode), 'Invalid runtime locator file: ' + str(path))
     data = json.loads(path.read_text())
     require(isinstance(data, dict) and data.get('path') == str(checkout) and data.get('project') == project
             and isinstance(data.get('branch'), str), 'Locator identity mismatch')
@@ -107,7 +117,7 @@ def resolve(root, selector=None, removed=False):
                 and text(['git', 'rev-parse', '--show-toplevel'], checkout) == str(checkout),
                 'Linked checkout belongs to a different Git registration')
         return safe, checkout, project, found[0]
-    require(not checkout.exists(), 'Unregistered source path is occupied; inspect partial effects')
+    require(path_stat(checkout) is None, 'Unregistered source path is occupied; inspect partial effects')
     require(located is not None or checkout.parent == safe / '.runs/worktrees' or external_source(safe, checkout),
             'Retired path requires a locator or an exact reserved source slot')
     return safe, checkout, project, located

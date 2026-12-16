@@ -138,6 +138,41 @@ def file_identity(path):
     return info.st_dev, info.st_ino
 
 
+def bind_path(raw):
+    """Resolve the bind up to the first absent component, retaining traversed identities"""
+    source = Path(raw.anchor)
+    identity = file_identity(source)
+    identities = {identity}
+    remaining = list(reversed(raw.parts[1:]))
+    links = 0
+    try:
+        while remaining:
+            part = remaining.pop()
+            current = source / part
+            try:
+                info = current.lstat()
+            except FileNotFoundError:
+                require(part != '..' and '..' not in remaining,
+                        'Docker bind traversal is uncertain after a missing component: ' + str(raw))
+                return current.joinpath(*reversed(remaining)), None, identities
+            if stat.S_ISLNK(info.st_mode):
+                links += 1
+                require(links <= 40, 'Docker bind symlink traversal is uncertain: ' + str(raw))
+                target = current.readlink()
+                if target.is_absolute():
+                    source = Path(target.anchor)
+                    identity = file_identity(source)
+                    identities.add(identity)
+                remaining.extend(reversed(target.parts[1:] if target.is_absolute() else target.parts))
+            else:
+                source = source.parent if part == '..' else current
+                identity = (info.st_dev, info.st_ino)
+                identities.add(identity)
+    except OSError as error:
+        raise Hold('Docker bind mount identity unavailable: ' + str(raw)) from error
+    return source, identity, identities
+
+
 def check_mounts(paths, safe):
     # Inspect all mounts before any process probe. Exact/child binds hold even
     # when stopped; only an overlapping parent needs a process observation.
@@ -151,13 +186,7 @@ def check_mounts(paths, safe):
             raw = Path(mount['Source'])
             require(raw.is_absolute() and PurePosixPath(mount['Destination']).is_absolute(),
                     'Docker bind mount path visibility unavailable')
-            try:
-                source = raw.resolve(strict=True)
-            except (OSError, RuntimeError) as error:
-                raise Hold('Docker bind mount identity unavailable: ' + str(raw)) from error
-            source_id = file_identity(source)
-            # An outward symlink can leave a candidate only after traversing it.
-            mount_ids = {source_id} | {file_identity(part) for part in set(raw.parents) | set(source.parents)}
+            source, source_id, mount_ids = bind_path(raw)
             for path, candidate_id, parent_ids in candidates:
                 require(candidate_id not in mount_ids and not raw.is_relative_to(path) and not source.is_relative_to(path),
                         'Bind dependency remains for ' + str(path) + ': ' + container['Id'][:12])
@@ -165,6 +194,9 @@ def check_mounts(paths, safe):
                     # A host alias does not prove the relative path inside the container.
                     require(raw == source and source in path.parents, 'Aliased overlapping Docker mount: ' + str(raw))
                     overlaps.append((container, mount, path, source))
+            # A running bind can still expose the old object after host deletion.
+            require(source_id is not None or not container['State']['Running'],
+                    'Live Docker bind identity unavailable for missing source: ' + container['Id'][:12])
     for container, mount, path, source in overlaps:
         parent_mount_unused(container, mount, path, source, safe)
 

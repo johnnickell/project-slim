@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from .preparation import directory, external_source, locations, locator, pin, resolve
+from .preparation import directory, directory_identity, external_source, locations, locator, path_stat, pin, resolve
 from .resources import Hold, native_ids, query, require, run, text, write_private
 
 
@@ -161,8 +161,11 @@ def image_tags(root, project):
 
 
 def down(root, selector=None):
-    safe, checkout, project, entry, isolated = selected(root, selector, main=True, removed=True)
+    selection = selected(root, selector, main=True, removed=True)
+    safe, checkout, project, entry, isolated = selection
     state, _ = locations(safe, checkout, project)
+    original = directory_identity(state) if path_stat(state) is not None else None
+    located = locator(safe, checkout, project, state)
     guard(safe, checkout, project)
     if not any(native_ids(safe, kind, project) for kind in ('containers', 'networks', 'volumes')) and not (isolated and image_tags(safe, project)):
         print('Runtime already absent; shared images and caches retained', flush=True)
@@ -171,21 +174,37 @@ def down(root, selector=None):
     legacy = configuration(safe).get('legacy_down', [])
     if legacy:
         run([*legacy, str(checkout)], safe)
+    require(selected(root, selector, main=True, removed=True) == selection and
+            locations(safe, checkout, project)[0] == state and
+            locator(safe, checkout, project, state) == located and
+            (directory_identity(state) if path_stat(state) is not None else None) == original,
+            'Runtime locator or directory identity changed before teardown; resources retained')
     # A source-free model uses native project labels for orphan discovery. No secrets or live source needed.
     pin(safe, checkout, project, state, entry)
+    pinned = directory_identity(state)
+
+    def runtime_state():
+        require(locations(safe, checkout, project)[0] == state and
+                path_stat(state) is not None and directory_identity(state) == pinned and
+                locator(safe, checkout, project, state) == entry,
+                'Runtime locator or directory identity changed during teardown; remaining resources retained')
+
     cleanup = state / 'down.json'
     write_private(cleanup, json.dumps({'services': {}, 'name': project}) + '\n')
     command = ['docker', 'compose', '--project-directory', str(state), '--project-name', project,
                '--env-file', '/dev/null', '--file', str(cleanup), 'down', '--remove-orphans']
     if isolated:
         command.append('--volumes')
+    runtime_state()
     run(command, safe, env=environment())
     # Native Compose omits labeled plain `docker run` jobs such as docs previews.
     # Requalify ownership before retiring the exact remaining project containers.
+    runtime_state()
     guard(safe, checkout, project)
     remaining = native_ids(safe, 'containers', project)
     if remaining:
         run(['docker', 'container', 'stop', *remaining], safe)
+        runtime_state()
         guard(safe, checkout, project)
         remaining = native_ids(safe, 'containers', project)
         if remaining:
@@ -196,14 +215,17 @@ def down(root, selector=None):
             continue
         for resource in native_ids(safe, kind, project):
             guard(safe, checkout, project)
+            runtime_state()
             run(['docker', kind[:-1], 'rm', resource], safe)
     for kind in ('containers', 'networks', 'volumes'):
         if kind != 'volumes' or isolated:
             require(not native_ids(safe, kind, project), 'Remaining project resources: ' + kind)
     if isolated:
         for tag in sorted(image_tags(root, project)):
+            runtime_state()
             run(['docker', 'image', 'rm', tag], safe)
         require(not image_tags(root, project), 'Remaining task image tags')
+    runtime_state()
     print('Runtime retired; shared images and build caches retained', flush=True)
 
 

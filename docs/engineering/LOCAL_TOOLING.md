@@ -151,9 +151,10 @@ required for this explicitly authorized rollout.
 
 ## Retire Docker before source
 
-The single `bin/runtime finish` command below runs public `bin/down --worktree PATH` first. Repeating it uses
-native Docker inventories; unavailable inventory is an error. Preserve the locator until source retirement.
-Do not delete source with raw Git/rm, force Worktrunk or bypass its hooks.
+The single `bin/runtime finish` command below runs public `bin/down --worktree PATH` first. It checks native
+Docker inventory again before removing source. Unavailable inventory, surviving project resources or changed
+identity hold removal. Preserve the locator until source retirement. Do not delete source with raw Git/rm,
+force Worktrunk or bypass its hooks.
 
 After required independent acceptance, exact publication verification and durable outcome recording, run from
 the canonical safe checkout:
@@ -168,9 +169,13 @@ its pinned sibling or legacy runtime, and any separate legacy `.runs/compose/<pr
 the exact live PR, ref and published OID before source or configuration removal. The guarded remover also
 requires clean tracked/untracked source, no active source consumers and no filesystem protections.
 Ignored files inside the disposable directories include dependency installs and build output. Save any evidence
-needed after retirement outside those directories. Finish inspects mounts first: exact or
-child bind dependencies hold; a covering parent requires positive process visibility. Proven disjoint binds
-need no process probe. Host readers, writers, working directories and filesystem protections still hold removal. It rechecks effective
+needed after retirement outside those directories. Finish inspects all container mounts, including stopped
+containers. Exact, child and aliased bind dependencies hold; a covering parent requires positive process
+visibility. A missing stopped bind can pass only if its path and visible ancestors, including symlink targets,
+prove it is separate from both source and runtime. Denied traversal is not absence. A running container can still
+use the old mounted object after its host path disappears; without proof of that live object's identity, finish
+holds source without stopping the peer. Host readers, writers, working directories and filesystem protections
+still hold removal. Finish rechecks effective
 pre/post-remove hooks in both canonical and target contexts. Only absent hooks or the exact repository hook
 in `.config/wt.toml` are admitted; unknown/user/changed hooks retain source without suppressing Docker down.
 Native per-invocation consent never persists trust or skips a hook. A canonical checkout missing the supported
@@ -182,7 +187,12 @@ does not affect cleanup. A verified merged PR also qualifies.
 Finish uses Worktrunk's ordinary clean-source and non-force branch checks. If Worktrunk retains the exact
 unmerged local ref, record that outcome; do not force it. The remote PR branch survives.
 Verify source, registration, local ref, runtime and generated config absence separately.
-After successful retirement, repeat using the original absolute path; do not redirect through a surviving ref.
+After an interruption or a source hold, run the same `finish` command from the canonical checkout with the
+original absolute path, outcome file, full published OID and PR URL. First check the exact Git registration/ref,
+runtime locator and scoped Docker inventory; a missing checkout or an exit code does not prove retirement.
+If source is already gone, Docker cleanup still needs the original locator to identify surviving project resources.
+Without that proof, leave them in place and record the hold. Keep the locator and outcome outside disposable source
+until finish verifies absence. Repeating after successful retirement uses the original path, never a surviving ref.
 
 ## Preview a run evidence batch
 
