@@ -203,11 +203,13 @@ def down(root, selector=None):
     guard(safe, checkout, project)
     remaining = native_ids(safe, 'containers', project)
     if remaining:
+        runtime_state()
         run(['docker', 'container', 'stop', *remaining], safe)
         runtime_state()
         guard(safe, checkout, project)
         remaining = native_ids(safe, 'containers', project)
         if remaining:
+            runtime_state()
             run(['docker', 'container', 'rm', *remaining], safe)
     # Empty models cannot enumerate declared volumes/networks: retire remaining exact native objects.
     for kind in ('networks', 'volumes'):
