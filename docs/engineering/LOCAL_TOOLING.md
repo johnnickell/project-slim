@@ -82,7 +82,10 @@ Docker's ordinary shared builder retains downloaded layers and build cache acros
 never runs a machine-wide prune, clears a shared builder or force-removes an immutable image ID. Isolated down
 removes only reserved task image tags, project containers, private networks and disposable named volumes.
 Main down preserves named data volumes. Unknown resource labels and foreign consumers, including stopped
-containers, hold the affected teardown instead of being treated as disposable.
+containers, hold the affected teardown instead of being treated as disposable. `Unqualified volume … on project
+container …; retain container and storage` means Docker inspection could not match a mounted volume to the
+checkout's qualified volumes. Down holds before stopping or removing the container, so Docker cannot discard
+the mount record or auto-remove its storage. Anonymous volumes can trigger this hold.
 
 A normal `bin/build` runs offline planning validation freshly. The selected runtime's `var/build.json` pointer
 stays with its generated artifacts. New gate logs and receipts are retained in the canonical Git base at
@@ -198,6 +201,11 @@ Older fixed `*.tmp` files inside the runtime directory can hold recovery. With a
 can still proceed, but finish retains source and generated configuration. Keep unknown files in place. Only after
 you verify a particular file belongs to the interrupted operation and its writer is gone, record its path and
 identity, move it to private evidence outside the disposable paths, and retry with the same checkout and outcome.
+For an unqualified volume hold, keep the container, its mounts and the original locator. Record the exact
+container ID, volume identity, creation provenance and all consumers (including stopped containers) in private
+evidence. The storage owner must verify ownership and carry out a separately authorized disposition for that
+exact storage before you retry. If proof or authority is missing, leave both the container and volume in place.
+Do not relabel, force-remove or prune to bypass the hold.
 If source is already gone, Docker cleanup still needs the original locator to identify surviving project resources.
 Without that proof, leave them in place and record the hold. Keep the locator and outcome outside disposable source
 until finish verifies absence. Repeating after successful retirement uses the original path, never a surviving ref.

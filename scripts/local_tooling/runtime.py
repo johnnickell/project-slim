@@ -130,7 +130,7 @@ def container_inventory(root):
     raise Hold('Docker container inventory changed repeatedly; retry after concurrent jobs finish')
 
 
-def guard(root, checkout, project):
+def guard(root, checkout, project, *, teardown=False):
     containers = container_inventory(root)
     owned = set()
     for container in containers:
@@ -159,6 +159,15 @@ def guard(root, checkout, project):
                         for n in c['NetworkSettings']['Networks'].values()) for c in containers),
                         'Network has a foreign/stopped consumer')
             qualified[kind][resource] = identity
+    if teardown:
+        # Stopping an auto-remove container can erase the evidence of its volume mounts.
+        for container in containers:
+            if container['Id'] in owned:
+                for mount in container['Mounts']:
+                    if mount['Type'] == 'volume' and mount.get('Name') not in qualified['volumes']:
+                        name = mount.get('Name') or '(unknown name)'
+                        raise Hold(f'Unqualified volume {name} on project container {container["Id"]}; '
+                                   'retain container and storage')
     return qualified
 
 
@@ -173,7 +182,7 @@ def down(root, selector=None):
     state, _ = locations(safe, checkout, project)
     original = directory_identity(state) if path_stat(state) is not None else None
     located = locator(safe, checkout, project, state)
-    guard(safe, checkout, project)
+    guard(safe, checkout, project, teardown=True)
     if not any(native_ids(safe, kind, project) for kind in ('containers', 'networks', 'volumes')) and not (isolated and image_tags(safe, project)):
         print('Runtime already absent; shared images and caches retained', flush=True)
         return
@@ -199,7 +208,7 @@ def down(root, selector=None):
     # Observe again after stop instead of letting Compose select by project name.
     for action in ('stop', 'rm'):
         runtime_state()
-        remaining = sorted(guard(safe, checkout, project)['containers'])
+        remaining = sorted(guard(safe, checkout, project, teardown=True)['containers'])
         if not remaining:
             break
         runtime_state()
