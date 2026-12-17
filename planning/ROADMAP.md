@@ -16,6 +16,7 @@ The [current planning handoff](tickets/BOARD.md#current-planning-handoff) owns d
 | Needs Info / Human Action | [TASK-00013 — Prepare Fight Common 2.0 Migration](tasks/00013-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00030 — Make Slim account storage and delivery configurable across environments](tasks/00030-TASK.md) | needs-triage | — |
 | Needs Info / Human Action | [TASK-00033 — Keep Slim startup and account setup on the enrolled checkout origin](tasks/00033-TASK.md) | needs-info | — |
+| Needs Info / Human Action | [TASK-00038 — Invite the first administrator through the command bus](tasks/00038-TASK.md) | needs-info | [TASK-00037](tasks/00037-TASK.md), [TASK-00039](tasks/00039-TASK.md) |
 | Needs Info / Human Action | [TASK-00061 — Retire the Slim file backlog at hosted activation](tasks/00061-TASK.md) | needs-info | — |
 | Ready Frontier | [TASK-00025 — Invite users and recover pending invitations](tasks/00025-TASK.md) | ready-for-agent | — |
 <!-- planning:execution:end -->

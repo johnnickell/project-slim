@@ -14,7 +14,15 @@ blocked_by:
 A trusted operator can prepare fresh PostgreSQL storage or adopt a known existing schema without changing existing
 identity or authority, then set up the first administrator by private invitation on a fresh installation.
 
-## Included Use Cases
+## Bootstrap adoption decision
+
+The [shared AccessControl baseline](https://github.com/johnnickell/fight-access-control/blob/develop/planning/tasks/00263-TASK.md)
+supersedes this ticket's separate-commit bootstrap design. Do not implement that design from the original scope or
+AC-02/AC-03 below. [TASK-00038](../tasks/00038-TASK.md) is on hold until the shared atomic `BootstrapSuperAdmin`
+contract is available and the Slim adoption slice is updated. TASK-00037's PostgreSQL migration scope is unchanged.
+This decision does not change the [currently runnable account setup](../../docs/engineering/LOCAL_ACCOUNT.md).
+
+## Original Included Use Cases
 
 Apply explicit Slim-owned Doctrine migrations and verify the existing schema before recording a baseline. Keep SQL
 mappings behind the public repository ports. First-admin setup requires explicit operator confirmation and a live
@@ -62,9 +70,10 @@ neither requires the full local runtime.
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
 | — | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](../tasks/00037-TASK.md) | [TICKET-00020](00020-TICKET.md) | ready-for-agent | — | — | live |
-| — | [TASK-00038 — Invite the first administrator through the command bus](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | ready-for-agent | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | live |
+| — | [TASK-00038 — Invite the first administrator through the command bus](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | needs-info | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | live |
 <!-- planning:children:end -->
 
 ## Progress
 
-The requirement and both TASK slices are accepted. No implementation or runtime verification has run.
+The original requirement and both TASK slices were accepted. The bootstrap design is now superseded as described above;
+the migration slice is unchanged. No implementation or runtime verification has run under this ticket.
