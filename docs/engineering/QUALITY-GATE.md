@@ -3,16 +3,19 @@
 ## Prepare explicitly, then verify
 
 The host needs Python 3, a POSIX shell, Docker/Compose v2.20+, and `sha256sum` or `shasum`.
-Use a feature checkout and the [checkout-owned runtime](../../README.md#development-runtime):
+Run these commands from the root of your registered feature worktree to prepare its
+[checkout-owned runtime](../../README.md#development-runtime):
 
 ```sh
 ./bin/composer install --no-interaction --prefer-dist --no-progress
 ./bin/composer validate --strict
 ./bin/composer check-platform-reqs
-./bin/up
+./bin/up --worktree "$PWD"
 ./bin/exec npm --prefix client ci --no-audit --no-fund
 ./bin/build
 ```
+
+Use `./bin/up` only from the canonical main checkout. Without `--worktree`, it selects main even when run from a feature worktree.
 
 `./bin/build` accepts `--force` to bypass application reuse. It never builds an image, starts services, installs/updates/audits dependencies,
 refreshes planning, applies Rector fixes or formats source. Setup and maintenance are separate operations. Missing
@@ -33,7 +36,7 @@ runs `npm --prefix client run build` inside `web` to type-check and bundle the w
 1. **PHP runtime** — the existing executable/runtime-security guard, followed by development-tool/PCOV prerequisites.
 2. **PHP syntax** — all root PHP files and PHP under `bootstrap/`, `config/`, `public/`, `scripts/`, `src/`, `tests/`.
 3. **Fight PHPCS** — the installed Common v1.4.0 public ruleset, explicitly referenced by `phpcs.xml`.
-4. **PHPStan** — maximum level with PHP 8.5.12 semantics and no baseline/ignored errors.
+4. **PHPStan** — maximum level with PHP 8.5.14 semantics and no baseline/ignored errors.
 5. **Deptrac** — class, function and file dependencies, with uncovered dependencies reported and failing.
 6. **Rector dry-run** — PHP upgrade rules through PHP 8.5, never rewriting source.
 7. **PHPUnit / coverage** — exactly one no-argument `scripts/test.php` execution; that runner consumes its own reports.

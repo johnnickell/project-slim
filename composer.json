@@ -4,7 +4,7 @@
   "license": "MIT",
   "type": "project",
   "require": {
-    "php": ">=8.5.12 <8.6",
+    "php": ">=8.5.14 <8.6",
     "doctrine/dbal": "^4.3",
     "doctrine/orm": "^3.5",
     "guzzlehttp/guzzle": "^7.10",
@@ -48,7 +48,7 @@
     {"type": "vcs", "url": "https://github.com/johnnickell/fight-access-control", "no-api": true}
   ],
   "config": {
-    "platform": {"php": "8.5.12"},
+    "platform": {"php": "8.5.14"},
     "optimize-autoloader": true,
     "preferred-install": "dist",
     "sort-packages": true,
