@@ -3,16 +3,19 @@
 ## Prepare explicitly, then verify
 
 The host needs Python 3, a POSIX shell, Docker/Compose v2.20+, and `sha256sum` or `shasum`.
-Use a feature checkout and the [checkout-owned runtime](../../README.md#development-runtime):
+Run these commands from the root of your registered feature worktree to prepare its
+[checkout-owned runtime](../../README.md#development-runtime):
 
 ```sh
 ./bin/composer install --no-interaction --prefer-dist --no-progress
 ./bin/composer validate --strict
 ./bin/composer check-platform-reqs
-./bin/up
+./bin/up --worktree "$PWD"
 ./bin/exec npm --prefix client ci --no-audit --no-fund
 ./bin/build
 ```
+
+Use `./bin/up` only from the canonical main checkout. Without `--worktree`, it selects main even when run from a feature worktree.
 
 `./bin/build` accepts `--force` to bypass application reuse. It never builds an image, starts services, installs/updates/audits dependencies,
 refreshes planning, applies Rector fixes or formats source. Setup and maintenance are separate operations. Missing
