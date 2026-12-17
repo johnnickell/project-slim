@@ -18,6 +18,16 @@ service if they change; exporting before `./bin/exec` alone cannot change a runn
 are container paths. This account setup does not install an application dotenv loader. Never print a configured
 URL or mail DSN to diagnose a failure. MySQL, other drivers and deployment are not qualified by this slice.
 
+## Planned AccessControl baseline
+
+[AccessControl TASK-00263](https://github.com/johnnickell/fight-access-control/blob/develop/planning/tasks/00263-TASK.md)
+plans to replace the local first-admin script and claim coordination with `bin/console access:bootstrap:admin`
+backed by atomic `BootstrapSuperAdmin`, after the claim, post-commit delivery and recovery are verified.
+Keep Slim's route maps and PSR-15 middleware order. Adopt Action-first API placement when the owning slice changes,
+not as a directory-only refactor. The unpublished AccessControl drafts `planning/starter-api-and-adapters.md` and
+`planning/permission-matrix.md` describe the target API and fixed Permission IDs, including own-session grants.
+Do not silently replace installed grants or references. The setup below describes today's account flow.
+
 ## Local HTTPS and private capture
 
 Use the checkout's own [isolated HTTPS preview](LOCAL_TOOLING.md#local-qa-and-shared-https). These commands

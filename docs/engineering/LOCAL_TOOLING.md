@@ -4,6 +4,14 @@ Use these commands when preparing, validating or retiring this repository. Pytho
 Compose v2 `!override` support, and the target's normal dependency access are prerequisites. Worktrunk is needed
 only for guarded source removal and must support `remove --foreground --format=json --yes`.
 
+## Planned AccessControl rollout
+
+After Symfony qualification, the [planned AccessControl baseline](LOCAL_ACCOUNT.md#planned-accesscontrol-baseline)
+aligns Docker, `bin/*` and `scripts/*`, adds offline host-wide OpenAPI and named-form validation exports, and separates
+PHP development settings from production settings (also used in staging). The runtime target includes scheduled
+recovery of committed credential work, scalable async Command and Event workers, and authorized post-commit Mercure
+notifications. Slim's inline reset delivery stays in place until scheduled delivery is verified. Use the tooling below today.
+
 ## Select the checkout
 
 `bin/up` and `bin/down` without a selector always operate on the canonical main checkout. From an isolated
