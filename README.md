@@ -61,15 +61,23 @@ Install the npm lock on first setup or after it changes; rerun `./bin/build` aft
 
 ## PHP runtime maintenance
 
-The development image, also used by the running-service gate, selects `php:8.5.12-cli-bookworm`. Composer requires stable PHP 8.5 at least
-8.5.12 and emulates 8.5.12 for dependency resolution; emulation does not patch the executable. The startup guard
-and gate check execute PHP and reject an older, missing or unsupported runtime. Explicit setup logs identify the
-built image; the gate reports the running PHP version. `composer check-platform-reqs` checks the real runtime
-rather than emulation during explicit setup and hosted preparation.
+The development image, also used by the running-service gate, selects `php:8.5.14-cli-bookworm` for the
+[December 17 PHP security release](https://www.php.net/archive/2026.php). Composer requires `>=8.5.14 <8.6`
+and emulates 8.5.14 for dependency resolution; emulation does not patch the executable. The startup guard and
+gate require a stable PHP 8.5 patch at or above 8.5.14.
 
-After changing the baseline or security INI, repeat explicit dependency setup, `./bin/up` and `./bin/build`.
-`./bin/up` rebuilds the local development image and recreates changed services; an image rebuild alone does not
-replace a running process. See the [runtime contract above](#development-runtime) for checkout/project ownership and overrides.
+After changing the baseline or security INI, run `./bin/composer install --no-interaction --prefer-dist --no-progress`
+against the lock in the selected checkout. Then run `./bin/up --worktree "$PWD"` in an isolated worktree or
+`./bin/up` on main. Startup refreshes base images and recreates changed services; rebuilding the image alone leaves
+the old process running. Before `./bin/build`, check what the recreated service actually runs:
+
+```sh
+./bin/exec php scripts/check-php-runtime.php
+./bin/exec composer check-platform-reqs
+```
+
+The first command prints the real PHP version and checks the startup security setting. The second checks the
+installed packages against the real PHP and extensions, not the simulated Composer platform.
 
 ### Session-upload follow-up
 

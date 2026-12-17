@@ -33,7 +33,7 @@ runs `npm --prefix client run build` inside `web` to type-check and bundle the w
 1. **PHP runtime** — the existing executable/runtime-security guard, followed by development-tool/PCOV prerequisites.
 2. **PHP syntax** — all root PHP files and PHP under `bootstrap/`, `config/`, `public/`, `scripts/`, `src/`, `tests/`.
 3. **Fight PHPCS** — the installed Common v1.4.0 public ruleset, explicitly referenced by `phpcs.xml`.
-4. **PHPStan** — maximum level with PHP 8.5.12 semantics and no baseline/ignored errors.
+4. **PHPStan** — maximum level with PHP 8.5.14 semantics and no baseline/ignored errors.
 5. **Deptrac** — class, function and file dependencies, with uncovered dependencies reported and failing.
 6. **Rector dry-run** — PHP upgrade rules through PHP 8.5, never rewriting source.
 7. **PHPUnit / coverage** — exactly one no-argument `scripts/test.php` execution; that runner consumes its own reports.
