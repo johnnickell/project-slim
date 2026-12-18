@@ -79,6 +79,7 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | — | [TASK-00059 — Move Role write transactions behind the command handlers](00059-TASK.md) | Standalone chore | ready-for-agent | [TASK-00050](00050-TASK.md) | — | live |
 | — | [TASK-00061 — Retire the Slim file backlog at hosted activation](00061-TASK.md) | Standalone chore | needs-info | [TASK-00058](00058-TASK.md) | — | live |
 | — | [TASK-00062 — Reconcile historical Slim run evidence](00062-TASK.md) | Standalone chore | ready-for-agent | [TASK-00060](00060-TASK.md) | — | live |
+| — | [TASK-00068 — Pin Slim v3 preview without enrolling standalone reads](00068-TASK.md) | Standalone chore | needs-info | [TASK-00066](00066-TASK.md) | [TASK-00066](00066-TASK.md) | live |
 <!-- planning:index:end -->
 
 ## Delivery and migrated history
