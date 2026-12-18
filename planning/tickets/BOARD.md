@@ -28,7 +28,8 @@ Requirements are not executable work; see the [requirement index](README.md). [M
 | Needs Info / Human Action | [TASK-00013 — Prepare Fight Common 2.0 Migration](../tasks/00013-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00030 — Make Slim account storage and delivery configurable across environments](../tasks/00030-TASK.md) | needs-triage | — |
 | Needs Info / Human Action | [TASK-00033 — Keep Slim startup and account setup on the enrolled checkout origin](../tasks/00033-TASK.md) | needs-info | — |
-| Needs Info / Human Action | [TASK-00038 — Invite the first administrator through the command bus](../tasks/00038-TASK.md) | needs-info | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) |
+| Needs Info / Human Action | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | needs-info | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) |
+| Needs Info / Human Action | [TASK-00054 — Reuse AccessControl invitation issuance in Slim first-admin setup](../tasks/00054-TASK.md) | needs-info | [TASK-00053](../tasks/00053-TASK.md) |
 | Needs Info / Human Action | [TASK-00061 — Retire the Slim file backlog at hosted activation](../tasks/00061-TASK.md) | needs-info | — |
 | Ready Frontier | [TASK-00025 — Invite users and recover pending invitations](../tasks/00025-TASK.md) | ready-for-agent | — |
 <!-- planning:next:end -->
@@ -174,7 +175,6 @@ Unfinished TASK dependencies derive waiting state.
 | — | [TASK-00045 — Qualify private account subscriptions](../tasks/00045-TASK.md) | [TICKET-00024](00024-TICKET.md) | ready-for-agent | [TASK-00036](../tasks/00036-TASK.md), [TASK-00022](../tasks/00022-TASK.md), [TASK-00024](../tasks/00024-TASK.md) | [TASK-00036](../tasks/00036-TASK.md) | live |
 | — | [TASK-00046 — Refresh Roles and Role–Permission views after committed changes](../tasks/00046-TASK.md) | [TICKET-00024](00024-TICKET.md) | ready-for-agent | [TASK-00045](../tasks/00045-TASK.md), [TASK-00023](../tasks/00023-TASK.md) | [TASK-00045](../tasks/00045-TASK.md) | live |
 | — | [TASK-00047 — Refresh Users and User–Role views after committed changes](../tasks/00047-TASK.md) | [TICKET-00024](00024-TICKET.md) | ready-for-agent | [TASK-00045](../tasks/00045-TASK.md), [TASK-00025](../tasks/00025-TASK.md), [TASK-00026](../tasks/00026-TASK.md), [TASK-00027](../tasks/00027-TASK.md) | [TASK-00045](../tasks/00045-TASK.md), [TASK-00025](../tasks/00025-TASK.md), [TASK-00026](../tasks/00026-TASK.md), [TASK-00027](../tasks/00027-TASK.md) | live |
-| — | [TASK-00054 — Reuse AccessControl invitation issuance in Slim first-admin setup](../tasks/00054-TASK.md) | Standalone chore | ready-for-agent | [TASK-00053](../tasks/00053-TASK.md) | [TASK-00053](../tasks/00053-TASK.md) | live |
 | — | [TASK-00055 — Reuse AccessControl principal resolution where Slim has parity](../tasks/00055-TASK.md) | Standalone chore | ready-for-agent | [TASK-00053](../tasks/00053-TASK.md) | [TASK-00053](../tasks/00053-TASK.md) | live |
 | — | [TASK-00056 — Reuse AccessControl Role and Permission catalog reads](../tasks/00056-TASK.md) | Standalone chore | ready-for-agent | [TASK-00053](../tasks/00053-TASK.md) | [TASK-00053](../tasks/00053-TASK.md) | live |
 <!-- planning:waiting:end -->
@@ -194,7 +194,8 @@ TASK-00013 still needs the Common 2.0 contract, deprecation-removal inventory an
 | — | [TASK-00013 — Prepare Fight Common 2.0 Migration](../tasks/00013-TASK.md) | [TICKET-00014](00014-TICKET.md) | needs-info | — | — | live |
 | — | [TASK-00030 — Make Slim account storage and delivery configurable across environments](../tasks/00030-TASK.md) | Standalone chore | needs-triage | — | — | live |
 | — | [TASK-00033 — Keep Slim startup and account setup on the enrolled checkout origin](../tasks/00033-TASK.md) | Standalone bug | needs-info | — | — | live |
-| — | [TASK-00038 — Invite the first administrator through the command bus](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | needs-info | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | live |
+| — | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | needs-info | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | live |
+| — | [TASK-00054 — Reuse AccessControl invitation issuance in Slim first-admin setup](../tasks/00054-TASK.md) | Standalone chore | needs-info | [TASK-00053](../tasks/00053-TASK.md) | [TASK-00053](../tasks/00053-TASK.md) | live |
 | — | [TASK-00061 — Retire the Slim file backlog at hosted activation](../tasks/00061-TASK.md) | Standalone chore | needs-info | [TASK-00058](../tasks/00058-TASK.md) | — | live |
 <!-- planning:info:end -->
 
