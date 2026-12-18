@@ -59,7 +59,7 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | — | [TASK-00035 — Operate the checkout's worker, scheduler, and private Redis](00035-TASK.md) | [TICKET-00019](../tickets/00019-TICKET.md) | ready-for-agent | [TASK-00034](00034-TASK.md) | [TASK-00034](00034-TASK.md) | live |
 | — | [TASK-00036 — Serve a private Mercure stream through Slim's gateway](00036-TASK.md) | [TICKET-00019](../tickets/00019-TICKET.md) | ready-for-agent | [TASK-00034](00034-TASK.md) | [TASK-00034](00034-TASK.md) | live |
 | — | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](00037-TASK.md) | [TICKET-00020](../tickets/00020-TICKET.md) | ready-for-agent | — | — | live |
-| — | [TASK-00038 — Invite the first administrator through the command bus](00038-TASK.md) | [TICKET-00020](../tickets/00020-TICKET.md) | needs-info | [TASK-00037](00037-TASK.md), [TASK-00039](00039-TASK.md) | [TASK-00037](00037-TASK.md), [TASK-00039](00039-TASK.md) | live |
+| — | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](00038-TASK.md) | [TICKET-00020](../tickets/00020-TICKET.md) | needs-info | [TASK-00037](00037-TASK.md), [TASK-00039](00039-TASK.md) | [TASK-00037](00037-TASK.md), [TASK-00039](00039-TASK.md) | live |
 | — | [TASK-00039 — Persist required audit with shipped account changes](00039-TASK.md) | [TICKET-00021](../tickets/00021-TICKET.md) | ready-for-agent | [TASK-00037](00037-TASK.md) | [TASK-00037](00037-TASK.md) | live |
 | — | [TASK-00040 — Limit password-reset requests without revealing accounts](00040-TASK.md) | [TICKET-00021](../tickets/00021-TICKET.md) | ready-for-agent | — | — | live |
 | — | [TASK-00041 — Export and check the private OpenAPI 3.1 contract](00041-TASK.md) | [TICKET-00022](../tickets/00022-TICKET.md) | ready-for-agent | — | — | live |
@@ -72,7 +72,7 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | — | [TASK-00051 — Batch macOS worktree cleanup checks](00051-TASK.md) | Standalone bug | done | — | — | live |
 | — | [TASK-00052 — Use AccessControl permission metadata on Slim API Actions](00052-TASK.md) | Standalone chore | ready-for-agent | [TASK-00049](00049-TASK.md) | — | live |
 | — | [TASK-00053 — Name Slim's remaining AccessControl PostgreSQL repositories](00053-TASK.md) | Standalone chore | ready-for-agent | [TASK-00050](00050-TASK.md) | — | live |
-| — | [TASK-00054 — Reuse AccessControl invitation issuance in Slim first-admin setup](00054-TASK.md) | Standalone chore | ready-for-agent | [TASK-00053](00053-TASK.md) | [TASK-00053](00053-TASK.md) | live |
+| — | [TASK-00054 — Reuse AccessControl invitation issuance in Slim first-admin setup](00054-TASK.md) | Standalone chore | needs-info | [TASK-00053](00053-TASK.md) | [TASK-00053](00053-TASK.md) | live |
 | — | [TASK-00055 — Reuse AccessControl principal resolution where Slim has parity](00055-TASK.md) | Standalone chore | ready-for-agent | [TASK-00053](00053-TASK.md) | [TASK-00053](00053-TASK.md) | live |
 | — | [TASK-00056 — Reuse AccessControl Role and Permission catalog reads](00056-TASK.md) | Standalone chore | ready-for-agent | [TASK-00053](00053-TASK.md) | [TASK-00053](00053-TASK.md) | live |
 | — | [TASK-00057 — Align Slim’s canonical planning layout](00057-TASK.md) | Standalone chore | ready-for-agent | — | — | live |

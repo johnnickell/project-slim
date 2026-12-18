@@ -18,8 +18,8 @@ identity or authority, then set up the first administrator by private invitation
 
 The [shared AccessControl baseline](https://github.com/johnnickell/fight-access-control/blob/develop/planning/tasks/00263-TASK.md)
 supersedes this ticket's separate-commit bootstrap design. Do not implement that design from the original scope or
-AC-02/AC-03 below. [TASK-00038](../tasks/00038-TASK.md) is on hold until the shared atomic `BootstrapSuperAdmin`
-contract is available and the Slim adoption slice is updated. TASK-00037's PostgreSQL migration scope is unchanged.
+AC-02/AC-03 below. The revised [TASK-00038](../tasks/00038-TASK.md) carries the atomic adoption and its acceptance checks.
+It stays on hold for Slim scope approval and independently qualified Symfony evidence. TASK-00037's PostgreSQL migration scope is unchanged.
 This decision does not change the [currently runnable account setup](../../docs/engineering/LOCAL_ACCOUNT.md).
 
 ## Original Included Use Cases
@@ -70,7 +70,7 @@ neither requires the full local runtime.
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
 | — | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](../tasks/00037-TASK.md) | [TICKET-00020](00020-TICKET.md) | ready-for-agent | — | — | live |
-| — | [TASK-00038 — Invite the first administrator through the command bus](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | needs-info | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | live |
+| — | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | needs-info | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | live |
 <!-- planning:children:end -->
 
 ## Progress
