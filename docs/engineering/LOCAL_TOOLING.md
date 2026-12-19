@@ -263,7 +263,10 @@ Use `./bin/runtime docker ps` to list all selected-checkout containers and their
 
 ## Automatic local domain registration
 
-The reviewed local Fight installation owns its canonical `var/local-ingress/hosts.json`.
+Fight owns the registry, checkout binding validation, exact route names and retirement proof. Slim owns checkout
+selection, its app runtime and scoped teardown. Launchers must use the configured supplier's commands, not parse
+registry files or full status output, allowlist schema versions or derive replacement hostnames.
+
 Configure discovery once with that supplier's `bin/local-domain install`, or set
 `FIGHT_INGRESS_SUPPLIER` to its absolute checkout path for one invocation. Discovery
 uses `fight/local-ingress.json` beneath `XDG_CONFIG_HOME` (default `~/.config`), never
@@ -284,11 +287,16 @@ Main uses its explicitly assigned base name. Missing configured supplier, certif
 or routing prerequisites fail clearly. No fallback origin, silent CA enrollment,
 shared service restart or database import occurs.
 
-`bin/ingress` can use the same discovery pointer when `--supplier` is omitted.
-The supplier's local-domain preview/remove operation retires bindings explicitly
-before source retirement; `bin/down` stops runtime but retains names for restart.
-Project leaves cover the base and one-level wildcard; use explicit certificate
-`renew`/`restore` and refresh affected gateways, preserving the shared CA.
+`bin/ingress` can use the same discovery pointer when `--supplier` is omitted. `bin/down` stops the selected
+runtime but retains names for restart. Do not treat down or an absent lookup result as proof of enrolled
+retirement. If enrollment is known or uncertain and supplier proof is unavailable, retain source, registration
+and saved state; separately safe Docker teardown can still proceed. Project leaves cover the base and one-level
+wildcard; use explicit certificate `renew`/`restore` and refresh affected gateways, preserving the shared CA.
+
+[TASK-00068](../../planning/tasks/00068-TASK.md) tracks the pending v3 adoption: pass the exact binding returned
+by `ensure` to preview, use read-only lookup for standalone preview, and guard enrolled finish with the original
+supplier's proof. Do not assume the current wrappers enforce these checks or use a different origin to bypass a
+supplier error. Qualification uses disposable state only; this work does not authorize live changes.
 
 This adapter rollout was authorized with Fight Agent OS TASK-00589 on 2026-11-10.
 Only local tooling changes; no framework product capability or dependency upgrade.

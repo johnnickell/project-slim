@@ -24,7 +24,8 @@ path above takes precedence over broad orientation reads; it does not waive engi
 
 For Docker preparation/teardown, isolated worktrees, guarded source removal and build-cache evidence, follow
 [local tooling](docs/engineering/LOCAL_TOOLING.md). Use normal `./bin/build` for fresh planning and qualified
-application reuse; use `--force` for deliberate fresh application execution.
+application reuse; use `--force` for deliberate fresh application execution. For launcher or preview work,
+follow [local ingress ownership and failure rules](docs/engineering/LOCAL_TOOLING.md#automatic-local-domain-registration).
 
 Read `ARCHITECTURE.md`, `planning/README.md`, `planning/CONVENTIONS.md`, `planning/agents/`, [engineering standards](docs/engineering/STANDARDS.md), and the [shared workflow binding](docs/engineering/WORKFLOWS.md) before changing behavior. For PHP implementation or independent review, use the [PHP standard checks](docs/engineering/PHP-STANDARD.md) to distinguish gate results from rules that require source review. Work in independently verifiable vertical slices. Use the repository-owned `./bin/build`, `./bin/phpunit`, `./bin/up`, `./bin/down`, `./bin/composer`, and `./bin/exec` commands; `./bin/build` is the single noninteractive local and hosted gate.
 
