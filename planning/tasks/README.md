@@ -35,6 +35,7 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | 8 | [TASK-00008 — Align Behavior Suites and Coverage](00008-TASK.md) | [TICKET-00011](../tickets/00011-TICKET.md) | done | [TASK-00006](00006-TASK.md), [TASK-00007](00007-TASK.md) | — | live |
 | 9 | [TASK-00009 — Deliver the Canonical Quality Gate](00009-TASK.md) | [TICKET-00011](../tickets/00011-TICKET.md) | done | [TASK-00002](00002-TASK.md), [TASK-00003](00003-TASK.md), [TASK-00004](00004-TASK.md), [TASK-00008](00008-TASK.md) | — | live |
 | 10 | [TASK-00010 — Sanitize HTTP Failures](00010-TASK.md) | [TICKET-00012](../tickets/00012-TICKET.md) | done | [TASK-00009](00009-TASK.md) | — | live |
+| 10 | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](00038-TASK.md) | [TICKET-00020](../tickets/00020-TICKET.md) | needs-info | [TASK-00037](00037-TASK.md), [TASK-00039](00039-TASK.md) | [TASK-00037](00037-TASK.md), [TASK-00039](00039-TASK.md) | live |
 | — | [TASK-00011 — Establish the Governed Slim Starter Foundation](00011-TASK.md) | [TICKET-00013](../tickets/00013-TICKET.md) | done | — | — | live |
 | — | [TASK-00012 — Adopt Fight Common 1.2](00012-TASK.md) | [TICKET-00014](../tickets/00014-TICKET.md) | done | — | — | live |
 | — | [TASK-00013 — Prepare Fight Common 2.0 Migration](00013-TASK.md) | [TICKET-00014](../tickets/00014-TICKET.md) | needs-info | — | — | live |
@@ -59,7 +60,6 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | — | [TASK-00035 — Operate the checkout's worker, scheduler, and private Redis](00035-TASK.md) | [TICKET-00019](../tickets/00019-TICKET.md) | ready-for-agent | [TASK-00034](00034-TASK.md) | [TASK-00034](00034-TASK.md) | live |
 | — | [TASK-00036 — Serve a private Mercure stream through Slim's gateway](00036-TASK.md) | [TICKET-00019](../tickets/00019-TICKET.md) | ready-for-agent | [TASK-00034](00034-TASK.md) | [TASK-00034](00034-TASK.md) | live |
 | — | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](00037-TASK.md) | [TICKET-00020](../tickets/00020-TICKET.md) | ready-for-agent | — | — | live |
-| — | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](00038-TASK.md) | [TICKET-00020](../tickets/00020-TICKET.md) | needs-info | [TASK-00037](00037-TASK.md), [TASK-00039](00039-TASK.md) | [TASK-00037](00037-TASK.md), [TASK-00039](00039-TASK.md) | live |
 | — | [TASK-00039 — Persist required audit with shipped account changes](00039-TASK.md) | [TICKET-00021](../tickets/00021-TICKET.md) | ready-for-agent | [TASK-00037](00037-TASK.md) | [TASK-00037](00037-TASK.md) | live |
 | — | [TASK-00040 — Limit password-reset requests without revealing accounts](00040-TASK.md) | [TICKET-00021](../tickets/00021-TICKET.md) | ready-for-agent | — | — | live |
 | — | [TASK-00041 — Export and check the private OpenAPI 3.1 contract](00041-TASK.md) | [TICKET-00022](../tickets/00022-TICKET.md) | ready-for-agent | — | — | live |

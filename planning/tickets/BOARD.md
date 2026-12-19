@@ -25,10 +25,10 @@ Requirements are not executable work; see the [requirement index](README.md). [M
 | Route | TASK | Status | Unfinished blockers |
 | --- | --- | --- | --- |
 | Needs Info / Human Action | [TASK-00066 — Adopt shared PHP tools and verified Docker retirement in Slim](../tasks/00066-TASK.md) | needs-info | — |
+| Needs Info / Human Action | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | needs-info | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) |
 | Needs Info / Human Action | [TASK-00013 — Prepare Fight Common 2.0 Migration](../tasks/00013-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00030 — Make Slim account storage and delivery configurable across environments](../tasks/00030-TASK.md) | needs-triage | — |
 | Needs Info / Human Action | [TASK-00033 — Keep Slim startup and account setup on the enrolled checkout origin](../tasks/00033-TASK.md) | needs-info | — |
-| Needs Info / Human Action | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | needs-info | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) |
 | Needs Info / Human Action | [TASK-00054 — Reuse AccessControl invitation issuance in Slim first-admin setup](../tasks/00054-TASK.md) | needs-info | [TASK-00053](../tasks/00053-TASK.md) |
 | Needs Info / Human Action | [TASK-00061 — Retire the Slim file backlog at hosted activation](../tasks/00061-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00068 — Pin Slim v3 preview without enrolling standalone reads](../tasks/00068-TASK.md) | needs-info | [TASK-00066](../tasks/00066-TASK.md) |
@@ -192,10 +192,10 @@ TASK-00013 still needs the Common 2.0 contract, deprecation-removal inventory an
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [TASK-00066 — Adopt shared PHP tools and verified Docker retirement in Slim](../tasks/00066-TASK.md) | Standalone chore | needs-info | — | — | live |
+| 10 | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | needs-info | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | live |
 | — | [TASK-00013 — Prepare Fight Common 2.0 Migration](../tasks/00013-TASK.md) | [TICKET-00014](00014-TICKET.md) | needs-info | — | — | live |
 | — | [TASK-00030 — Make Slim account storage and delivery configurable across environments](../tasks/00030-TASK.md) | Standalone chore | needs-triage | — | — | live |
 | — | [TASK-00033 — Keep Slim startup and account setup on the enrolled checkout origin](../tasks/00033-TASK.md) | Standalone bug | needs-info | — | — | live |
-| — | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | needs-info | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | live |
 | — | [TASK-00054 — Reuse AccessControl invitation issuance in Slim first-admin setup](../tasks/00054-TASK.md) | Standalone chore | needs-info | [TASK-00053](../tasks/00053-TASK.md) | [TASK-00053](../tasks/00053-TASK.md) | live |
 | — | [TASK-00061 — Retire the Slim file backlog at hosted activation](../tasks/00061-TASK.md) | Standalone chore | needs-info | [TASK-00058](../tasks/00058-TASK.md) | — | live |
 | — | [TASK-00068 — Pin Slim v3 preview without enrolling standalone reads](../tasks/00068-TASK.md) | Standalone chore | needs-info | [TASK-00066](../tasks/00066-TASK.md) | [TASK-00066](../tasks/00066-TASK.md) | live |
