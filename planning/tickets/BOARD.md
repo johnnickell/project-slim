@@ -159,6 +159,9 @@ Completed edges remain history, not blockers. Readiness never grants execution a
 | — | [TASK-00057 — Align Slim’s canonical planning layout](../tasks/00057-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
 | — | [TASK-00059 — Move Role write transactions behind the command handlers](../tasks/00059-TASK.md) | Standalone chore | ready-for-agent | [TASK-00050](../tasks/00050-TASK.md) | — | live |
 | — | [TASK-00062 — Reconcile historical Slim run evidence](../tasks/00062-TASK.md) | Standalone chore | ready-for-agent | [TASK-00060](../tasks/00060-TASK.md) | — | live |
+| — | [TASK-00069 — Shorten Slim’s engineering entry and workflow guidance](../tasks/00069-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
+| — | [TASK-00070 — Make Slim’s architecture and operating docs current](../tasks/00070-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
+| — | [TASK-00071 — Check planning once per Slim build](../tasks/00071-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
 <!-- planning:ready:end -->
 
 ## Waiting

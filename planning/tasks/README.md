@@ -80,6 +80,9 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | — | [TASK-00061 — Retire the Slim file backlog at hosted activation](00061-TASK.md) | Standalone chore | needs-info | [TASK-00058](00058-TASK.md) | — | live |
 | — | [TASK-00062 — Reconcile historical Slim run evidence](00062-TASK.md) | Standalone chore | ready-for-agent | [TASK-00060](00060-TASK.md) | — | live |
 | — | [TASK-00068 — Pin Slim v3 preview without enrolling standalone reads](00068-TASK.md) | Standalone chore | needs-info | [TASK-00066](00066-TASK.md) | [TASK-00066](00066-TASK.md) | live |
+| — | [TASK-00069 — Shorten Slim’s engineering entry and workflow guidance](00069-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
+| — | [TASK-00070 — Make Slim’s architecture and operating docs current](00070-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
+| — | [TASK-00071 — Check planning once per Slim build](00071-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
 <!-- planning:index:end -->
 
 ## Delivery and migrated history
