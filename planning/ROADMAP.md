@@ -15,12 +15,22 @@ The [current planning handoff](tickets/BOARD.md#current-planning-handoff) owns d
 | Needs Info / Human Action | [TASK-00066 — Adopt shared PHP tools and verified Docker retirement in Slim](tasks/00066-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](tasks/00038-TASK.md) | needs-info | [TASK-00037](tasks/00037-TASK.md), [TASK-00039](tasks/00039-TASK.md) |
 | Needs Info / Human Action | [TASK-00013 — Prepare Fight Common 2.0 Migration](tasks/00013-TASK.md) | needs-info | — |
+| Needs Info / Human Action | [TASK-00025 — Invite users and recover pending invitations](tasks/00025-TASK.md) | needs-info | — |
+| Needs Info / Human Action | [TASK-00026 — Enable, disable, and restore users](tasks/00026-TASK.md) | needs-info | — |
+| Needs Info / Human Action | [TASK-00027 — Assign and remove user roles](tasks/00027-TASK.md) | needs-info | — |
+| Needs Info / Human Action | [TASK-00028 — Revoke another user's session with audit](tasks/00028-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00030 — Make Slim account storage and delivery configurable across environments](tasks/00030-TASK.md) | needs-triage | — |
 | Needs Info / Human Action | [TASK-00033 — Keep Slim startup and account setup on the enrolled checkout origin](tasks/00033-TASK.md) | needs-info | — |
-| Needs Info / Human Action | [TASK-00054 — Reuse AccessControl invitation issuance in Slim first-admin setup](tasks/00054-TASK.md) | needs-info | [TASK-00053](tasks/00053-TASK.md) |
+| Needs Info / Human Action | [TASK-00040 — Limit password-reset requests without revealing accounts](tasks/00040-TASK.md) | needs-info | — |
+| Needs Info / Human Action | [TASK-00043 — Recover credential delivery on demand](tasks/00043-TASK.md) | needs-info | — |
+| Needs Info / Human Action | [TASK-00046 — Refresh Roles and Role–Permission views after committed changes](tasks/00046-TASK.md) | needs-info | [TASK-00045](tasks/00045-TASK.md) |
+| Needs Info / Human Action | [TASK-00047 — Refresh Users and User–Role views after committed changes](tasks/00047-TASK.md) | needs-info | [TASK-00045](tasks/00045-TASK.md), [TASK-00025](tasks/00025-TASK.md), [TASK-00026](tasks/00026-TASK.md), [TASK-00027](tasks/00027-TASK.md) |
+| Needs Info / Human Action | [TASK-00055 — Reuse AccessControl principal resolution where Slim has parity](tasks/00055-TASK.md) | needs-info | [TASK-00053](tasks/00053-TASK.md) |
+| Needs Info / Human Action | [TASK-00056 — Reuse AccessControl Role and Permission catalog reads](tasks/00056-TASK.md) | needs-info | [TASK-00053](tasks/00053-TASK.md) |
+| Needs Info / Human Action | [TASK-00059 — Move Role write transactions behind the command handlers](tasks/00059-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00061 — Retire the Slim file backlog at hosted activation](tasks/00061-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00068 — Pin Slim v3 preview without enrolling standalone reads](tasks/00068-TASK.md) | needs-info | [TASK-00066](tasks/00066-TASK.md) |
-| Ready Frontier | [TASK-00025 — Invite users and recover pending invitations](tasks/00025-TASK.md) | ready-for-agent | — |
+| Ready Frontier | [TASK-00034 — Start and stop the isolated web and PostgreSQL runtime](tasks/00034-TASK.md) | ready-for-agent | — |
 <!-- planning:execution:end -->
 
 [TASK-00009's canonical gate](tasks/00009-TASK.md#post-merge-reconciliation--pr-20) is integrated through PR #20.
@@ -87,6 +97,23 @@ is open for human review and merge. The [TASK Board](tickets/BOARD.md) owns the 
 | [EPIC-00004 — Adopt the shared React account and administration frontend](epics/00004-EPIC.md) | Slim-local human accounts and administration | ready-for-agent | live |
 | [EPIC-00005 — Complete Slim's local AccessControl starter](epics/00005-EPIC.md) | Complete local AccessControl starter | ready-for-agent | live |
 <!-- planning:active-epics:end -->
+
+## Access Control adoption sequence
+
+1. Finish the independent tooling work already planned, including [shared PHP tooling](tasks/00066-TASK.md) and
+   its [preview follow-up](tasks/00068-TASK.md), under their own prerequisites. Keep runtime, transport and private
+   OpenAPI work separately routable. [PostgreSQL migrations](tasks/00037-TASK.md) still precede
+   [shared audit persistence](tasks/00039-TASK.md); neither waits for bootstrap.
+2. Make [atomic Super Admin bootstrap](tasks/00038-TASK.md) the first product cutover. Keep it on hold for Slim
+   approval, its migration and audit dependencies, independently qualified Symfony evidence and the exact
+   supplier pin. It supersedes the [issuance-only refactor](tasks/00054-TASK.md). Use the
+   [current account procedure](../docs/engineering/LOCAL_ACCOUNT.md) and keep shipped behavior until Slim
+   verifies the replacement on its own host.
+3. Pair each later [user administration use case](tickets/00018-TICKET.md) and directly overlapping follow-up with
+   the matching Access Control TASK. Record the package revision, reusable evidence, and remaining Slim differences
+   before scheduling; do not copy package behavior into Slim to get ahead of the supplier. Keep Slim's public
+   HTTP and React contracts and prove parity on its own persistence and runtime. An upstream pass alone is not
+   Slim acceptance, and these plans do not authorize implementation.
 
 ## Route to 1.0
 

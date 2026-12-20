@@ -2,7 +2,7 @@
 id: TICKET-00018
 epic: EPIC-00004
 title: Invite and administer users
-status: ready-for-agent
+status: needs-info
 order:
 blocked_by: TICKET-00016, TICKET-00017
 ---
@@ -63,10 +63,12 @@ real Slim stack. Record confirmed local effects separately from unverified produ
 ## Implementation Handoff
 
 The maintainer approved the five TASK slices below. [TASK-00024](../tasks/00024-TASK.md) delivers the shared Users
-list and detail reads. Invitation recovery, lifecycle changes, role assignment and other-user session administration
-build on those reads without waiting for each other. Role assignment also uses TASK-00022's Roles read contract.
-When a local TASK is ready and Build is invoked, use a registered isolated worktree. This TICKET does not authorize
-implementation.
+list and detail reads. Keep those reads and the shipped account behavior in use. The four remaining product
+slices are on hold until after the [first product cutover](../tasks/00038-TASK.md) and the matching Access Control
+work is coordinated per TASK. Each hold needs a compatible package revision, matching evidence or a named gap,
+and Slim-owner agreement on the local scope. Do not wait for an entire upstream TICKET or serially block the
+four slices on one another. Role assignment also uses TASK-00022's Roles read contract. Slim owns its HTTP,
+React and PostgreSQL parity checks. This TICKET does not authorize implementation.
 
 ## Child TASK status projection
 
@@ -74,13 +76,14 @@ implementation.
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
 | — | [TASK-00024 — Browse the Users directory](../tasks/00024-TASK.md) | [TICKET-00018](00018-TICKET.md) | done | [TASK-00019](../tasks/00019-TASK.md), [TASK-00032](../tasks/00032-TASK.md) | — | live |
-| — | [TASK-00025 — Invite users and recover pending invitations](../tasks/00025-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | — | live |
-| — | [TASK-00026 — Enable, disable, and restore users](../tasks/00026-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | — | live |
-| — | [TASK-00027 — Assign and remove user roles](../tasks/00027-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md), [TASK-00022](../tasks/00022-TASK.md) | — | live |
-| — | [TASK-00028 — Revoke another user's session with audit](../tasks/00028-TASK.md) | [TICKET-00018](00018-TICKET.md) | ready-for-agent | [TASK-00024](../tasks/00024-TASK.md) | — | live |
+| — | [TASK-00025 — Invite users and recover pending invitations](../tasks/00025-TASK.md) | [TICKET-00018](00018-TICKET.md) | needs-info | [TASK-00024](../tasks/00024-TASK.md) | — | live |
+| — | [TASK-00026 — Enable, disable, and restore users](../tasks/00026-TASK.md) | [TICKET-00018](00018-TICKET.md) | needs-info | [TASK-00024](../tasks/00024-TASK.md) | — | live |
+| — | [TASK-00027 — Assign and remove user roles](../tasks/00027-TASK.md) | [TICKET-00018](00018-TICKET.md) | needs-info | [TASK-00024](../tasks/00024-TASK.md), [TASK-00022](../tasks/00022-TASK.md) | — | live |
+| — | [TASK-00028 — Revoke another user's session with audit](../tasks/00028-TASK.md) | [TICKET-00018](00018-TICKET.md) | needs-info | [TASK-00024](../tasks/00024-TASK.md) | — | live |
 <!-- planning:children:end -->
 
 ## Progress
 
 The [read-only Users directory](../tasks/00024-TASK.md) passed independent Review and QA and satisfies AC-02.
-Invitation recovery, lifecycle changes, role assignment and other-user session administration remain open.
+Invitation recovery, lifecycle changes, role assignment and other-user session administration remain open on
+the holds in their TASKs; no accepted behavior or requirements are removed.
