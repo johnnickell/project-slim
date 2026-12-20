@@ -13,10 +13,10 @@ blocked_by:
 
 Converted from PRD-00002 under [TASK-00001](../tasks/00001-TASK.md); see the [mapping](../MIGRATION.md).
 EPIC-00003 is a migration-only grouping, not a new program or release commitment. Status remains in-progress because
-Common 2.0 preparation remains unresolved, not because ongoing certification is newly authorized.
+Common 2.0 preparation is ready and still outstanding.
 
 Children: [TASK-00012](../tasks/00012-TASK.md) (historical adoption), [TASK-00014](../tasks/00014-TASK.md) (historical
-recertification), [TASK-00013](../tasks/00013-TASK.md) (needs-info; no Common 2.0 implementation authority), and
+recertification), [TASK-00013](../tasks/00013-TASK.md) (paired dependency assessment), and
 [TASK-00016](../tasks/00016-TASK.md) (PR #11's lean-gate handoff; wontfix after explicit scope/coverage reconciliation).
 The T-00006 in the incoming source body means TASK-00016, not TASK-00015's superseded bootstrap proposal.
 [EPIC-00001](../epics/00001-EPIC.md) supersedes the historical ongoing matrix/receipt obligations below. Retirement is
@@ -30,8 +30,8 @@ unfinished. The source body from `c19e0b9` is retained below as history, not fre
 <!-- planning:children:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
+| 6 | [TASK-00013 — Qualify Common 2 and AccessControl together in Slim](../tasks/00013-TASK.md) | [TICKET-00014](00014-TICKET.md) | ready-for-agent | — | — | live |
 | — | [TASK-00012 — Adopt Fight Common 1.2](../tasks/00012-TASK.md) | [TICKET-00014](00014-TICKET.md) | done | — | — | live |
-| — | [TASK-00013 — Prepare Fight Common 2.0 Migration](../tasks/00013-TASK.md) | [TICKET-00014](00014-TICKET.md) | needs-info | — | — | live |
 | — | [TASK-00014 — Re-certify Rewritten Fight Common Candidate](../tasks/00014-TASK.md) | [TICKET-00014](00014-TICKET.md) | done | — | — | live |
 | — | [TASK-00016 — Establish the Lean Slim Pre-Submit Quality Gate](../tasks/00016-TASK.md) | [TICKET-00014](00014-TICKET.md) | wontfix | — | — | live |
 <!-- planning:children:end -->

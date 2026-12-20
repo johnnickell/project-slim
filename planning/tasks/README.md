@@ -26,19 +26,22 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | 2 | [TASK-00050 — Use the shared CommandBus for Role writes](00050-TASK.md) | Standalone chore | done | [TASK-00023](00023-TASK.md) | — | live |
 | 2 | [TASK-00063 — Restore layer ownership for Users directory queries](00063-TASK.md) | Standalone chore | done | [TASK-00024](00024-TASK.md) | — | live |
 | 2 | [TASK-00065 — Assign Slim backlog testing and evidence collection to the QA agent](00065-TASK.md) | Standalone chore | done | — | — | live |
+| 2 | [TASK-00068 — Pin Slim v3 preview without enrolling standalone reads](00068-TASK.md) | Standalone chore | needs-info | [TASK-00066](00066-TASK.md) | [TASK-00066](00066-TASK.md) | live |
 | 3 | [TASK-00003 — Establish Independent Review Handoffs](00003-TASK.md) | [TICKET-00007](../tickets/00007-TICKET.md) | done | [TASK-00001](00001-TASK.md) | — | live |
 | 4 | [TASK-00004 — Establish Ownership and PHP Conventions](00004-TASK.md) | [TICKET-00008](../tickets/00008-TICKET.md) | done | [TASK-00001](00001-TASK.md) | — | live |
 | 4 | [TASK-00060 — Keep Slim run evidence in its owning workspace](00060-TASK.md) | Standalone chore | done | [TASK-00058](00058-TASK.md) | — | live |
 | 5 | [TASK-00005 — Retire Framework Certification](00005-TASK.md) | [TICKET-00009](../tickets/00009-TICKET.md) | done | [TASK-00001](00001-TASK.md) | — | live |
 | 6 | [TASK-00006 — Qualify Released Dependencies](00006-TASK.md) | [TICKET-00010](../tickets/00010-TICKET.md) | done | [TASK-00005](00005-TASK.md) | — | live |
+| 6 | [TASK-00013 — Qualify Common 2 and AccessControl together in Slim](00013-TASK.md) | [TICKET-00014](../tickets/00014-TICKET.md) | ready-for-agent | — | — | live |
 | 7 | [TASK-00007 — Make Development Runtime Worktree-Safe](00007-TASK.md) | [TICKET-00011](../tickets/00011-TICKET.md) | done | [TASK-00001](00001-TASK.md) | — | live |
+| 7 | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](00037-TASK.md) | [TICKET-00020](../tickets/00020-TICKET.md) | ready-for-agent | — | — | live |
 | 8 | [TASK-00008 — Align Behavior Suites and Coverage](00008-TASK.md) | [TICKET-00011](../tickets/00011-TICKET.md) | done | [TASK-00006](00006-TASK.md), [TASK-00007](00007-TASK.md) | — | live |
+| 8 | [TASK-00039 — Persist required audit with shipped account changes](00039-TASK.md) | [TICKET-00021](../tickets/00021-TICKET.md) | ready-for-agent | [TASK-00037](00037-TASK.md) | [TASK-00037](00037-TASK.md) | live |
 | 9 | [TASK-00009 — Deliver the Canonical Quality Gate](00009-TASK.md) | [TICKET-00011](../tickets/00011-TICKET.md) | done | [TASK-00002](00002-TASK.md), [TASK-00003](00003-TASK.md), [TASK-00004](00004-TASK.md), [TASK-00008](00008-TASK.md) | — | live |
 | 10 | [TASK-00010 — Sanitize HTTP Failures](00010-TASK.md) | [TICKET-00012](../tickets/00012-TICKET.md) | done | [TASK-00009](00009-TASK.md) | — | live |
-| 10 | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](00038-TASK.md) | [TICKET-00020](../tickets/00020-TICKET.md) | needs-info | [TASK-00037](00037-TASK.md), [TASK-00039](00039-TASK.md) | [TASK-00037](00037-TASK.md), [TASK-00039](00039-TASK.md) | live |
+| 10 | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](00038-TASK.md) | [TICKET-00020](../tickets/00020-TICKET.md) | needs-info | [TASK-00037](00037-TASK.md), [TASK-00039](00039-TASK.md), [TASK-00013](00013-TASK.md) | [TASK-00037](00037-TASK.md), [TASK-00039](00039-TASK.md), [TASK-00013](00013-TASK.md) | live |
 | — | [TASK-00011 — Establish the Governed Slim Starter Foundation](00011-TASK.md) | [TICKET-00013](../tickets/00013-TICKET.md) | done | — | — | live |
 | — | [TASK-00012 — Adopt Fight Common 1.2](00012-TASK.md) | [TICKET-00014](../tickets/00014-TICKET.md) | done | — | — | live |
-| — | [TASK-00013 — Prepare Fight Common 2.0 Migration](00013-TASK.md) | [TICKET-00014](../tickets/00014-TICKET.md) | needs-info | — | — | live |
 | — | [TASK-00014 — Re-certify Rewritten Fight Common Candidate](00014-TASK.md) | [TICKET-00014](../tickets/00014-TICKET.md) | done | — | — | live |
 | — | [TASK-00015 — Establish the Requirement, Task, and Review Planning Surface](00015-TASK.md) | [TICKET-00015](../tickets/00015-TICKET.md) | wontfix | — | — | live |
 | — | [TASK-00016 — Establish the Lean Slim Pre-Submit Quality Gate](00016-TASK.md) | [TICKET-00014](../tickets/00014-TICKET.md) | wontfix | — | — | live |
@@ -59,8 +62,6 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | — | [TASK-00034 — Start and stop the isolated web and PostgreSQL runtime](00034-TASK.md) | [TICKET-00019](../tickets/00019-TICKET.md) | ready-for-agent | — | — | live |
 | — | [TASK-00035 — Operate the checkout's worker, scheduler, and private Redis](00035-TASK.md) | [TICKET-00019](../tickets/00019-TICKET.md) | ready-for-agent | [TASK-00034](00034-TASK.md) | [TASK-00034](00034-TASK.md) | live |
 | — | [TASK-00036 — Serve a private Mercure stream through Slim's gateway](00036-TASK.md) | [TICKET-00019](../tickets/00019-TICKET.md) | ready-for-agent | [TASK-00034](00034-TASK.md) | [TASK-00034](00034-TASK.md) | live |
-| — | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](00037-TASK.md) | [TICKET-00020](../tickets/00020-TICKET.md) | ready-for-agent | — | — | live |
-| — | [TASK-00039 — Persist required audit with shipped account changes](00039-TASK.md) | [TICKET-00021](../tickets/00021-TICKET.md) | ready-for-agent | [TASK-00037](00037-TASK.md) | [TASK-00037](00037-TASK.md) | live |
 | — | [TASK-00040 — Limit password-reset requests without revealing accounts](00040-TASK.md) | [TICKET-00021](../tickets/00021-TICKET.md) | needs-info | — | — | live |
 | — | [TASK-00041 — Export and check the private OpenAPI 3.1 contract](00041-TASK.md) | [TICKET-00022](../tickets/00022-TICKET.md) | ready-for-agent | — | — | live |
 | — | [TASK-00042 — Serve authorized read-only Swagger](00042-TASK.md) | [TICKET-00022](../tickets/00022-TICKET.md) | ready-for-agent | [TASK-00041](00041-TASK.md) | [TASK-00041](00041-TASK.md) | live |
@@ -79,7 +80,6 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | — | [TASK-00059 — Move Role write transactions behind the command handlers](00059-TASK.md) | Standalone chore | needs-info | [TASK-00050](00050-TASK.md) | — | live |
 | — | [TASK-00061 — Retire the Slim file backlog at hosted activation](00061-TASK.md) | Standalone chore | needs-info | [TASK-00058](00058-TASK.md) | — | live |
 | — | [TASK-00062 — Reconcile historical Slim run evidence](00062-TASK.md) | Standalone chore | ready-for-agent | [TASK-00060](00060-TASK.md) | — | live |
-| — | [TASK-00068 — Pin Slim v3 preview without enrolling standalone reads](00068-TASK.md) | Standalone chore | needs-info | [TASK-00066](00066-TASK.md) | [TASK-00066](00066-TASK.md) | live |
 | — | [TASK-00069 — Shorten Slim’s engineering entry and workflow guidance](00069-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
 | — | [TASK-00070 — Make Slim’s architecture and operating docs current](00070-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
 | — | [TASK-00071 — Check planning once per Slim build](00071-TASK.md) | Standalone chore | ready-for-agent | — | — | live |

@@ -61,7 +61,7 @@ and [TASK-00040 — Limit password-reset requests without revealing accounts](..
 <!-- planning:children:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
-| — | [TASK-00039 — Persist required audit with shipped account changes](../tasks/00039-TASK.md) | [TICKET-00021](00021-TICKET.md) | ready-for-agent | [TASK-00037](../tasks/00037-TASK.md) | [TASK-00037](../tasks/00037-TASK.md) | live |
+| 8 | [TASK-00039 — Persist required audit with shipped account changes](../tasks/00039-TASK.md) | [TICKET-00021](00021-TICKET.md) | ready-for-agent | [TASK-00037](../tasks/00037-TASK.md) | [TASK-00037](../tasks/00037-TASK.md) | live |
 | — | [TASK-00040 — Limit password-reset requests without revealing accounts](../tasks/00040-TASK.md) | [TICKET-00021](00021-TICKET.md) | needs-info | — | — | live |
 <!-- planning:children:end -->
 
