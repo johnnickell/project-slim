@@ -8,7 +8,7 @@ Only the [TASK Board](../tickets/BOARD.md) routes executable work.
 | --- | --- | --- | --- |
 | [EPIC-00001 — Align Engineering and Delivery](00001-EPIC.md) | unversioned | done | live |
 | [EPIC-00002 — Governed Slim Starter Foundation](00002-EPIC.md) | Historical foundation; no release target | done | live |
-| [EPIC-00003 — Fight Common Adoption Continuity](00003-EPIC.md) | Qualify Common 2 with AccessControl | in-progress | live |
+| [EPIC-00003 — Fight Common Adoption Continuity](00003-EPIC.md) | Qualify Common 2 with AccessControl | done | live |
 | [EPIC-00004 — Adopt the shared React account and administration frontend](00004-EPIC.md) | Slim-local human accounts and administration | ready-for-agent | live |
 | [EPIC-00005 — Complete Slim's local AccessControl starter](00005-EPIC.md) | Complete local AccessControl starter | ready-for-agent | live |
 <!-- planning:index:end -->

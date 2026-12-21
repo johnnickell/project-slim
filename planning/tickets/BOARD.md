@@ -26,7 +26,7 @@ Requirements are not executable work; see the [requirement index](README.md). [M
 | --- | --- | --- | --- |
 | Needs Info / Human Action | [TASK-00066 — Adopt shared PHP tools and verified Docker retirement in Slim](../tasks/00066-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00068 — Pin Slim v3 preview without enrolling standalone reads](../tasks/00068-TASK.md) | needs-info | [TASK-00066](../tasks/00066-TASK.md) |
-| Needs Info / Human Action | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | needs-info | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md), [TASK-00013](../tasks/00013-TASK.md) |
+| Needs Info / Human Action | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | needs-info | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) |
 | Needs Info / Human Action | [TASK-00025 — Invite users and recover pending invitations](../tasks/00025-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00026 — Enable, disable, and restore users](../tasks/00026-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00027 — Assign and remove user roles](../tasks/00027-TASK.md) | needs-info | — |
@@ -41,7 +41,7 @@ Requirements are not executable work; see the [requirement index](README.md). [M
 | Needs Info / Human Action | [TASK-00056 — Reuse AccessControl Role and Permission catalog reads](../tasks/00056-TASK.md) | needs-info | [TASK-00053](../tasks/00053-TASK.md) |
 | Needs Info / Human Action | [TASK-00059 — Move Role write transactions behind the command handlers](../tasks/00059-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00061 — Retire the Slim file backlog at hosted activation](../tasks/00061-TASK.md) | needs-info | — |
-| Ready Frontier | [TASK-00013 — Qualify Common 2 and AccessControl together in Slim](../tasks/00013-TASK.md) | ready-for-agent | — |
+| Ready Frontier | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](../tasks/00037-TASK.md) | ready-for-agent | — |
 <!-- planning:next:end -->
 
 ## Now
@@ -116,7 +116,7 @@ is still required there. PR #12 is already merged into `develop` at `eec7d06`.
 [TASK-00017](../tasks/00017-TASK.md)'s independently accepted and QA-passed PHP 8.5.12 security repair is merged
 through [PR #15](https://github.com/johnnickell/project-slim/pull/15) at `922b55f`; neither is a current merge request.
 
-[TASK-00013](../tasks/00013-TASK.md) can now qualify Common 2 with AccessControl. New-only refresh and archive tooling are implemented by TASK-00002;
+New-only refresh and archive tooling are implemented by TASK-00002;
 archive apply/link repair has not been dynamically exercised. No actual archive was requested.
 
 ## Active Work
@@ -157,7 +157,6 @@ Completed edges remain history, not blockers. Readiness never grants execution a
 <!-- planning:ready:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
-| 6 | [TASK-00013 — Qualify Common 2 and AccessControl together in Slim](../tasks/00013-TASK.md) | [TICKET-00014](00014-TICKET.md) | ready-for-agent | — | — | live |
 | 7 | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](../tasks/00037-TASK.md) | [TICKET-00020](00020-TICKET.md) | ready-for-agent | — | — | live |
 | — | [TASK-00034 — Start and stop the isolated web and PostgreSQL runtime](../tasks/00034-TASK.md) | [TICKET-00019](00019-TICKET.md) | ready-for-agent | — | — | live |
 | — | [TASK-00041 — Export and check the private OpenAPI 3.1 contract](../tasks/00041-TASK.md) | [TICKET-00022](00022-TICKET.md) | ready-for-agent | — | — | live |
@@ -196,7 +195,7 @@ belongs to TASK-00008/00009, not a duplicate gate.
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [TASK-00066 — Adopt shared PHP tools and verified Docker retirement in Slim](../tasks/00066-TASK.md) | Standalone chore | needs-info | — | — | live |
 | 2 | [TASK-00068 — Pin Slim v3 preview without enrolling standalone reads](../tasks/00068-TASK.md) | Standalone chore | needs-info | [TASK-00066](../tasks/00066-TASK.md) | [TASK-00066](../tasks/00066-TASK.md) | live |
-| 10 | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | needs-info | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md), [TASK-00013](../tasks/00013-TASK.md) | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md), [TASK-00013](../tasks/00013-TASK.md) | live |
+| 10 | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | needs-info | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md), [TASK-00013](../tasks/00013-TASK.md) | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | live |
 | — | [TASK-00025 — Invite users and recover pending invitations](../tasks/00025-TASK.md) | [TICKET-00018](00018-TICKET.md) | needs-info | [TASK-00024](../tasks/00024-TASK.md) | — | live |
 | — | [TASK-00026 — Enable, disable, and restore users](../tasks/00026-TASK.md) | [TICKET-00018](00018-TICKET.md) | needs-info | [TASK-00024](../tasks/00024-TASK.md) | — | live |
 | — | [TASK-00027 — Assign and remove user roles](../tasks/00027-TASK.md) | [TICKET-00018](00018-TICKET.md) | needs-info | [TASK-00024](../tasks/00024-TASK.md), [TASK-00022](../tasks/00022-TASK.md) | — | live |
@@ -240,6 +239,7 @@ preserved as historical narrative, not a second status authority.
 | 4 | [TASK-00060 — Keep Slim run evidence in its owning workspace](../tasks/00060-TASK.md) | Standalone chore | done | [TASK-00058](../tasks/00058-TASK.md) | — | live |
 | 5 | [TASK-00005 — Retire Framework Certification](../tasks/00005-TASK.md) | [TICKET-00009](00009-TICKET.md) | done | [TASK-00001](../tasks/00001-TASK.md) | — | live |
 | 6 | [TASK-00006 — Qualify Released Dependencies](../tasks/00006-TASK.md) | [TICKET-00010](00010-TICKET.md) | done | [TASK-00005](../tasks/00005-TASK.md) | — | live |
+| 6 | [TASK-00013 — Qualify Common 2 and AccessControl together in Slim](../tasks/00013-TASK.md) | [TICKET-00014](00014-TICKET.md) | done | — | — | live |
 | 7 | [TASK-00007 — Make Development Runtime Worktree-Safe](../tasks/00007-TASK.md) | [TICKET-00011](00011-TICKET.md) | done | [TASK-00001](../tasks/00001-TASK.md) | — | live |
 | 8 | [TASK-00008 — Align Behavior Suites and Coverage](../tasks/00008-TASK.md) | [TICKET-00011](00011-TICKET.md) | done | [TASK-00006](../tasks/00006-TASK.md), [TASK-00007](../tasks/00007-TASK.md) | — | live |
 | 9 | [TASK-00009 — Deliver the Canonical Quality Gate](../tasks/00009-TASK.md) | [TICKET-00011](00011-TICKET.md) | done | [TASK-00002](../tasks/00002-TASK.md), [TASK-00003](../tasks/00003-TASK.md), [TASK-00004](../tasks/00004-TASK.md), [TASK-00008](../tasks/00008-TASK.md) | — | live |

@@ -2,7 +2,7 @@
 id: TICKET-00014
 epic: EPIC-00003
 title: Fight Common Version Adoption and Support Evidence
-status: in-progress
+status: done
 order:
 blocked_by:
 ---
@@ -12,8 +12,8 @@ blocked_by:
 ## Migration Provenance and Current Boundary
 
 Converted from PRD-00002 under [TASK-00001](../tasks/00001-TASK.md); see the [mapping](../MIGRATION.md).
-EPIC-00003 is a migration-only grouping, not a new program or release commitment. Status remains in-progress because
-Common 2.0 preparation is ready and still outstanding.
+EPIC-00003 is a migration-only grouping, not a new program or release commitment.
+[TASK-00013](../tasks/00013-TASK.md#qualification-result) completed the paired dependency assessment; adoption remains separate.
 
 Children: [TASK-00012](../tasks/00012-TASK.md) (historical adoption), [TASK-00014](../tasks/00014-TASK.md) (historical
 recertification), [TASK-00013](../tasks/00013-TASK.md) (paired dependency assessment), and
@@ -22,15 +22,15 @@ The T-00006 in the incoming source body means TASK-00016, not TASK-00015's super
 [EPIC-00001](../epics/00001-EPIC.md) supersedes the historical ongoing matrix/receipt obligations below. Retirement is
 TASK-00005 work. The 2026-10-24 adoption decision assigns remaining dependency/coverage/gate scope to TASK-00006/
 00008/00009 and supersedes TASK-00016 without a duplicate implementation. Use the Agent OS coverage model recorded
-in EPIC-00001, not either historical threshold proposal. Parent completion does not apply while TASK-00013 remains
-unfinished. The source body from `c19e0b9` is retained below as history, not fresh gate evidence.
+in EPIC-00001, not either historical threshold proposal. All child records are now terminal.
+The source body from `c19e0b9` is retained below as history, not fresh gate evidence.
 
 ## Child TASK status projection
 
 <!-- planning:children:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
-| 6 | [TASK-00013 — Qualify Common 2 and AccessControl together in Slim](../tasks/00013-TASK.md) | [TICKET-00014](00014-TICKET.md) | ready-for-agent | — | — | live |
+| 6 | [TASK-00013 — Qualify Common 2 and AccessControl together in Slim](../tasks/00013-TASK.md) | [TICKET-00014](00014-TICKET.md) | done | — | — | live |
 | — | [TASK-00012 — Adopt Fight Common 1.2](../tasks/00012-TASK.md) | [TICKET-00014](00014-TICKET.md) | done | — | — | live |
 | — | [TASK-00014 — Re-certify Rewritten Fight Common Candidate](../tasks/00014-TASK.md) | [TICKET-00014](00014-TICKET.md) | done | — | — | live |
 | — | [TASK-00016 — Establish the Lean Slim Pre-Submit Quality Gate](../tasks/00016-TASK.md) | [TICKET-00014](00014-TICKET.md) | wontfix | — | — | live |
