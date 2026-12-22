@@ -24,7 +24,6 @@ Requirements are not executable work; see the [requirement index](README.md). [M
 <!-- planning:next:start -->
 | Route | TASK | Status | Unfinished blockers |
 | --- | --- | --- | --- |
-| Needs Info / Human Action | [TASK-00066 — Adopt shared PHP tools and verified Docker retirement in Slim](../tasks/00066-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00068 — Pin Slim v3 preview without enrolling standalone reads](../tasks/00068-TASK.md) | needs-info | [TASK-00066](../tasks/00066-TASK.md) |
 | Needs Info / Human Action | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | needs-info | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) |
 | Needs Info / Human Action | [TASK-00025 — Invite users and recover pending invitations](../tasks/00025-TASK.md) | needs-info | — |
@@ -41,7 +40,7 @@ Requirements are not executable work; see the [requirement index](README.md). [M
 | Needs Info / Human Action | [TASK-00056 — Reuse AccessControl Role and Permission catalog reads](../tasks/00056-TASK.md) | needs-info | [TASK-00053](../tasks/00053-TASK.md) |
 | Needs Info / Human Action | [TASK-00059 — Move Role write transactions behind the command handlers](../tasks/00059-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00061 — Retire the Slim file backlog at hosted activation](../tasks/00061-TASK.md) | needs-info | — |
-| Ready Frontier | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](../tasks/00037-TASK.md) | ready-for-agent | — |
+| Ready Frontier | [TASK-00066 — Adopt shared PHP tools and verified Docker retirement in Slim](../tasks/00066-TASK.md) | ready-for-agent | — |
 <!-- planning:next:end -->
 
 ## Now
@@ -157,6 +156,7 @@ Completed edges remain history, not blockers. Readiness never grants execution a
 <!-- planning:ready:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
+| 1 | [TASK-00066 — Adopt shared PHP tools and verified Docker retirement in Slim](../tasks/00066-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
 | 7 | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](../tasks/00037-TASK.md) | [TICKET-00020](00020-TICKET.md) | ready-for-agent | — | — | live |
 | — | [TASK-00034 — Start and stop the isolated web and PostgreSQL runtime](../tasks/00034-TASK.md) | [TICKET-00019](00019-TICKET.md) | ready-for-agent | — | — | live |
 | — | [TASK-00041 — Export and check the private OpenAPI 3.1 contract](../tasks/00041-TASK.md) | [TICKET-00022](00022-TICKET.md) | ready-for-agent | — | — | live |
@@ -193,7 +193,6 @@ belongs to TASK-00008/00009, not a duplicate gate.
 <!-- planning:info:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [TASK-00066 — Adopt shared PHP tools and verified Docker retirement in Slim](../tasks/00066-TASK.md) | Standalone chore | needs-info | — | — | live |
 | 2 | [TASK-00068 — Pin Slim v3 preview without enrolling standalone reads](../tasks/00068-TASK.md) | Standalone chore | needs-info | [TASK-00066](../tasks/00066-TASK.md) | [TASK-00066](../tasks/00066-TASK.md) | live |
 | 10 | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | needs-info | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md), [TASK-00013](../tasks/00013-TASK.md) | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | live |
 | — | [TASK-00025 — Invite users and recover pending invitations](../tasks/00025-TASK.md) | [TICKET-00018](00018-TICKET.md) | needs-info | [TASK-00024](../tasks/00024-TASK.md) | — | live |
