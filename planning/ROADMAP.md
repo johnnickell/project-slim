@@ -12,7 +12,6 @@ The [current planning handoff](tickets/BOARD.md#current-planning-handoff) owns d
 <!-- planning:execution:start -->
 | Route | TASK | Status | Unfinished blockers |
 | --- | --- | --- | --- |
-| Needs Info / Human Action | [TASK-00066 — Adopt shared PHP tools and verified Docker retirement in Slim](tasks/00066-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00068 — Pin Slim v3 preview without enrolling standalone reads](tasks/00068-TASK.md) | needs-info | [TASK-00066](tasks/00066-TASK.md) |
 | Needs Info / Human Action | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](tasks/00038-TASK.md) | needs-info | [TASK-00037](tasks/00037-TASK.md), [TASK-00039](tasks/00039-TASK.md) |
 | Needs Info / Human Action | [TASK-00025 — Invite users and recover pending invitations](tasks/00025-TASK.md) | needs-info | — |
@@ -29,7 +28,7 @@ The [current planning handoff](tickets/BOARD.md#current-planning-handoff) owns d
 | Needs Info / Human Action | [TASK-00056 — Reuse AccessControl Role and Permission catalog reads](tasks/00056-TASK.md) | needs-info | [TASK-00053](tasks/00053-TASK.md) |
 | Needs Info / Human Action | [TASK-00059 — Move Role write transactions behind the command handlers](tasks/00059-TASK.md) | needs-info | — |
 | Needs Info / Human Action | [TASK-00061 — Retire the Slim file backlog at hosted activation](tasks/00061-TASK.md) | needs-info | — |
-| Ready Frontier | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](tasks/00037-TASK.md) | ready-for-agent | — |
+| Ready Frontier | [TASK-00066 — Adopt shared PHP tools and verified Docker retirement in Slim](tasks/00066-TASK.md) | ready-for-agent | — |
 <!-- planning:execution:end -->
 
 [TASK-00009's canonical gate](tasks/00009-TASK.md#post-merge-reconciliation--pr-20) is integrated through PR #20.
