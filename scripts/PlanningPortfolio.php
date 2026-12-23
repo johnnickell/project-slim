@@ -2,20 +2,34 @@
 
 declare(strict_types=1);
 
-use Fight\Tooling\VerificationSelection;
+namespace App\Tooling\Planning;
 
+use Fight\Tooling\VerificationSelection;
+use RuntimeException;
+
+/**
+ * Class PlanningPortfolio
+ *
+ * Reads and validates Slim's hierarchy, dependencies and Markdown links
+ */
 final class PlanningPortfolio
 {
     public const array DIRECTORIES = ['EPIC' => 'epics', 'TICKET' => 'tickets', 'TASK' => 'tasks'];
     public const array TERMINAL = ['done', 'wontfix'];
     public const string LINK = '~!?\[[^\]]*\]\(([^\s)]+)~';
-    private const array STATUSES = ['needs-triage', 'needs-info', 'ready-for-agent', 'ready-for-human', 'in-progress', 'done', 'wontfix'];
+
+    private const array STATUSES = [
+        'needs-triage', 'needs-info', 'ready-for-agent', 'ready-for-human', 'in-progress', 'done', 'wontfix'
+    ];
     private const array FIELDS = [
-        'EPIC' => ['id', 'title', 'status', 'target'],
+        'EPIC'   => ['id', 'title', 'status', 'target'],
         'TICKET' => ['id', 'epic', 'title', 'status', 'order', 'blocked_by'],
-        'TASK' => ['id', 'ticket', 'kind', 'title', 'status', 'order', 'blocked_by', 'pr']
+        'TASK'   => ['id', 'ticket', 'kind', 'title', 'status', 'order', 'blocked_by', 'pr']
     ];
 
+    /**
+     * Checks the planning portfolio and writes derived changes only when requested
+     */
     public static function check(bool $write): int
     {
         $documents = self::documents();
@@ -26,7 +40,8 @@ final class PlanningPortfolio
         [$changes, $records, $ready] = PlanningViews::refresh($records, $documents);
         if ($changes !== [] && !$write) {
             throw new RuntimeException(implode("\n- ", array_map(
-                static fn (string $path): string => "$path: stale planning view/parent; run ./bin/planning-check --write",
+                static fn (string $path): string =>
+                    "$path: stale planning view/parent; run ./bin/planning-check --write",
                 array_keys($changes)
             )));
         }
@@ -50,6 +65,9 @@ final class PlanningPortfolio
         return 0;
     }
 
+    /**
+     * Reads repository-owned UTF-8 Markdown, preserving the exact file bytes
+     */
     public static function documents(): array
     {
         $paths = VerificationSelection::records(VerificationSelection::git([
@@ -73,6 +91,9 @@ final class PlanningPortfolio
         return $documents;
     }
 
+    /**
+     * Rejects writes through a missing or aliased path
+     */
     public static function requireOwnedPath(string $path): void
     {
         if (realpath($path) !== getcwd().'/'.$path) {
@@ -80,6 +101,9 @@ final class PlanningPortfolio
         }
     }
 
+    /**
+     * Writes the proposed Markdown and reports an incomplete write
+     */
     public static function write(string $path, string $text): void
     {
         if (file_put_contents($path, $text) !== strlen($text)) {
@@ -87,28 +111,46 @@ final class PlanningPortfolio
         }
     }
 
+    /**
+     * Identifies completed and intentionally closed records
+     */
     public static function terminal(array $record): bool
     {
         return in_array($record['status'], self::TERMINAL, true);
     }
 
+    /**
+     * Identifies records outside the archive directories
+     */
     public static function live(array $record): bool
     {
         return basename(dirname($record['path'])) !== 'archive';
     }
 
+    /**
+     * Returns the parent identity or an empty string for a top-level or standalone record
+     */
     public static function parent(array $record): string
     {
         return $record['ticket'] ?? $record['epic'] ?? '';
     }
 
+    /**
+     * Finds direct children, including archived records
+     */
     public static function children(array $records, string $id): array
     {
         $childType = str_starts_with($id, 'EPIC-') ? 'TICKET' : 'TASK';
 
-        return array_filter($records, static fn (array $record): bool => $record['type'] === $childType && self::parent($record) === $id);
+        return array_filter(
+            $records,
+            static fn (array $record): bool => $record['type'] === $childType && self::parent($record) === $id
+        );
     }
 
+    /**
+     * Returns validated records keyed by identity or reports portfolio errors together
+     */
     public static function validate(array $documents): array
     {
         $records = $paths = $errors = [];
@@ -163,6 +205,56 @@ final class PlanningPortfolio
         return $records;
     }
 
+    /**
+     * Resolves a local Markdown link target relative to the checkout root
+     */
+    public static function target(string $source, string $target): ?string
+    {
+        $url = parse_url($target);
+        if ($url === false) {
+            throw new RuntimeException("Malformed Markdown target '$target'");
+        }
+        if (isset($url['scheme']) || isset($url['host']) || !isset($url['path'])) {
+            return null;
+        }
+        $path = rawurldecode($url['path']);
+        if (str_contains($path, "\0")) {
+            throw new RuntimeException("Malformed Markdown target '$target'");
+        }
+        $parts = [];
+        foreach (explode('/', str_starts_with($path, '/') ? $path : dirname($source).'/'.$path) as $part) {
+            if ($part === '' || $part === '.') {
+                continue;
+            }
+            if ($part === '..' && $parts !== [] && end($parts) !== '..') {
+                array_pop($parts);
+            } else {
+                $parts[] = $part;
+            }
+        }
+
+        return implode('/', $parts);
+    }
+
+    /**
+     * Computes a relative link between repository paths
+     */
+    public static function relative(string $source, string $destination): string
+    {
+        $directory = dirname($source);
+        $from = $directory === '.' ? [] : explode('/', $directory);
+        $to = explode('/', $destination);
+        while ($from !== [] && $to !== [] && $from[0] === $to[0]) {
+            array_shift($from);
+            array_shift($to);
+        }
+
+        return rtrim(str_repeat('../', count($from)).implode('/', $to), '/') ?: '.';
+    }
+
+    /**
+     * Identifies documents that must use the work-record schema
+     */
     private static function isRecord(string $path, string $text): bool
     {
         if (!str_starts_with($path, 'planning/')) {
@@ -185,6 +277,9 @@ final class PlanningPortfolio
         );
     }
 
+    /**
+     * Parses a record and enforces its metadata, kind and path rules
+     */
     private static function record(string $path, string $text): array
     {
         if (preg_match('/\A---\R(.*?)\R---(?:\R|\z)/s', $text, $header) !== 1) {
@@ -248,11 +343,15 @@ final class PlanningPortfolio
                 throw new RuntimeException('pr must be empty or an HTTP(S) URL');
             }
         }
-        $blockers = ($fields['blocked_by'] ?? '') === '' ? [] : array_map(trim(...), explode(',', $fields['blocked_by']));
+        $blockedBy = $fields['blocked_by'] ?? '';
+        $blockers = $blockedBy === '' ? [] : array_map(trim(...), explode(',', $blockedBy));
 
         return $fields + ['type' => $type, 'path' => $path, 'blockers' => $blockers];
     }
 
+    /**
+     * Collects invalid relationships and cycles in the dependency graph
+     */
     private static function validateRelationships(array $records, array &$errors): void
     {
         foreach ($records as $record) {
@@ -276,6 +375,7 @@ final class PlanningPortfolio
         $visit = static function (string $id) use (&$visit, &$visiting, &$visited, &$errors, $records): void {
             if (isset($visiting[$id])) {
                 $errors[] = "Dependency cycle at $id";
+
                 return;
             }
             if (isset($visited[$id]) || !isset($records[$id])) {
@@ -293,47 +393,9 @@ final class PlanningPortfolio
         }
     }
 
-    public static function target(string $source, string $target): ?string
-    {
-        $url = parse_url($target);
-        if ($url === false) {
-            throw new RuntimeException("Malformed Markdown target '$target'");
-        }
-        if (isset($url['scheme']) || isset($url['host']) || !isset($url['path'])) {
-            return null;
-        }
-        $path = rawurldecode($url['path']);
-        if (str_contains($path, "\0")) {
-            throw new RuntimeException("Malformed Markdown target '$target'");
-        }
-        $parts = [];
-        foreach (explode('/', str_starts_with($path, '/') ? $path : dirname($source).'/'.$path) as $part) {
-            if ($part === '' || $part === '.') {
-                continue;
-            }
-            if ($part === '..' && $parts !== [] && end($parts) !== '..') {
-                array_pop($parts);
-            } else {
-                $parts[] = $part;
-            }
-        }
-
-        return implode('/', $parts);
-    }
-
-    public static function relative(string $source, string $destination): string
-    {
-        $directory = dirname($source);
-        $from = $directory === '.' ? [] : explode('/', $directory);
-        $to = explode('/', $destination);
-        while ($from !== [] && $to !== [] && $from[0] === $to[0]) {
-            array_shift($from);
-            array_shift($to);
-        }
-
-        return rtrim(str_repeat('../', count($from)).implode('/', $to), '/') ?: '.';
-    }
-
+    /**
+     * Converts paths inside the checkout to relative paths while leaving external paths absolute
+     */
     private static function checkoutRelative(string $physical): string
     {
         $prefix = getcwd().'/';

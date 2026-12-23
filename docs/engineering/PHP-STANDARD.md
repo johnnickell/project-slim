@@ -10,8 +10,8 @@ path, result and reason. If a tool or prerequisite is missing, report what could
 Start at the repository root on the proposed revision. Record `git rev-parse HEAD` and `git status --short`.
 On a clean checkout that needs setup, follow [local tooling](LOCAL_TOOLING.md#select-the-checkout) for the
 locked Composer and frontend dependencies and the checkout-owned `web` service. Use the bound project command
-for a TASK's lifecycle. Run `./bin/planning-check` for planning and `./bin/build` for the required
-gate. Read the coverage from that application run; do not rerun tests just to read coverage.
+for a TASK's lifecycle. Use `./bin/verify BASE` with the actual comparison base to run the required checks.
+Read the coverage from the application run when selected; do not rerun tests just to read coverage.
 Planning validation is offline and fails on invalid records, broken local file references or stale projections.
 
 | Rule | Owning check and input | How to read the result |

@@ -64,8 +64,8 @@ view freshness without writing. It derives unfinished TASK blockers without dele
 `./bin/planning-check --write` validates the portfolio and marker structure before completing eligible parents and
 refreshing projections; a second refresh changes nothing. Heading anchors are not validated. Unsupported arguments
 fail explicitly. New-only archive tooling has separate explicit-request/dry-run/apply rules below. TASK-00002
-performs no archives; archive apply/link repair is implemented but dynamically unexercised. Direct checks do not
-replace `./bin/build`, and no failing required gate permits a commit/publication.
+performs no archives; archive apply/link repair is implemented but dynamically unexercised. Follow the
+[pre-submit verification rules](#branches-review-and-pre-pr-synchronization) before committing or publishing.
 
 ## Automatic parent completion
 
@@ -281,7 +281,9 @@ Before final commit or PR:
 5. Refresh generated views explicitly when supported, then run read-only planning validation.
 6. Check that completed blockers are no longer treated as unresolved, while preserving dependency edges as history.
 7. Refresh Wayfinder continuity when its frontier or handoff changes.
-8. Run the full canonical `./bin/build`; focused checks do not replace it. Do not commit/publish with a failing gate.
+8. Run `./bin/verify BASE` with the actual comparison base. Recognized planning-only changes need offline
+   planning and whitespace checks. Mixed and other changes also require the full `./bin/build` gate;
+   focused checks do not replace it. Do not commit or publish if the comparison or a selected check fails.
 
 Independent review challenges requirements (Spec) and local engineering/delivery rules (Standards), discloses reviewer
 involvement, and identifies the exact reviewed snapshot and evidence. The [shared workflow binding](../docs/engineering/WORKFLOWS.md)

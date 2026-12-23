@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Tooling\Planning\PlanningArchive;
 use Fight\Tooling\PlanningCommand;
 use Fight\Tooling\Provider;
 
@@ -27,6 +28,7 @@ for ($index = 1; $index < count($argv); $index++) {
 }
 exit(PlanningCommand::archive(
     $arguments,
-    static fn (string $mode, array $selectors, bool $apply): int => PlanningArchive::run($mode, $selectors, $apply, $confirmation),
+    static fn (string $mode, array $selectors, bool $apply): int =>
+        PlanningArchive::run($mode, $selectors, $apply, $confirmation),
     $usage
 ));

@@ -2,11 +2,25 @@
 
 declare(strict_types=1);
 
+namespace App\Tooling\Planning;
+
+use RuntimeException;
+
+/**
+ * Class PlanningViews
+ *
+ * Projects planning records into marked Markdown sections
+ */
 final class PlanningViews
 {
-    private const array HEADERS = ['Order', 'Record', 'Parent', 'Status', 'Dependency history', 'Unfinished blockers', 'Location'];
+    private const array HEADERS = [
+        'Order', 'Record', 'Parent', 'Status', 'Dependency history', 'Unfinished blockers', 'Location'
+    ];
     private const array EPIC_HEADERS = ['Epic', 'Target', 'Status', 'Location'];
 
+    /**
+     * Computes eligible parent completions and only the documents that need an update
+     */
     public static function refresh(array $records, array $documents): array
     {
         $outputs = [];
@@ -16,11 +30,16 @@ final class PlanningViews
         // Complete TICKETs before EPICs, without rewriting terminal or archived parents.
         foreach (['TICKET', 'EPIC'] as $type) {
             foreach ($records as $id => $parent) {
-                if ($parent['type'] !== $type || !PlanningPortfolio::live($parent) || PlanningPortfolio::terminal($parent)) {
+                if (
+                    $parent['type'] !== $type
+                    || !PlanningPortfolio::live($parent)
+                    || PlanningPortfolio::terminal($parent)
+                ) {
                     continue;
                 }
                 $children = PlanningPortfolio::children($records, $id);
-                if ($children === [] || count(array_filter($children, PlanningPortfolio::terminal(...))) !== count($children)) {
+                $terminal = array_filter($children, PlanningPortfolio::terminal(...));
+                if ($children === [] || count($terminal) !== count($children)) {
                     continue;
                 }
                 $status = in_array('done', array_column($children, 'status'), true) ? 'done' : 'wontfix';
@@ -33,7 +52,10 @@ final class PlanningViews
             $first = $left['order'] ?? '';
             $second = $right['order'] ?? '';
 
-            return [$first === '', strlen($first), $first, $left['id']] <=> [$second === '', strlen($second), $second, $right['id']];
+            $leftKey = [$first === '', strlen($first), $first, $left['id']];
+            $rightKey = [$second === '', strlen($second), $second, $right['id']];
+
+            return $leftKey <=> $rightKey;
         });
         $byType = array_fill_keys(array_keys(PlanningPortfolio::DIRECTORIES), []);
         foreach ($records as $record) {
@@ -63,7 +85,8 @@ final class PlanningViews
         }
         foreach ($records as $id => $record) {
             if ($record['type'] !== 'TASK') {
-                $project($record['path'], 'children', $rows(PlanningPortfolio::children($records, $id), $record['path']));
+                $children = PlanningPortfolio::children($records, $id);
+                $project($record['path'], 'children', $rows($children, $record['path']));
             }
         }
 
@@ -84,12 +107,26 @@ final class PlanningViews
         $project($board, 'next', self::summary($groups, $records, $board));
         $roadmap = 'planning/ROADMAP.md';
         $project($roadmap, 'execution', self::summary($groups, $records, $roadmap));
-        $project($roadmap, 'active-epics', $epics(array_filter($byType['EPIC'], static fn (array $record): bool => !PlanningPortfolio::terminal($record)), $roadmap));
-        $project($roadmap, 'closed-epics', $epics(array_filter($byType['EPIC'], PlanningPortfolio::terminal(...)), $roadmap));
+        $activeEpics = array_filter(
+            $byType['EPIC'],
+            static fn (array $record): bool => !PlanningPortfolio::terminal($record)
+        );
+        $closedEpics = array_filter($byType['EPIC'], PlanningPortfolio::terminal(...));
+        $project($roadmap, 'active-epics', $epics($activeEpics, $roadmap));
+        $project($roadmap, 'closed-epics', $epics($closedEpics, $roadmap));
 
-        return [array_filter($outputs, static fn (string $text, string $path): bool => $text !== $documents[$path], ARRAY_FILTER_USE_BOTH), $records, $groups['ready']];
+        $changes = array_filter(
+            $outputs,
+            static fn (string $text, string $path): bool => $text !== $documents[$path],
+            ARRAY_FILTER_USE_BOTH
+        );
+
+        return [$changes, $records, $groups['ready']];
     }
 
+    /**
+     * Replaces a complete marker pair's contents without changing the surrounding Markdown
+     */
     private static function marked(string $text, string $name, string $body, string $path): string
     {
         preg_match_all('/<!-- planning:([a-z-]+):(start|end) -->/', $text, $matches, PREG_SET_ORDER);
@@ -111,9 +148,17 @@ final class PlanningViews
         [$before, $rest] = explode($start, $text, 2);
         [, $after] = explode($end, $rest, 2);
 
-        return $before.$start."\n".$body."\n".$end.$after;
+        // Match the document's first line ending so Git's CRLF checkout does not look stale.
+        preg_match('/\r?\n/', $text, $lineEnding);
+        $newline = $lineEnding[0] ?? "\n";
+        $replacement = str_replace("\n", $newline, "\n".$body."\n");
+
+        return $before.$start.$replacement.$end.$after;
     }
 
+    /**
+     * Renders the shared execution summary for the Board and Roadmap
+     */
     private static function summary(array $groups, array $records, string $source): string
     {
         $routes = ['Needs Info / Human Action' => $groups['info']];
@@ -139,21 +184,38 @@ final class PlanningViews
         return $body;
     }
 
+    /**
+     * Finds blockers that still prevent execution
+     */
     private static function unfinished(array $record, array $records): array
     {
-        return array_filter($record['blockers'], static fn (string $id): bool => !PlanningPortfolio::terminal($records[$id]));
+        return array_filter(
+            $record['blockers'],
+            static fn (string $id): bool => !PlanningPortfolio::terminal($records[$id])
+        );
     }
 
+    /**
+     * Renders links to blockers or a dash when there are none
+     */
     private static function blockerLinks(array $records, array $ids, string $source): string
     {
-        return implode(', ', array_map(static fn (string $id): string => self::link($records[$id], $source), $ids)) ?: '—';
+        $links = array_map(static fn (string $id): string => self::link($records[$id], $source), $ids);
+
+        return implode(', ', $links) ?: '—';
     }
 
+    /**
+     * Encodes characters that would change the table or link structure
+     */
     private static function cell(string $value): string
     {
         return strtr($value, ['|' => '&#124;', '[' => '&#91;', ']' => '&#93;']);
     }
 
+    /**
+     * Links to a record relative to the containing document
+     */
     private static function link(array $record, string $source, bool $title = false): string
     {
         $label = $record['id'].($title ? ' — '.$record['title'] : '');
@@ -161,6 +223,9 @@ final class PlanningViews
         return '['.self::cell($label).']('.PlanningPortfolio::relative($source, $record['path']).')';
     }
 
+    /**
+     * Renders a Markdown table or an empty-state message
+     */
     private static function table(array $headers, array $rows): string
     {
         return $rows === [] ? 'None.' : implode("\n", array_map(

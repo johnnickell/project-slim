@@ -52,14 +52,13 @@ Create feature branches from `develop` as `feature/<description>`. Never commit 
 
 ## Pre-Submit Gate
 
-For a long non-interactive build, use the [detached build command](docs/engineering/LOCAL_TOOLING.md#detached-task-build).
-Inspect the run's log and require an exit file containing `0`; a foreground timeout is not a build result.
+Before committing or creating a PR, run `./bin/verify BASE` with the actual comparison base.
+It checks whitespace and runs offline planning validation for recognized planning-only changes. Mixed and other changes
+must pass the full `./bin/build` gate. Do not proceed if the comparison or a selected check fails.
 
-Always run before committing or creating a PR:
-
-```bash
-./bin/build
-```
+For a long non-interactive application build, use the
+[detached build command](docs/engineering/LOCAL_TOOLING.md#detached-task-build). Inspect the log and require an exit file
+containing `0`; a foreground timeout is not a build result.
 
 ## Planning
 
