@@ -2,25 +2,27 @@
 
 ## Prepare explicitly, then verify
 
-The host needs Python 3, a POSIX shell, Docker/Compose v2.20+, and `sha256sum` or `shasum`.
+The full gate needs the [managed Fight PHP tooling](LOCAL_TOOLING.md#offline-planning-and-verification-selection),
+a POSIX shell and Docker/Compose. For planning-only changes,
+`./bin/verify BASE` checks the comparison and runs offline without the application prerequisites.
 Run these commands from the root of your registered feature worktree to prepare its
 [checkout-owned runtime](../../README.md#development-runtime):
 
 ```sh
-./bin/composer install --no-interaction --prefer-dist --no-progress
-./bin/composer validate --strict
-./bin/composer check-platform-reqs
-./bin/up --worktree "$PWD"
+./bin/exec composer validate --strict
+./bin/exec composer check-platform-reqs
 ./bin/exec npm --prefix client ci --no-audit --no-fund
 ./bin/build
 ```
 
-Use `./bin/up` only from the canonical main checkout. Without `--worktree`, it selects main even when run from a feature worktree.
+Start registered main with `./bin/up` or start a TASK with its [assigned project command](LOCAL_TOOLING.md#adopted-task-model).
+Set `PROJECT_SLIM_TASK` to the assigned ID for those app commands on a TASK. Install the npm lock only on first setup
+or after it changes.
 
-`./bin/build` accepts `--force` to bypass application reuse. It never builds an image, starts services, installs/updates/audits dependencies,
-refreshes planning, applies Rector fixes or formats source. Setup and maintenance are separate operations. Missing
-Python, Docker, service, development tools, runtime or PCOV fail with prerequisite guidance; fix setup explicitly
-and retry. Do not replace a failed coverage run with a non-coverage pass.
+`./bin/build` takes no arguments and runs the applicable checks fresh. It never builds an image, starts services,
+installs, updates or audits dependencies, refreshes planning, applies Rector fixes or formats source. If Docker,
+`web`, development tools or PCOV are missing, fix the prerequisite explicitly. Do not replace a failed coverage
+run with a non-coverage pass.
 
 ## Phase ownership and failures
 
@@ -28,9 +30,8 @@ The shell entrypoint resolves its own checkout and runs named **Planning** first
 `./bin/planning-check`. This intentionally preserves TASK-00008's planning-before-Docker boundary. Neither Git
 metadata nor the planning validator needs to be relocated into the container. Planning failure stops before Docker.
 
-The wrapper then checks checkout/project ownership and requires the running `web` service. On a cache miss it
-runs `npm --prefix client run build` inside `web` to type-check and bundle the workspace. The generated
-`public/build/` directory is part of the gate's verified output. It then delegates through Compose exec to
+The application phase uses the selected checkout's running `web` service. It runs
+`npm --prefix client run build` to type-check and bundle the workspace into `public/build/`. It then delegates through Compose exec to
 `php scripts/build.php`; no container-side `bin/*` wrapper is invoked. The PHP orchestrator runs:
 
 1. **PHP runtime** — the existing executable/runtime-security guard, followed by development-tool/PCOV prerequisites.
@@ -97,14 +98,20 @@ Future tool/lock upgrades require explicit maintenance and fresh qualification, 
 ./bin/exec vendor/bin/rector process --config=rector.php --dry-run --no-progress-bar
 ```
 
-`.github/workflows/build.yml` explicitly prepares Python and the development lock, validates Composer/platform,
-starts `web`, installs the committed npm lock inside it, then invokes the same `./bin/build`. It uploads available
-non-executable coverage/test reports and
-stops only the checkout-owned runtime, including on failure. Setup failures are not gate passes.
+`.github/workflows/build.yml` keeps the `build` job. It uses the approved shared setup action and exact pilot kit
+in independent mode: each attempt verifies a fresh runner, not earlier durable effects. The job checks the
+verified candidate's whitespace and uses the same selector as local comparisons. A planning-only result runs
+without Python setup, Docker preparation, dependency installation, ingress, artifact upload or runtime cleanup.
+For mixed and other changes, the selector checks planning before Docker. On the ephemeral hosted runner,
+explicit native Compose builds `web`, runs the Composer one-shot and starts the job's own services. The job
+validates Composer and the installed platform requirements in `web`, installs the npm lock there and runs the
+same private application phase as `./bin/build`. It uploads available non-executable reports and removes only
+its job stack after preparation
+was attempted. Setup failures are not passes.
 
 A local pass does **not** satisfy TASK-00009 AC-05, TICKET-00011 or EPIC-00001's required hosted proof. Actual hosted
 execution on the selected lock remains required before TASK completion; independent review and authorized draft
 publication may obtain it. No hosted result, PR publication, independent acceptance or merge is implied by this file.
 Retired dependency matrices, receipts and no-dev certification remain retired.
 
-Use [local tooling](LOCAL_TOOLING.md) for receipt reuse and `--force`; the phase list here describes the full miss/fresh path.
+Use [local tooling](LOCAL_TOOLING.md#detached-task-build) to capture the output of a long local gate.

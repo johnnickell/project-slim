@@ -1,4 +1,35 @@
 #!/usr/bin/env sh
 set -eu
-cd "$(dirname "$0")/.."
-exec python3 -B scripts/runtime.py "$@"
+cd "$(dirname -- "$0")/.."
+case "${1:-}" in
+    up|status|logs|stop|down|exec) ;;
+    *) echo 'Usage: ./bin/runtime {up|status|logs|stop|down|exec}; see docs/engineering/LOCAL_TOOLING.md' >&2; exit 2 ;;
+esac
+action=$1
+shift
+if [ "$action" = exec ]; then
+    [ "$#" -gt 0 ] || exit 2
+    set -- web "$@"
+elif [ "$#" -ne 0 ]; then
+    echo 'Select the exact checkout and set PROJECT_SLIM_TASK for isolated work. Resume legacy operations with their original tools.' >&2
+    exit 2
+fi
+selector=${PROJECT_SLIM_TASK:---main}
+case "$action:$selector" in
+    down:TASK-*) echo 'Retire a TASK through its owning fight-project from outside that checkout; use stop to pause.' >&2; exit 2 ;;
+esac
+checkout=$(pwd -P)
+if [ "${FIGHT_PROJECT_CHECKOUT:-$checkout}" != "$checkout" ]; then
+    echo 'Run this command from the selected Slim checkout.' >&2
+    exit 1
+fi
+export FIGHT_PROJECT_CHECKOUT="$checkout"
+case "$action" in
+    exec) command=${PROJECT_SLIM_APP_COMMAND:-fight-project} ;;
+    *) command=fight-project ;;
+esac
+command -v "$command" >/dev/null 2>&1 || {
+    echo 'Install and register the qualified fight-project command; see docs/engineering/LOCAL_TOOLING.md.' >&2
+    exit 1
+}
+exec "$command" project-slim "$action" "$selector" "$@"

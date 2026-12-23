@@ -3,12 +3,14 @@ services:
     build:
       context: .
       dockerfile: etc/docker/cli/Dockerfile
-    image: ${PROJECT_SLIM_RUNTIME_IMAGE:?Use the repository bin wrappers}
     labels:
       dev.fight.slim.checkout: ${PROJECT_SLIM_CHECKOUT:?Use the repository bin wrappers}
     # Check the mounted guard even when reusing an image that predates it.
-    entrypoint: ["sh", "/app/scripts/php-runtime-entrypoint.sh"]
+    entrypoint: &php-entrypoint ["sh", "/app/scripts/php-runtime-entrypoint.sh"]
     command: php -S 0.0.0.0:8080 -t public
+    depends_on:
+      php_dependencies:
+        condition: service_completed_successfully
     environment:
       - DATABASE_URL
       - ACCOUNT_PRIVATE_DIR
@@ -16,7 +18,23 @@ services:
       - MAILER_DSN
       - ACCOUNT_MAIL_FROM
     ports: ["127.0.0.1:${PROJECT_SLIM_HTTP_PORT:-0}:8080"]
-    volumes: [".:/app"]
+    volumes: &app-mount
+      - type: bind
+        source: .
+        target: /app
+        bind:
+          create_host_path: false
+
+  php_dependencies:
+    # Reuse the image Compose builds for web; there is nothing to pull or tag separately.
+    image: ${COMPOSE_PROJECT_NAME}-web
+    pull_policy: never
+    user: "${FIGHT_AGENT_OS_DEFAULT_USER:-0:0}"
+    environment:
+      COMPOSER_HOME: /tmp/composer
+    entrypoint: *php-entrypoint
+    command: ["sh", "/app/scripts/install-php-dependencies.sh"]
+    volumes: *app-mount
 
   postgres:
     image: postgres:17.12-bookworm@sha256:40865bc877a289da75963d97d72b59633f639fc5af7a4e856bfa3714cae5b536
@@ -46,6 +64,7 @@ services:
     tmpfs: [/var/lib/postgresql/data]
 
 volumes:
+  # New isolated TASKs dispose of this volume through managed down; main down keeps it.
   account_database:
 
 networks:

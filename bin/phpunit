@@ -1,7 +1,5 @@
 #!/usr/bin/env sh
 set -eu
-. "$(dirname -- "$0")/../scripts/development-runtime.sh"
-runtime_require_service
-runtime_require_dependencies
-[ -f vendor/bin/phpunit ] || runtime_error 'PHPUnit is not installed. Run: ./bin/composer install --no-interaction --prefer-dist --no-progress (with development dependencies).'
-runtime_compose exec -T web php scripts/test.php "$@"
+cd "$(dirname -- "$0")/.."
+[ -f vendor/bin/phpunit ] || { echo 'PHPUnit is not installed. Start this checkout with its owning up command.' >&2; exit 1; }
+exec ./bin/exec php scripts/test.php "$@"

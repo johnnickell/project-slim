@@ -1,4 +1,33 @@
 #!/usr/bin/env sh
 set -eu
 cd "$(dirname "$0")/.."
-exec python3 -B -m scripts.local_tooling.ingress "$@"
+action=${1:-}
+case "$action" in
+    certificate|herd-config) shift ;;
+    *) echo 'Usage: ./bin/ingress {certificate --certificate-action ACTION|herd-config}. Start a preview with the owning up command.' >&2; exit 2 ;;
+esac
+supplier=${FIGHT_INGRESS_SUPPLIER:-}
+case "$supplier" in
+    /*) ;;
+    *) echo 'Set FIGHT_INGRESS_SUPPLIER to the exact existing trusted ingress supplier.' >&2; exit 1 ;;
+esac
+if [ ! -x "$supplier/bin/ingress" ]; then
+    echo 'The selected ingress supplier has no executable bin/ingress.' >&2
+    exit 1
+fi
+checkout=$(pwd -P)
+common=$(git rev-parse --path-format=absolute --git-common-dir)
+root=$(dirname -- "$common")
+if [ "$action" = certificate ]; then
+    if [ "$#" -ne 2 ] || [ "$1" != --certificate-action ]; then
+        echo 'Usage: ./bin/ingress certificate --certificate-action ACTION' >&2
+        exit 2
+    fi
+    if [ "$checkout" != "$root" ]; then
+        set -- "$@" --worktree "$checkout"
+    fi
+elif [ "$#" -ne 0 ]; then
+    echo 'Usage: ./bin/ingress herd-config' >&2
+    exit 2
+fi
+exec "$supplier/bin/ingress" "$action" --consumer-root "$root" "$@"

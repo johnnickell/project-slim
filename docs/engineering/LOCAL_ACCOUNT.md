@@ -50,16 +50,21 @@ export DATABASE_URL="postgresql://slim_account:${PROJECT_SLIM_POSTGRES_PASSWORD}
 export ACCOUNT_PRIVATE_DIR=/app/var/account
 export ACCOUNT_MAIL_CAPTURE_DIR=/app/var/account/mail
 unset MAILER_DSN ACCOUNT_MAIL_FROM
-./bin/runtime docker compose up --detach --wait postgres
-./bin/up --worktree "$PWD"
+```
+
+For this selected checkout, add `COMPOSE_PROFILES=local-account` to its private Compose `.env` before the
+owning `up`. The project command reads that file; it does not use an ambient `COMPOSE_PROFILES` override.
+On a TASK, set `PROJECT_SLIM_TASK` to the assigned ID for the application commands below. Start the checkout
+using its [owning command](LOCAL_TOOLING.md#adopted-task-model), then use the exact HTTPS origin it returned:
+
+```sh
 ./bin/exec php scripts/prepare-account.php https://your-exact-preview-host
 ./bin/exec php scripts/invite-first-admin.php first-admin@example.test
 ```
 
-Replace the example origin with the exact lowercase HTTPS origin, without a trailing slash. If an already
-registered preview checks account readiness before preparation, start `web` and `postgres_test` with
-`./bin/runtime docker compose up --detach --wait web postgres_test`, run preparation, then use the explicit
-preview command. Do not use that fallback to skip diagnosing an unrelated startup failure.
+Replace the example with the returned lowercase HTTPS origin, without a trailing slash. If `up` does not
+return the selected HTTPS URL, diagnose the missing prerequisite rather than retrying through native Compose
+on that managed runtime.
 Use a synthetic address. You can rerun **fresh setup** for the same database and origin; it does not replace an
 existing schema or its rows. Do not run it on a destination intended for an import first.
 The local `var/` tree is ignored. Keep its private settings, keys and mail out of logs, screenshots, traces and

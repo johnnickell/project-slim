@@ -149,9 +149,10 @@ pending-merge queue or recurring post-merge planning chore. Historical acceptanc
 independent reports remain evidence; a `pr` URL alone never proves current merge state.
 
 `./bin/planning-check` and `--write` stay offline; the gate only checks planning. Land also owns complete eligible
-local task Git/Docker/storage retirement after creation provenance, fresh exact identity/all-consumer checks and
-preservation. Unknown/shared/durable/excluded or denied inspection resources hold without force/prune, shared
-shutdown or suppressed cleanup errors. Resume only missing authorized effects and verify postconditions.
+local task Git/Docker/storage retirement. For a bound TASK, use [scoped managed retirement](../docs/engineering/LOCAL_TOOLING.md#adopted-task-model)
+with the exact selected identity. Existing standalone recovery retains its original ownership and consumer checks.
+Preserve main, shared and external resources, unpublished work and evidence. Resume only missing authorized
+effects and verify postconditions; do not force, prune or suppress cleanup errors.
 
 Optional priority `order` is a positive integer, lower first; unranked records come last and IDs break ties.
 Requirement blockers refer to requirements; TASK blockers refer to TASKs. Use comma-separated, whitespace-trimmed IDs

@@ -189,9 +189,9 @@ function Workspace({ url, onSignOut, canReadSessions, canReadRoles, canReadPermi
                 <h3 id="workflow-heading">Local workflow</h3>
                 <p>Run these commands from your selected checkout.</p>
                 <dl>
-                  <div><dt>Find the loopback URL</dt><dd><code>./bin/runtime docker compose ps</code></dd></div>
+                  <div><dt>Inspect the selected runtime</dt><dd><code>./bin/runtime status</code></dd></div>
                   <div><dt>Rebuild and verify your changes</dt><dd><code>./bin/build</code></dd></div>
-                  <div><dt>Stop this isolated checkout</dt><dd><code>./bin/down --worktree "$PWD"</code></dd></div>
+                  <div><dt>Pause the selected runtime</dt><dd><code>./bin/runtime stop</code></dd></div>
                 </dl>
               </section>
             </ContentPanel>
