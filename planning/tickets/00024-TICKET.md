@@ -2,7 +2,7 @@
 id: TICKET-00024
 epic: EPIC-00005
 title: Refresh authorized account views through Mercure
-status: ready-for-agent
+status: wontfix
 order:
 blocked_by:
 ---
@@ -56,19 +56,15 @@ is missing. No production realtime guarantee follows from local checks.
 
 ## Implementation Handoff
 
-The maintainer approved [TASK-00045 — Qualify private account subscriptions](../tasks/00045-TASK.md),
-[TASK-00046 — Refresh Roles and Role–Permission views](../tasks/00046-TASK.md) and
-[TASK-00047 — Refresh Users and User–Role views](../tasks/00047-TASK.md). Publish no account payloads before hub
+The maintainer approved [TASK-00045 — Qualify private account subscriptions](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00045-TASK.md),
+[TASK-00046 — Refresh Roles and Role–Permission views](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00046-TASK.md) and
+[TASK-00047 — Refresh Users and User–Role views](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00047-TASK.md). Publish no account payloads before hub
 qualification. Each publication slice also depends on its existing mutation owners, not on the other publisher.
 
 ## Child TASK status projection
 
 <!-- planning:children:start -->
-| Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
-| --- | --- | --- | --- | --- | --- | --- |
-| — | [TASK-00045 — Qualify private account subscriptions](../tasks/00045-TASK.md) | [TICKET-00024](00024-TICKET.md) | ready-for-agent | [TASK-00036](../tasks/00036-TASK.md), [TASK-00022](../tasks/00022-TASK.md), [TASK-00024](../tasks/00024-TASK.md) | [TASK-00036](../tasks/00036-TASK.md) | live |
-| — | [TASK-00046 — Refresh Roles and Role–Permission views after committed changes](../tasks/00046-TASK.md) | [TICKET-00024](00024-TICKET.md) | needs-info | [TASK-00045](../tasks/00045-TASK.md), [TASK-00023](../tasks/00023-TASK.md) | [TASK-00045](../tasks/00045-TASK.md) | live |
-| — | [TASK-00047 — Refresh Users and User–Role views after committed changes](../tasks/00047-TASK.md) | [TICKET-00024](00024-TICKET.md) | needs-info | [TASK-00045](../tasks/00045-TASK.md), [TASK-00025](../tasks/00025-TASK.md), [TASK-00026](../tasks/00026-TASK.md), [TASK-00027](../tasks/00027-TASK.md) | [TASK-00045](../tasks/00045-TASK.md), [TASK-00025](../tasks/00025-TASK.md), [TASK-00026](../tasks/00026-TASK.md), [TASK-00027](../tasks/00027-TASK.md) | live |
+None.
 <!-- planning:children:end -->
 
 ## Progress

@@ -288,3 +288,5 @@ adopts canonical report, QA, reconciliation and delivery protocols with Slim sub
 refresh and read-only drift validation. A material contributor cannot independently accept their implementation; review does
 not grant publication or merge authority. Keep explicitly required hosted evidence and current acceptance separate
 from implementation completion. Use shared ignored evidence paths without moving historical runs.
+
+Retired TASK numbers stay reserved. Allocate above TASK-00071 and any higher number already issued.

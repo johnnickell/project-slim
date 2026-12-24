@@ -2,7 +2,7 @@
 id: TICKET-00023
 epic: EPIC-00005
 title: Recover pending credential delivery
-status: ready-for-agent
+status: wontfix
 order:
 blocked_by:
 ---
@@ -49,17 +49,14 @@ work, and controlled provider failure through the actual manual and scheduled en
 
 ## Implementation Handoff
 
-The maintainer approved [TASK-00043 — Recover credential delivery on demand](../tasks/00043-TASK.md) and
-[TASK-00044 — Schedule credential recovery without overlap](../tasks/00044-TASK.md). Scheduled execution reuses the
-manual scan and [TASK-00035](../tasks/00035-TASK.md)'s scheduler runtime.
+The maintainer approved [TASK-00043 — Recover credential delivery on demand](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00043-TASK.md) and
+[TASK-00044 — Schedule credential recovery without overlap](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00044-TASK.md). Scheduled execution reuses the
+manual scan and [TASK-00035](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00035-TASK.md)'s scheduler runtime.
 
 ## Child TASK status projection
 
 <!-- planning:children:start -->
-| Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
-| --- | --- | --- | --- | --- | --- | --- |
-| — | [TASK-00043 — Recover credential delivery on demand](../tasks/00043-TASK.md) | [TICKET-00023](00023-TICKET.md) | needs-info | — | — | live |
-| — | [TASK-00044 — Schedule credential recovery without overlap](../tasks/00044-TASK.md) | [TICKET-00023](00023-TICKET.md) | ready-for-agent | [TASK-00035](../tasks/00035-TASK.md), [TASK-00043](../tasks/00043-TASK.md) | [TASK-00035](../tasks/00035-TASK.md), [TASK-00043](../tasks/00043-TASK.md) | live |
+None.
 <!-- planning:children:end -->
 
 ## Progress

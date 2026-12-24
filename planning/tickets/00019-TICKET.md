@@ -2,7 +2,7 @@
 id: TICKET-00019
 epic: EPIC-00005
 title: Run the isolated local starter
-status: ready-for-agent
+status: wontfix
 order:
 blocked_by:
 ---
@@ -28,8 +28,8 @@ or account configuration rewrite. This requirement owns service operation, not t
 
 ## Dependencies and Sequencing
 
-Reuse the existing wrappers and checkout isolation. Reconcile overlap with [TASK-00030](../tasks/00030-TASK.md)
-and [TASK-00033](../tasks/00033-TASK.md) before slicing. An actual enrolled-origin supplier prerequisite applies only
+Reuse the existing wrappers and checkout isolation. Reconcile overlap with [TASK-00030](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00030-TASK.md)
+and [TASK-00033](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00033-TASK.md) before slicing. An actual enrolled-origin supplier prerequisite applies only
 where that behavior is being verified, not to unrelated services or the unenrolled path.
 
 ## Acceptance Criteria
@@ -48,18 +48,14 @@ Exercise real isolated startup, refusal, readiness and teardown through the owni
 
 ## Implementation Handoff
 
-The maintainer approved three slices: [web and PostgreSQL startup](../tasks/00034-TASK.md),
-[worker, scheduler and Redis lifecycle](../tasks/00035-TASK.md), and [private Mercure transport](../tasks/00036-TASK.md).
+The maintainer approved three slices: [web and PostgreSQL startup](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00034-TASK.md),
+[worker, scheduler and Redis lifecycle](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00035-TASK.md), and [private Mercure transport](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00036-TASK.md).
 The latter two require the web runtime seam, not each other.
 
 ## Child TASK status projection
 
 <!-- planning:children:start -->
-| Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
-| --- | --- | --- | --- | --- | --- | --- |
-| — | [TASK-00034 — Start and stop the isolated web and PostgreSQL runtime](../tasks/00034-TASK.md) | [TICKET-00019](00019-TICKET.md) | ready-for-agent | — | — | live |
-| — | [TASK-00035 — Operate the checkout's worker, scheduler, and private Redis](../tasks/00035-TASK.md) | [TICKET-00019](00019-TICKET.md) | ready-for-agent | [TASK-00034](../tasks/00034-TASK.md) | [TASK-00034](../tasks/00034-TASK.md) | live |
-| — | [TASK-00036 — Serve a private Mercure stream through Slim's gateway](../tasks/00036-TASK.md) | [TICKET-00019](00019-TICKET.md) | ready-for-agent | [TASK-00034](../tasks/00034-TASK.md) | [TASK-00034](../tasks/00034-TASK.md) | live |
+None.
 <!-- planning:children:end -->
 
 ## Progress

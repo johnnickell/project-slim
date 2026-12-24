@@ -293,7 +293,7 @@ retirement. If enrollment is known or uncertain and supplier proof is unavailabl
 and saved state; separately safe Docker teardown can still proceed. Project leaves cover the base and one-level
 wildcard; use explicit certificate `renew`/`restore` and refresh affected gateways, preserving the shared CA.
 
-[TASK-00068](../../planning/tasks/00068-TASK.md) tracks the pending v3 adoption: pass the exact binding returned
+[TASK-00068](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00068-TASK.md) tracks the pending v3 adoption: pass the exact binding returned
 by `ensure` to preview, use read-only lookup for standalone preview, and guard enrolled finish with the original
 supplier's proof. Do not assume the current wrappers enforce these checks or use a different origin to bypass a
 supplier error. Qualification uses disposable state only; this work does not authorize live changes.
