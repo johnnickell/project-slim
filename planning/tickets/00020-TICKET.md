@@ -73,7 +73,7 @@ neither requires the full local runtime.
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
 | 7 | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](../tasks/00037-TASK.md) | [TICKET-00020](00020-TICKET.md) | ready-for-agent | — | — | live |
-| 10 | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | needs-info | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md), [TASK-00013](../tasks/00013-TASK.md) | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | live |
+| 10 | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | ready-for-agent | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md), [TASK-00013](../tasks/00013-TASK.md) | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | live |
 <!-- planning:children:end -->
 
 ## Progress

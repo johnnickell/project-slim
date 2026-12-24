@@ -2,7 +2,7 @@
 id: TICKET-00019
 epic: EPIC-00005
 title: Run the isolated local starter
-status: ready-for-agent
+status: wontfix
 order:
 blocked_by:
 ---
@@ -57,9 +57,9 @@ The latter two require the web runtime seam, not each other.
 <!-- planning:children:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
-| — | [TASK-00034 — Start and stop the isolated web and PostgreSQL runtime](../tasks/00034-TASK.md) | [TICKET-00019](00019-TICKET.md) | ready-for-agent | — | — | live |
-| — | [TASK-00035 — Operate the checkout's worker, scheduler, and private Redis](../tasks/00035-TASK.md) | [TICKET-00019](00019-TICKET.md) | ready-for-agent | [TASK-00034](../tasks/00034-TASK.md) | [TASK-00034](../tasks/00034-TASK.md) | live |
-| — | [TASK-00036 — Serve a private Mercure stream through Slim's gateway](../tasks/00036-TASK.md) | [TICKET-00019](00019-TICKET.md) | ready-for-agent | [TASK-00034](../tasks/00034-TASK.md) | [TASK-00034](../tasks/00034-TASK.md) | live |
+| — | [TASK-00034 — Start and stop the isolated web and PostgreSQL runtime](../tasks/00034-TASK.md) | [TICKET-00019](00019-TICKET.md) | wontfix | — | — | live |
+| — | [TASK-00035 — Operate the checkout's worker, scheduler, and private Redis](../tasks/00035-TASK.md) | [TICKET-00019](00019-TICKET.md) | wontfix | [TASK-00034](../tasks/00034-TASK.md) | — | live |
+| — | [TASK-00036 — Serve a private Mercure stream through Slim's gateway](../tasks/00036-TASK.md) | [TICKET-00019](00019-TICKET.md) | wontfix | [TASK-00034](../tasks/00034-TASK.md) | — | live |
 <!-- planning:children:end -->
 
 ## Progress

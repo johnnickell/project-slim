@@ -2,7 +2,7 @@
 id: TICKET-00018
 epic: EPIC-00004
 title: Invite and administer users
-status: needs-info
+status: done
 order:
 blocked_by: TICKET-00016, TICKET-00017
 ---
@@ -76,10 +76,10 @@ React and PostgreSQL parity checks. This TICKET does not authorize implementatio
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
 | — | [TASK-00024 — Browse the Users directory](../tasks/00024-TASK.md) | [TICKET-00018](00018-TICKET.md) | done | [TASK-00019](../tasks/00019-TASK.md), [TASK-00032](../tasks/00032-TASK.md) | — | live |
-| — | [TASK-00025 — Invite users and recover pending invitations](../tasks/00025-TASK.md) | [TICKET-00018](00018-TICKET.md) | needs-info | [TASK-00024](../tasks/00024-TASK.md) | — | live |
-| — | [TASK-00026 — Enable, disable, and restore users](../tasks/00026-TASK.md) | [TICKET-00018](00018-TICKET.md) | needs-info | [TASK-00024](../tasks/00024-TASK.md) | — | live |
-| — | [TASK-00027 — Assign and remove user roles](../tasks/00027-TASK.md) | [TICKET-00018](00018-TICKET.md) | needs-info | [TASK-00024](../tasks/00024-TASK.md), [TASK-00022](../tasks/00022-TASK.md) | — | live |
-| — | [TASK-00028 — Revoke another user's session with audit](../tasks/00028-TASK.md) | [TICKET-00018](00018-TICKET.md) | needs-info | [TASK-00024](../tasks/00024-TASK.md) | — | live |
+| — | [TASK-00025 — Invite users and recover pending invitations](../tasks/00025-TASK.md) | [TICKET-00018](00018-TICKET.md) | wontfix | [TASK-00024](../tasks/00024-TASK.md) | — | live |
+| — | [TASK-00026 — Enable, disable, and restore users](../tasks/00026-TASK.md) | [TICKET-00018](00018-TICKET.md) | wontfix | [TASK-00024](../tasks/00024-TASK.md) | — | live |
+| — | [TASK-00027 — Assign and remove user roles](../tasks/00027-TASK.md) | [TICKET-00018](00018-TICKET.md) | wontfix | [TASK-00024](../tasks/00024-TASK.md), [TASK-00022](../tasks/00022-TASK.md) | — | live |
+| — | [TASK-00028 — Revoke another user's session with audit](../tasks/00028-TASK.md) | [TICKET-00018](00018-TICKET.md) | wontfix | [TASK-00024](../tasks/00024-TASK.md) | — | live |
 <!-- planning:children:end -->
 
 ## Progress

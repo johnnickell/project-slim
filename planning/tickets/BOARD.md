@@ -24,22 +24,6 @@ Requirements are not executable work; see the [requirement index](README.md). [M
 <!-- planning:next:start -->
 | Route | TASK | Status | Unfinished blockers |
 | --- | --- | --- | --- |
-| Needs Info / Human Action | [TASK-00068 — Pin Slim v3 preview without enrolling standalone reads](../tasks/00068-TASK.md) | needs-info | [TASK-00066](../tasks/00066-TASK.md) |
-| Needs Info / Human Action | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | needs-info | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) |
-| Needs Info / Human Action | [TASK-00025 — Invite users and recover pending invitations](../tasks/00025-TASK.md) | needs-info | — |
-| Needs Info / Human Action | [TASK-00026 — Enable, disable, and restore users](../tasks/00026-TASK.md) | needs-info | — |
-| Needs Info / Human Action | [TASK-00027 — Assign and remove user roles](../tasks/00027-TASK.md) | needs-info | — |
-| Needs Info / Human Action | [TASK-00028 — Revoke another user's session with audit](../tasks/00028-TASK.md) | needs-info | — |
-| Needs Info / Human Action | [TASK-00030 — Make Slim account storage and delivery configurable across environments](../tasks/00030-TASK.md) | needs-triage | — |
-| Needs Info / Human Action | [TASK-00033 — Keep Slim startup and account setup on the enrolled checkout origin](../tasks/00033-TASK.md) | needs-info | — |
-| Needs Info / Human Action | [TASK-00040 — Limit password-reset requests without revealing accounts](../tasks/00040-TASK.md) | needs-info | — |
-| Needs Info / Human Action | [TASK-00043 — Recover credential delivery on demand](../tasks/00043-TASK.md) | needs-info | — |
-| Needs Info / Human Action | [TASK-00046 — Refresh Roles and Role–Permission views after committed changes](../tasks/00046-TASK.md) | needs-info | [TASK-00045](../tasks/00045-TASK.md) |
-| Needs Info / Human Action | [TASK-00047 — Refresh Users and User–Role views after committed changes](../tasks/00047-TASK.md) | needs-info | [TASK-00045](../tasks/00045-TASK.md), [TASK-00025](../tasks/00025-TASK.md), [TASK-00026](../tasks/00026-TASK.md), [TASK-00027](../tasks/00027-TASK.md) |
-| Needs Info / Human Action | [TASK-00055 — Reuse AccessControl principal resolution where Slim has parity](../tasks/00055-TASK.md) | needs-info | [TASK-00053](../tasks/00053-TASK.md) |
-| Needs Info / Human Action | [TASK-00056 — Reuse AccessControl Role and Permission catalog reads](../tasks/00056-TASK.md) | needs-info | [TASK-00053](../tasks/00053-TASK.md) |
-| Needs Info / Human Action | [TASK-00059 — Move Role write transactions behind the command handlers](../tasks/00059-TASK.md) | needs-info | — |
-| Needs Info / Human Action | [TASK-00061 — Retire the Slim file backlog at hosted activation](../tasks/00061-TASK.md) | needs-info | — |
 | Ready Frontier | [TASK-00066 — Adopt shared PHP tools and verified Docker retirement in Slim](../tasks/00066-TASK.md) | ready-for-agent | — |
 <!-- planning:next:end -->
 
@@ -158,15 +142,6 @@ Completed edges remain history, not blockers. Readiness never grants execution a
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [TASK-00066 — Adopt shared PHP tools and verified Docker retirement in Slim](../tasks/00066-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
 | 7 | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](../tasks/00037-TASK.md) | [TICKET-00020](00020-TICKET.md) | ready-for-agent | — | — | live |
-| — | [TASK-00034 — Start and stop the isolated web and PostgreSQL runtime](../tasks/00034-TASK.md) | [TICKET-00019](00019-TICKET.md) | ready-for-agent | — | — | live |
-| — | [TASK-00041 — Export and check the private OpenAPI 3.1 contract](../tasks/00041-TASK.md) | [TICKET-00022](00022-TICKET.md) | ready-for-agent | — | — | live |
-| — | [TASK-00052 — Use AccessControl permission metadata on Slim API Actions](../tasks/00052-TASK.md) | Standalone chore | ready-for-agent | [TASK-00049](../tasks/00049-TASK.md) | — | live |
-| — | [TASK-00053 — Name Slim's remaining AccessControl PostgreSQL repositories](../tasks/00053-TASK.md) | Standalone chore | ready-for-agent | [TASK-00050](../tasks/00050-TASK.md) | — | live |
-| — | [TASK-00057 — Align Slim’s canonical planning layout](../tasks/00057-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
-| — | [TASK-00062 — Reconcile historical Slim run evidence](../tasks/00062-TASK.md) | Standalone chore | ready-for-agent | [TASK-00060](../tasks/00060-TASK.md) | — | live |
-| — | [TASK-00069 — Shorten Slim’s engineering entry and workflow guidance](../tasks/00069-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
-| — | [TASK-00070 — Make Slim’s architecture and operating docs current](../tasks/00070-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
-| — | [TASK-00071 — Check planning once per Slim build](../tasks/00071-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
 <!-- planning:ready:end -->
 
 ## Waiting
@@ -177,11 +152,7 @@ Unfinished TASK dependencies derive waiting state.
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
 | 8 | [TASK-00039 — Persist required audit with shipped account changes](../tasks/00039-TASK.md) | [TICKET-00021](00021-TICKET.md) | ready-for-agent | [TASK-00037](../tasks/00037-TASK.md) | [TASK-00037](../tasks/00037-TASK.md) | live |
-| — | [TASK-00035 — Operate the checkout's worker, scheduler, and private Redis](../tasks/00035-TASK.md) | [TICKET-00019](00019-TICKET.md) | ready-for-agent | [TASK-00034](../tasks/00034-TASK.md) | [TASK-00034](../tasks/00034-TASK.md) | live |
-| — | [TASK-00036 — Serve a private Mercure stream through Slim's gateway](../tasks/00036-TASK.md) | [TICKET-00019](00019-TICKET.md) | ready-for-agent | [TASK-00034](../tasks/00034-TASK.md) | [TASK-00034](../tasks/00034-TASK.md) | live |
-| — | [TASK-00042 — Serve authorized read-only Swagger](../tasks/00042-TASK.md) | [TICKET-00022](00022-TICKET.md) | ready-for-agent | [TASK-00041](../tasks/00041-TASK.md) | [TASK-00041](../tasks/00041-TASK.md) | live |
-| — | [TASK-00044 — Schedule credential recovery without overlap](../tasks/00044-TASK.md) | [TICKET-00023](00023-TICKET.md) | ready-for-agent | [TASK-00035](../tasks/00035-TASK.md), [TASK-00043](../tasks/00043-TASK.md) | [TASK-00035](../tasks/00035-TASK.md), [TASK-00043](../tasks/00043-TASK.md) | live |
-| — | [TASK-00045 — Qualify private account subscriptions](../tasks/00045-TASK.md) | [TICKET-00024](00024-TICKET.md) | ready-for-agent | [TASK-00036](../tasks/00036-TASK.md), [TASK-00022](../tasks/00022-TASK.md), [TASK-00024](../tasks/00024-TASK.md) | [TASK-00036](../tasks/00036-TASK.md) | live |
+| 10 | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | ready-for-agent | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md), [TASK-00013](../tasks/00013-TASK.md) | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | live |
 <!-- planning:waiting:end -->
 
 Requirement-level dependencies are not automatically blockers on every child TASK. Completed TASK edges stay in
@@ -191,24 +162,7 @@ belongs to TASK-00008/00009, not a duplicate gate.
 ## Needs Info
 
 <!-- planning:info:start -->
-| Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
-| --- | --- | --- | --- | --- | --- | --- |
-| 2 | [TASK-00068 — Pin Slim v3 preview without enrolling standalone reads](../tasks/00068-TASK.md) | Standalone chore | needs-info | [TASK-00066](../tasks/00066-TASK.md) | [TASK-00066](../tasks/00066-TASK.md) | live |
-| 10 | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | needs-info | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md), [TASK-00013](../tasks/00013-TASK.md) | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | live |
-| — | [TASK-00025 — Invite users and recover pending invitations](../tasks/00025-TASK.md) | [TICKET-00018](00018-TICKET.md) | needs-info | [TASK-00024](../tasks/00024-TASK.md) | — | live |
-| — | [TASK-00026 — Enable, disable, and restore users](../tasks/00026-TASK.md) | [TICKET-00018](00018-TICKET.md) | needs-info | [TASK-00024](../tasks/00024-TASK.md) | — | live |
-| — | [TASK-00027 — Assign and remove user roles](../tasks/00027-TASK.md) | [TICKET-00018](00018-TICKET.md) | needs-info | [TASK-00024](../tasks/00024-TASK.md), [TASK-00022](../tasks/00022-TASK.md) | — | live |
-| — | [TASK-00028 — Revoke another user's session with audit](../tasks/00028-TASK.md) | [TICKET-00018](00018-TICKET.md) | needs-info | [TASK-00024](../tasks/00024-TASK.md) | — | live |
-| — | [TASK-00030 — Make Slim account storage and delivery configurable across environments](../tasks/00030-TASK.md) | Standalone chore | needs-triage | — | — | live |
-| — | [TASK-00033 — Keep Slim startup and account setup on the enrolled checkout origin](../tasks/00033-TASK.md) | Standalone bug | needs-info | — | — | live |
-| — | [TASK-00040 — Limit password-reset requests without revealing accounts](../tasks/00040-TASK.md) | [TICKET-00021](00021-TICKET.md) | needs-info | — | — | live |
-| — | [TASK-00043 — Recover credential delivery on demand](../tasks/00043-TASK.md) | [TICKET-00023](00023-TICKET.md) | needs-info | — | — | live |
-| — | [TASK-00046 — Refresh Roles and Role–Permission views after committed changes](../tasks/00046-TASK.md) | [TICKET-00024](00024-TICKET.md) | needs-info | [TASK-00045](../tasks/00045-TASK.md), [TASK-00023](../tasks/00023-TASK.md) | [TASK-00045](../tasks/00045-TASK.md) | live |
-| — | [TASK-00047 — Refresh Users and User–Role views after committed changes](../tasks/00047-TASK.md) | [TICKET-00024](00024-TICKET.md) | needs-info | [TASK-00045](../tasks/00045-TASK.md), [TASK-00025](../tasks/00025-TASK.md), [TASK-00026](../tasks/00026-TASK.md), [TASK-00027](../tasks/00027-TASK.md) | [TASK-00045](../tasks/00045-TASK.md), [TASK-00025](../tasks/00025-TASK.md), [TASK-00026](../tasks/00026-TASK.md), [TASK-00027](../tasks/00027-TASK.md) | live |
-| — | [TASK-00055 — Reuse AccessControl principal resolution where Slim has parity](../tasks/00055-TASK.md) | Standalone chore | needs-info | [TASK-00053](../tasks/00053-TASK.md) | [TASK-00053](../tasks/00053-TASK.md) | live |
-| — | [TASK-00056 — Reuse AccessControl Role and Permission catalog reads](../tasks/00056-TASK.md) | Standalone chore | needs-info | [TASK-00053](../tasks/00053-TASK.md) | [TASK-00053](../tasks/00053-TASK.md) | live |
-| — | [TASK-00059 — Move Role write transactions behind the command handlers](../tasks/00059-TASK.md) | Standalone chore | needs-info | [TASK-00050](../tasks/00050-TASK.md) | — | live |
-| — | [TASK-00061 — Retire the Slim file backlog at hosted activation](../tasks/00061-TASK.md) | Standalone chore | needs-info | [TASK-00058](../tasks/00058-TASK.md) | — | live |
+None.
 <!-- planning:info:end -->
 
 ## Recently Closed / Done
@@ -233,6 +187,7 @@ preserved as historical narrative, not a second status authority.
 | 2 | [TASK-00050 — Use the shared CommandBus for Role writes](../tasks/00050-TASK.md) | Standalone chore | done | [TASK-00023](../tasks/00023-TASK.md) | — | live |
 | 2 | [TASK-00063 — Restore layer ownership for Users directory queries](../tasks/00063-TASK.md) | Standalone chore | done | [TASK-00024](../tasks/00024-TASK.md) | — | live |
 | 2 | [TASK-00065 — Assign Slim backlog testing and evidence collection to the QA agent](../tasks/00065-TASK.md) | Standalone chore | done | — | — | live |
+| 2 | [TASK-00068 — Pin Slim v3 preview without enrolling standalone reads](../tasks/00068-TASK.md) | Standalone chore | wontfix | [TASK-00066](../tasks/00066-TASK.md) | [TASK-00066](../tasks/00066-TASK.md) | live |
 | 3 | [TASK-00003 — Establish Independent Review Handoffs](../tasks/00003-TASK.md) | [TICKET-00007](00007-TICKET.md) | done | [TASK-00001](../tasks/00001-TASK.md) | — | live |
 | 4 | [TASK-00004 — Establish Ownership and PHP Conventions](../tasks/00004-TASK.md) | [TICKET-00008](00008-TICKET.md) | done | [TASK-00001](../tasks/00001-TASK.md) | — | live |
 | 4 | [TASK-00060 — Keep Slim run evidence in its owning workspace](../tasks/00060-TASK.md) | Standalone chore | done | [TASK-00058](../tasks/00058-TASK.md) | — | live |
@@ -255,9 +210,37 @@ preserved as historical narrative, not a second status authority.
 | — | [TASK-00022 — Publish authorized catalog reads and the Permissions page](../tasks/00022-TASK.md) | [TICKET-00017](00017-TICKET.md) | done | [TASK-00019](../tasks/00019-TASK.md) | — | live |
 | — | [TASK-00023 — Manage custom Roles and their Permissions](../tasks/00023-TASK.md) | [TICKET-00017](00017-TICKET.md) | done | [TASK-00022](../tasks/00022-TASK.md) | — | live |
 | — | [TASK-00024 — Browse the Users directory](../tasks/00024-TASK.md) | [TICKET-00018](00018-TICKET.md) | done | [TASK-00019](../tasks/00019-TASK.md), [TASK-00032](../tasks/00032-TASK.md) | — | live |
+| — | [TASK-00025 — Invite users and recover pending invitations](../tasks/00025-TASK.md) | [TICKET-00018](00018-TICKET.md) | wontfix | [TASK-00024](../tasks/00024-TASK.md) | — | live |
+| — | [TASK-00026 — Enable, disable, and restore users](../tasks/00026-TASK.md) | [TICKET-00018](00018-TICKET.md) | wontfix | [TASK-00024](../tasks/00024-TASK.md) | — | live |
+| — | [TASK-00027 — Assign and remove user roles](../tasks/00027-TASK.md) | [TICKET-00018](00018-TICKET.md) | wontfix | [TASK-00024](../tasks/00024-TASK.md), [TASK-00022](../tasks/00022-TASK.md) | — | live |
+| — | [TASK-00028 — Revoke another user's session with audit](../tasks/00028-TASK.md) | [TICKET-00018](00018-TICKET.md) | wontfix | [TASK-00024](../tasks/00024-TASK.md) | — | live |
 | — | [TASK-00029 — Build the branded Project Slim application shell](../tasks/00029-TASK.md) | [TICKET-00016](00016-TICKET.md) | done | — | — | live |
+| — | [TASK-00030 — Make Slim account storage and delivery configurable across environments](../tasks/00030-TASK.md) | Standalone chore | wontfix | — | — | live |
+| — | [TASK-00033 — Keep Slim startup and account setup on the enrolled checkout origin](../tasks/00033-TASK.md) | Standalone bug | wontfix | — | — | live |
+| — | [TASK-00034 — Start and stop the isolated web and PostgreSQL runtime](../tasks/00034-TASK.md) | [TICKET-00019](00019-TICKET.md) | wontfix | — | — | live |
+| — | [TASK-00035 — Operate the checkout's worker, scheduler, and private Redis](../tasks/00035-TASK.md) | [TICKET-00019](00019-TICKET.md) | wontfix | [TASK-00034](../tasks/00034-TASK.md) | — | live |
+| — | [TASK-00036 — Serve a private Mercure stream through Slim's gateway](../tasks/00036-TASK.md) | [TICKET-00019](00019-TICKET.md) | wontfix | [TASK-00034](../tasks/00034-TASK.md) | — | live |
+| — | [TASK-00040 — Limit password-reset requests without revealing accounts](../tasks/00040-TASK.md) | [TICKET-00021](00021-TICKET.md) | wontfix | — | — | live |
+| — | [TASK-00041 — Export and check the private OpenAPI 3.1 contract](../tasks/00041-TASK.md) | [TICKET-00022](00022-TICKET.md) | wontfix | — | — | live |
+| — | [TASK-00042 — Serve authorized read-only Swagger](../tasks/00042-TASK.md) | [TICKET-00022](00022-TICKET.md) | wontfix | [TASK-00041](../tasks/00041-TASK.md) | — | live |
+| — | [TASK-00043 — Recover credential delivery on demand](../tasks/00043-TASK.md) | [TICKET-00023](00023-TICKET.md) | wontfix | — | — | live |
+| — | [TASK-00044 — Schedule credential recovery without overlap](../tasks/00044-TASK.md) | [TICKET-00023](00023-TICKET.md) | wontfix | [TASK-00035](../tasks/00035-TASK.md), [TASK-00043](../tasks/00043-TASK.md) | — | live |
+| — | [TASK-00045 — Qualify private account subscriptions](../tasks/00045-TASK.md) | [TICKET-00024](00024-TICKET.md) | wontfix | [TASK-00036](../tasks/00036-TASK.md), [TASK-00022](../tasks/00022-TASK.md), [TASK-00024](../tasks/00024-TASK.md) | — | live |
+| — | [TASK-00046 — Refresh Roles and Role–Permission views after committed changes](../tasks/00046-TASK.md) | [TICKET-00024](00024-TICKET.md) | wontfix | [TASK-00045](../tasks/00045-TASK.md), [TASK-00023](../tasks/00023-TASK.md) | — | live |
+| — | [TASK-00047 — Refresh Users and User–Role views after committed changes](../tasks/00047-TASK.md) | [TICKET-00024](00024-TICKET.md) | wontfix | [TASK-00045](../tasks/00045-TASK.md), [TASK-00025](../tasks/00025-TASK.md), [TASK-00026](../tasks/00026-TASK.md), [TASK-00027](../tasks/00027-TASK.md) | — | live |
 | — | [TASK-00051 — Batch macOS worktree cleanup checks](../tasks/00051-TASK.md) | Standalone bug | done | — | — | live |
-| — | [TASK-00054 — Reuse AccessControl invitation issuance in Slim first-admin setup](../tasks/00054-TASK.md) | Standalone chore | wontfix | [TASK-00053](../tasks/00053-TASK.md) | [TASK-00053](../tasks/00053-TASK.md) | live |
+| — | [TASK-00052 — Use AccessControl permission metadata on Slim API Actions](../tasks/00052-TASK.md) | Standalone chore | wontfix | [TASK-00049](../tasks/00049-TASK.md) | — | live |
+| — | [TASK-00053 — Name Slim's remaining AccessControl PostgreSQL repositories](../tasks/00053-TASK.md) | Standalone chore | wontfix | [TASK-00050](../tasks/00050-TASK.md) | — | live |
+| — | [TASK-00054 — Reuse AccessControl invitation issuance in Slim first-admin setup](../tasks/00054-TASK.md) | Standalone chore | wontfix | [TASK-00053](../tasks/00053-TASK.md) | — | live |
+| — | [TASK-00055 — Reuse AccessControl principal resolution where Slim has parity](../tasks/00055-TASK.md) | Standalone chore | wontfix | [TASK-00053](../tasks/00053-TASK.md) | — | live |
+| — | [TASK-00056 — Reuse AccessControl Role and Permission catalog reads](../tasks/00056-TASK.md) | Standalone chore | wontfix | [TASK-00053](../tasks/00053-TASK.md) | — | live |
+| — | [TASK-00057 — Align Slim’s canonical planning layout](../tasks/00057-TASK.md) | Standalone chore | wontfix | — | — | live |
+| — | [TASK-00059 — Move Role write transactions behind the command handlers](../tasks/00059-TASK.md) | Standalone chore | wontfix | [TASK-00050](../tasks/00050-TASK.md) | — | live |
+| — | [TASK-00061 — Retire the Slim file backlog at hosted activation](../tasks/00061-TASK.md) | Standalone chore | wontfix | [TASK-00058](../tasks/00058-TASK.md) | — | live |
+| — | [TASK-00062 — Reconcile historical Slim run evidence](../tasks/00062-TASK.md) | Standalone chore | wontfix | [TASK-00060](../tasks/00060-TASK.md) | — | live |
+| — | [TASK-00069 — Shorten Slim’s engineering entry and workflow guidance](../tasks/00069-TASK.md) | Standalone chore | wontfix | — | — | live |
+| — | [TASK-00070 — Make Slim’s architecture and operating docs current](../tasks/00070-TASK.md) | Standalone chore | wontfix | — | — | live |
+| — | [TASK-00071 — Check planning once per Slim build](../tasks/00071-TASK.md) | Standalone chore | wontfix | — | — | live |
 <!-- planning:closed:end -->
 
 ### Historical outcome inventory before TASK-00002

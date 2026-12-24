@@ -2,7 +2,7 @@
 id: TICKET-00023
 epic: EPIC-00005
 title: Recover pending credential delivery
-status: ready-for-agent
+status: wontfix
 order:
 blocked_by:
 ---
@@ -58,8 +58,8 @@ manual scan and [TASK-00035](../tasks/00035-TASK.md)'s scheduler runtime.
 <!-- planning:children:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
-| — | [TASK-00043 — Recover credential delivery on demand](../tasks/00043-TASK.md) | [TICKET-00023](00023-TICKET.md) | needs-info | — | — | live |
-| — | [TASK-00044 — Schedule credential recovery without overlap](../tasks/00044-TASK.md) | [TICKET-00023](00023-TICKET.md) | ready-for-agent | [TASK-00035](../tasks/00035-TASK.md), [TASK-00043](../tasks/00043-TASK.md) | [TASK-00035](../tasks/00035-TASK.md), [TASK-00043](../tasks/00043-TASK.md) | live |
+| — | [TASK-00043 — Recover credential delivery on demand](../tasks/00043-TASK.md) | [TICKET-00023](00023-TICKET.md) | wontfix | — | — | live |
+| — | [TASK-00044 — Schedule credential recovery without overlap](../tasks/00044-TASK.md) | [TICKET-00023](00023-TICKET.md) | wontfix | [TASK-00035](../tasks/00035-TASK.md), [TASK-00043](../tasks/00043-TASK.md) | — | live |
 <!-- planning:children:end -->
 
 ## Progress

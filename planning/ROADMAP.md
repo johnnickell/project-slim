@@ -1,5 +1,17 @@
 # Roadmap
 
+## Current release priority
+
+Finish [TASK-00066](tasks/00066-TASK.md). Ship PostgreSQL migrations in [TASK-00037](tasks/00037-TASK.md), then transactional audit in [TASK-00039](tasks/00039-TASK.md) and the CLI in [TASK-00038](tasks/00038-TASK.md).
+
+Use Common v2.0.0 and AccessControl v0.13.0 together in the [BootstrapSuperAdmin implementation](tasks/00038-TASK.md).
+Symfony goes first. Each host tests its native command as it ships. A separate qualification TASK or a
+cross-host evidence report is no longer required. Existing database and authorization boundaries still apply.
+
+Follow the [AccessControl feature sequence](https://github.com/johnnickell/fight-access-control/blob/develop/planning/epics/00022-EPIC.md)
+one operation at a time through v1.0.0. Next come invitations and activation. Create work only for a real gap.
+The Board reflects this reset. Earlier queues and release sequencing below are historical.
+
 ## In progress
 
 Use the [current Board merge observation](tickets/BOARD.md#now): PR #19/#21 are verified merged/integrated;
@@ -12,22 +24,6 @@ The [current planning handoff](tickets/BOARD.md#current-planning-handoff) owns d
 <!-- planning:execution:start -->
 | Route | TASK | Status | Unfinished blockers |
 | --- | --- | --- | --- |
-| Needs Info / Human Action | [TASK-00068 — Pin Slim v3 preview without enrolling standalone reads](tasks/00068-TASK.md) | needs-info | [TASK-00066](tasks/00066-TASK.md) |
-| Needs Info / Human Action | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](tasks/00038-TASK.md) | needs-info | [TASK-00037](tasks/00037-TASK.md), [TASK-00039](tasks/00039-TASK.md) |
-| Needs Info / Human Action | [TASK-00025 — Invite users and recover pending invitations](tasks/00025-TASK.md) | needs-info | — |
-| Needs Info / Human Action | [TASK-00026 — Enable, disable, and restore users](tasks/00026-TASK.md) | needs-info | — |
-| Needs Info / Human Action | [TASK-00027 — Assign and remove user roles](tasks/00027-TASK.md) | needs-info | — |
-| Needs Info / Human Action | [TASK-00028 — Revoke another user's session with audit](tasks/00028-TASK.md) | needs-info | — |
-| Needs Info / Human Action | [TASK-00030 — Make Slim account storage and delivery configurable across environments](tasks/00030-TASK.md) | needs-triage | — |
-| Needs Info / Human Action | [TASK-00033 — Keep Slim startup and account setup on the enrolled checkout origin](tasks/00033-TASK.md) | needs-info | — |
-| Needs Info / Human Action | [TASK-00040 — Limit password-reset requests without revealing accounts](tasks/00040-TASK.md) | needs-info | — |
-| Needs Info / Human Action | [TASK-00043 — Recover credential delivery on demand](tasks/00043-TASK.md) | needs-info | — |
-| Needs Info / Human Action | [TASK-00046 — Refresh Roles and Role–Permission views after committed changes](tasks/00046-TASK.md) | needs-info | [TASK-00045](tasks/00045-TASK.md) |
-| Needs Info / Human Action | [TASK-00047 — Refresh Users and User–Role views after committed changes](tasks/00047-TASK.md) | needs-info | [TASK-00045](tasks/00045-TASK.md), [TASK-00025](tasks/00025-TASK.md), [TASK-00026](tasks/00026-TASK.md), [TASK-00027](tasks/00027-TASK.md) |
-| Needs Info / Human Action | [TASK-00055 — Reuse AccessControl principal resolution where Slim has parity](tasks/00055-TASK.md) | needs-info | [TASK-00053](tasks/00053-TASK.md) |
-| Needs Info / Human Action | [TASK-00056 — Reuse AccessControl Role and Permission catalog reads](tasks/00056-TASK.md) | needs-info | [TASK-00053](tasks/00053-TASK.md) |
-| Needs Info / Human Action | [TASK-00059 — Move Role write transactions behind the command handlers](tasks/00059-TASK.md) | needs-info | — |
-| Needs Info / Human Action | [TASK-00061 — Retire the Slim file backlog at hosted activation](tasks/00061-TASK.md) | needs-info | — |
 | Ready Frontier | [TASK-00066 — Adopt shared PHP tools and verified Docker retirement in Slim](tasks/00066-TASK.md) | ready-for-agent | — |
 <!-- planning:execution:end -->
 
@@ -91,7 +87,6 @@ is open for human review and merge. The [TASK Board](tickets/BOARD.md) owns the 
 <!-- planning:active-epics:start -->
 | Epic | Target | Status | Location |
 | --- | --- | --- | --- |
-| [EPIC-00004 — Adopt the shared React account and administration frontend](epics/00004-EPIC.md) | Slim-local human accounts and administration | ready-for-agent | live |
 | [EPIC-00005 — Complete Slim's local AccessControl starter](epics/00005-EPIC.md) | Complete local AccessControl starter | ready-for-agent | live |
 <!-- planning:active-epics:end -->
 
@@ -150,6 +145,7 @@ Status projections are not release assertions. Refresh explicitly with `./bin/pl
 | [EPIC-00001 — Align Engineering and Delivery](epics/00001-EPIC.md) | unversioned | done | live |
 | [EPIC-00002 — Governed Slim Starter Foundation](epics/00002-EPIC.md) | Historical foundation; no release target | done | live |
 | [EPIC-00003 — Fight Common Adoption Continuity](epics/00003-EPIC.md) | Qualify Common 2 with AccessControl | done | live |
+| [EPIC-00004 — Adopt the shared React account and administration frontend](epics/00004-EPIC.md) | Slim-local human accounts and administration | done | live |
 <!-- planning:closed-epics:end -->
 
 [TASK-00017](tasks/00017-TASK.md) requires and executes PHP 8.5.12, rejects stale/unavailable runtimes, preserved

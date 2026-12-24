@@ -2,7 +2,7 @@
 id: TICKET-00022
 epic: EPIC-00005
 title: Generate and serve the private API contract
-status: ready-for-agent
+status: wontfix
 order:
 blocked_by:
 ---
@@ -59,8 +59,8 @@ export. No separate generated-types TASK is needed without a Slim-owned consumer
 <!-- planning:children:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
-| — | [TASK-00041 — Export and check the private OpenAPI 3.1 contract](../tasks/00041-TASK.md) | [TICKET-00022](00022-TICKET.md) | ready-for-agent | — | — | live |
-| — | [TASK-00042 — Serve authorized read-only Swagger](../tasks/00042-TASK.md) | [TICKET-00022](00022-TICKET.md) | ready-for-agent | [TASK-00041](../tasks/00041-TASK.md) | [TASK-00041](../tasks/00041-TASK.md) | live |
+| — | [TASK-00041 — Export and check the private OpenAPI 3.1 contract](../tasks/00041-TASK.md) | [TICKET-00022](00022-TICKET.md) | wontfix | — | — | live |
+| — | [TASK-00042 — Serve authorized read-only Swagger](../tasks/00042-TASK.md) | [TICKET-00022](00022-TICKET.md) | wontfix | [TASK-00041](../tasks/00041-TASK.md) | — | live |
 <!-- planning:children:end -->
 
 ## Progress
