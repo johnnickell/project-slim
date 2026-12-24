@@ -50,17 +50,14 @@ parity and denied access; use the canonical `./bin/build` gate. Reference-host s
 
 ## Implementation Handoff
 
-The maintainer approved [TASK-00041 — Export and check the private OpenAPI 3.1 contract](../tasks/00041-TASK.md)
-and [TASK-00042 — Serve authorized read-only Swagger](../tasks/00042-TASK.md). The viewer depends on the private
+The maintainer approved [TASK-00041 — Export and check the private OpenAPI 3.1 contract](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00041-TASK.md)
+and [TASK-00042 — Serve authorized read-only Swagger](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00042-TASK.md). The viewer depends on the private
 export. No separate generated-types TASK is needed without a Slim-owned consumer.
 
 ## Child TASK status projection
 
 <!-- planning:children:start -->
-| Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
-| --- | --- | --- | --- | --- | --- | --- |
-| — | [TASK-00041 — Export and check the private OpenAPI 3.1 contract](../tasks/00041-TASK.md) | [TICKET-00022](00022-TICKET.md) | wontfix | — | — | live |
-| — | [TASK-00042 — Serve authorized read-only Swagger](../tasks/00042-TASK.md) | [TICKET-00022](00022-TICKET.md) | wontfix | [TASK-00041](../tasks/00041-TASK.md) | — | live |
+None.
 <!-- planning:children:end -->
 
 ## Progress
