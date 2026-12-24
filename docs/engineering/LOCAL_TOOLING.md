@@ -62,12 +62,16 @@ maintenance; it does not create a second runtime. If the original lifecycle comm
 `PROJECT_SLIM_APP_COMMAND` to the separately qualified app executable and keep the original registration
 and ingress supplier. A refusal never falls back. The override does not change the lifecycle executable.
 
-After independent acceptance and verified publication, Land records the outcome outside the checkout and uses
-the original bound `down` from outside source. The supplier checks the checkout, revision, publication, project
-and route, then tears down its Compose project before native Worktrunk removal. Do not substitute a whole-engine
-inventory or peer/reader scan. Main, external storage, peers and unpublished work remain protected. If interrupted,
-recover the original binding, provider, supplier and engine, then repeat only the outstanding action. Verify the
-Docker, disk and Git outcomes separately. Never replay through historical `bin/runtime finish`.
+After independent acceptance, Land verifies the exact checkout, revision and publication and records the outcome
+outside the checkout before calling the original bound `down` from outside source. The supplier checks the selected
+checkout, Compose project and route binding before Compose teardown. It checks retirement evidence, including the
+published revision, after teardown and before retiring any bound route and removing source through Worktrunk.
+A refusal at that later check can leave the checkout intact even though its isolated databases are already gone.
+
+Do not substitute a whole-engine inventory or peer/reader scan. Main, external storage, peers and unpublished
+source remain protected. If interrupted, recover the original binding, provider, supplier and engine, then repeat
+only the outstanding action. Verify the Docker, disk and Git outcomes separately. Never replay through historical
+`bin/runtime finish`.
 
 The Worktrunk pre-remove hook remains a guard: a direct call to `bin/down --worktree` refuses rather than
 retiring or ignoring an unbound checkout. The shared published retirement verifies and skips that exact hook
