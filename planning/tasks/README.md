@@ -7,7 +7,7 @@ request and checkout/worktree choice first. Blocking is derived from unfinished 
 The [TASK Board](../tickets/BOARD.md) is the one execution entrypoint. This inventory includes all live and archived
 TASKs, not a second execution frontier. Refresh marked projections explicitly with `./bin/planning-check --write`;
 default validation rejects drift without writing. See [CONVENTIONS.md](../CONVENTIONS.md) and
-[MIGRATION.md](../MIGRATION.md). Old IDs are not executable aliases.
+[MIGRATION.md](../MIGRATION.md). Use current TASK IDs for execution; old IDs are historical references only.
 
 <!-- planning:index:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
