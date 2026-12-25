@@ -14,20 +14,21 @@ This routing path does not require reading README, architecture, full project co
 
 Keep verification proportional to the changed behavior. Each added check must cover a concrete risk that
 existing checks do not already cover. Do not duplicate dependency installation, validation, test suites or
-release lanes for unchanged inputs. Reuse qualifying build evidence; run dependency preparation only on a
-cache miss. Validate tooling with its owning commands, without adding tests of wrappers, checks or release
+release lanes for unchanged inputs. Keep qualifying gate results as evidence; each application gate invocation
+runs fresh. Prepare dependencies only on first setup or when inputs change. Validate tooling with its owning
+commands, without adding tests of wrappers, checks or release
 machinery. Investigate flaky failures; do not hide them with retries or accept a warm rerun as proof that a
 clean build works. Expand release certification only for an explicitly approved compatibility requirement.
 
 For execution or substantive planning changes, load the applicable guidance below. The read-only routing
 path above takes precedence over broad orientation reads; it does not waive engineering or delivery rules.
 
-For Docker preparation/teardown, isolated worktrees, guarded source removal and build-cache evidence, follow
-[local tooling](docs/engineering/LOCAL_TOOLING.md). Use normal `./bin/build` for fresh planning and qualified
-application reuse; use `--force` for deliberate fresh application execution. For launcher or preview work,
+For Docker preparation/teardown, isolated worktrees, guarded source removal and gate output, follow
+[local tooling](docs/engineering/LOCAL_TOOLING.md). `./bin/build` runs fresh planning and application checks.
+For launcher or preview work,
 follow [local ingress ownership and failure rules](docs/engineering/LOCAL_TOOLING.md#automatic-local-domain-registration).
 
-Read `ARCHITECTURE.md`, `planning/README.md`, `planning/CONVENTIONS.md`, `planning/agents/`, [engineering standards](docs/engineering/STANDARDS.md), and the [shared workflow binding](docs/engineering/WORKFLOWS.md) before changing behavior. For PHP implementation or independent review, use the [PHP standard checks](docs/engineering/PHP-STANDARD.md) to distinguish gate results from rules that require source review. Work in independently verifiable vertical slices. Use the repository-owned `./bin/build`, `./bin/phpunit`, `./bin/up`, `./bin/down`, `./bin/composer`, and `./bin/exec` commands; `./bin/build` is the single noninteractive local and hosted gate.
+Read `ARCHITECTURE.md`, `planning/README.md`, `planning/CONVENTIONS.md`, `planning/agents/`, [engineering standards](docs/engineering/STANDARDS.md), and the [shared workflow binding](docs/engineering/WORKFLOWS.md) before changing behavior. For PHP implementation or independent review, use the [PHP standard checks](docs/engineering/PHP-STANDARD.md) to distinguish gate results from rules that require source review. Work in independently verifiable vertical slices. Use the repository-owned `./bin/build`, `./bin/phpunit`, `./bin/up`, `./bin/down`, `./bin/composer`, and `./bin/exec` commands; `./bin/build` is the required application gate. Use `./bin/verify BASE` for a scoped comparison; only recognized planning-only changes can complete without the application gate.
 
 Slim owns `src/`, its explicit Fight Common container definitions, routes, middleware, handlers, HTTP, presentation, and future adapters. Fight Common and Fight AccessControl are public Composer dependencies only. Do not implement login, persistence, browser journeys, releases, tags, Packagist publication, template enablement, or create-project distribution without a local ticket.
 
@@ -51,14 +52,13 @@ Create feature branches from `develop` as `feature/<description>`. Never commit 
 
 ## Pre-Submit Gate
 
-For a long non-interactive build, use the [detached build command](docs/engineering/LOCAL_TOOLING.md#detached-task-build).
-Inspect the run's log and require an exit file containing `0`; a foreground timeout is not a build result.
+Before committing or creating a PR, run `./bin/verify BASE` with the actual comparison base.
+It checks whitespace and runs offline planning validation for recognized planning-only changes. Mixed and other changes
+must pass the full `./bin/build` gate. Do not proceed if the comparison or a selected check fails.
 
-Always run before committing or creating a PR:
-
-```bash
-./bin/build
-```
+For a long non-interactive application build, use the
+[detached build command](docs/engineering/LOCAL_TOOLING.md#detached-task-build). Inspect the log and require an exit file
+containing `0`; a foreground timeout is not a build result.
 
 ## Planning
 

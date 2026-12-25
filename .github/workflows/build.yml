@@ -12,24 +12,55 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      PROJECT_SLIM_HOSTED: '1'
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
         with:
-          python-version: '3.x'
-      - name: Install the committed development lock explicitly
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: johnnickell/fight-agent-os/.github/actions/setup-fight-tooling@bbdded6ab15ce83e05d46fd991ff2db0378a72cc
+        with:
+          kit: '{"tag":"tooling-pilot-acccd92","commit":"acccd921c871eff302fa0afadd72c5264aee2aa4","manifest_sha256":"079a88d487d5f493a2ad16797104335e4b316207d99ec35201c60568c52525dc"}'
+          api: '1'
+          capabilities: planning,verification-selection
+      - name: Verify the candidate and select the required checks
+        id: scope
+        shell: bash
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
-          ./bin/composer install --no-interaction --prefer-dist --no-progress
-          ./bin/composer validate --strict
-          ./bin/composer check-platform-reqs
-      - name: Start the checkout-owned development service
-        run: ./bin/up
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            test "$(git show -s --format=%P "$GITHUB_SHA")" = "$PR_BASE $PR_HEAD"
+            base=$PR_BASE
+          elif [[ "$PUSH_BEFORE" == 0000000000000000000000000000000000000000 ]]; then
+            base=refs/remotes/origin/develop
+          else
+            base=$PUSH_BEFORE
+          fi
+          ./bin/verify --ci "$base" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+      - name: Install the development lock and start the checkout-owned service
+        id: prepare
+        if: steps.scope.outputs.application == 'true'
+        run: |
+          sh scripts/hosted-compose.sh build --pull web
+          sh scripts/hosted-compose.sh up --detach --no-build --wait --wait-timeout 120
+      - name: Validate the Composer lock and installed platform requirements
+        if: steps.scope.outputs.application == 'true'
+        run: |
+          ./bin/exec composer validate --strict
+          ./bin/exec composer check-platform-reqs
       - name: Install the committed frontend lock
+        if: steps.scope.outputs.application == 'true'
         run: ./bin/exec npm --prefix client ci --no-audit --no-fund
       - name: Run the canonical quality gate
-        run: ./bin/build
+        if: steps.scope.outputs.application == 'true'
+        run: ./bin/.build-full
       - name: Preserve available test and coverage reports
-        if: always()
+        if: ${{ always() && steps.scope.outputs.application == 'true' && contains(fromJSON('["success","failure","cancelled"]'), steps.prepare.outcome) }}
         uses: actions/upload-artifact@v4
         with:
           name: quality-reports
@@ -38,6 +69,6 @@ jobs:
             var/coverage/full/clover.xml
             var/coverage/full/summary.json
           if-no-files-found: warn
-      - name: Stop only this checkout's runtime
-        if: always()
-        run: ./bin/down
+      - name: Retire only the hosted job's checkout-owned runtime
+        if: ${{ always() && steps.scope.outputs.application == 'true' && contains(fromJSON('["success","failure","cancelled"]'), steps.prepare.outcome) }}
+        run: sh scripts/hosted-compose.sh down --remove-orphans --volumes --rmi local

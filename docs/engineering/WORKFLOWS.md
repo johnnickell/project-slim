@@ -25,7 +25,7 @@ Local accepted requirements and gates prevail over provider application examples
 | Planning refresh and delivery | Offline `./bin/planning-check --write` completes eligible parents and refreshes views; default check rejects drift. Land owns [publication closeout](../../planning/CONVENTIONS.md#publication-closeout), exact live subject validation and eligible resource retirement without a persistent delivery queue. The Board remains `planning/tickets/BOARD.md` |
 | Parent completion | Apply local bottom-up automatic parent completion in the same change; preserve terminal/archived parents and historical dependency edges |
 | Branch and checkout | Selected checkout, `feature/<description>` from `develop`; preserve an authorized existing branch and path. Work, Build and Sync use [Slim's declared layout](LOCAL_TOOLING.md#worktree-layout-support) only for new allocations. Land retires from the canonical base using the exact bound path. |
-| Runtime/gates | Target `./bin/*` wrappers and current `./bin/build`; do not invoke provider services, database resets or frontend builds |
+| Runtime/gates | Use bound `fight_project` for TASK lifecycle. Use Slim's `./bin/*` wrappers and `./bin/build` for app checks, not the provider's app, database or frontend checks. |
 | Hosted verification | Preserve each explicit target criterion, including TASK-00009/TICKET-00011/EPIC-00001; missing required proof is Unverified |
 | PR body | No repository PR template currently exists; include TASK, scope, checks, review/QA provenance, risks and applicable evidence |
 | Product/runtime examples | No Agent OS domain, PostgreSQL, managed agents or frontend/authentication claims; follow local product tickets |
@@ -42,7 +42,6 @@ Use the canonical Git base for new execution evidence, even from a linked checko
 - Build and Sync ledgers, locks and stage attempts: `<base>/.runs/build/<TASK-ID>/`.
 - Work, Sync integration and Land handoffs: `<base>/.runs/tasks/<TASK-ID>/runs/<run>/`. For Build or Sync,
   use the bound ledger run ID and give retries separate files in that run. Keep exact links in the ledger.
-- Application gate receipts, logs and checkout-specific locks: `<base>/.runs/build/gates/<compose-project>/`.
 - Independent review: `<base>/.runs/reviews/<TASK-ID>/review.md`.
 - Independent QA: `<base>/.runs/qa/<TASK-ID>/qa.md`, with captures and run history beside it.
 - Cross-task handoffs: `<base>/.runs/handoffs/<scope>/`. Exploratory notes and prototypes belong under
@@ -145,9 +144,14 @@ policy and existing subject PR using the resolved provider's `.pi/skills/land/sc
 `--root`, `--policy develop`, and existing `--pr`/`--head`. Retain the observation and use the bound base throughout;
 stale `origin/HEAD` is not authority. Default/policy/PR conflicts need explicit disposition, not silent retargeting.
 
-Consume the provider's `docs/engineering/LANDING.md` cleanup-only intake, inventory/preservation, live-consumer,
-Git/Docker retirement and postcondition/resume contract (TASK-00534 plus qualified TASK-00537), alongside Slim's
-gates. Publication, document synchronization and eligible local retirement are separate required obligations;
+For a bound `fight-project` TASK, use the selected installation's `PROJECT_ENVIRONMENTS.md` and the
+[adopted TASK model](LOCAL_TOOLING.md#adopted-task-model). Record the verified outcome outside disposable paths
+and call the bound `down`. The supplier tears down the selected Compose project before removing published
+source. Do not apply the historical engine inventory, peer mount or active reader guards to this path.
+
+For existing standalone and historical cleanup, consume the provider's `docs/engineering/LANDING.md` cleanup-only
+intake, inventory/preservation, live-consumer, Git/Docker retirement and postcondition/resume contract
+(TASK-00534 plus qualified TASK-00537), alongside Slim's gates. Publication, document synchronization and eligible local retirement are separate required obligations;
 held resources mean incomplete cleanup. Verified merged cleanup-only needs no metadata correction PR or repeated
 acceptance gate. Discover orphan stacks independently of worktrees with source/path/topology/data corroboration.
 After worker exit continue from the safe checkout with original model/ledger/authority; preserve active sessions.

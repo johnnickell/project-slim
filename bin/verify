@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+set -eu
+CDPATH='' cd -P -- "$(dirname -- "$0")/.."
+. ./scripts/host-tooling.sh
+run_host_tooling verification-selection "$PWD/scripts/verification.php" "$@"

@@ -5,12 +5,12 @@
 Use the released `composer.lock` and the [development runtime](../../README.md#development-runtime):
 
 ```sh
-./bin/up                         # rebuilds the image, including pinned PCOV 1.0.12
+./bin/up                         # Registered main only; use the bound up for a TASK
 ./bin/phpunit                    # one all-suite execution, reports and coverage policy
 ./bin/phpunit --testsuite Unit   # focused iteration, not a full policy result
 ./bin/phpunit --filter HttpPipelineTest
 ./bin/phpunit --list-suites      # discovery only, no coverage claim
-./bin/build                     # canonical gate; requires host Python 3 and running web
+./bin/build                     # fresh canonical gate; requires running web
 ```
 
 `bin/phpunit` and the [canonical gate](QUALITY-GATE.md) call `php scripts/test.php`. It starts PHPUnit **once**, using

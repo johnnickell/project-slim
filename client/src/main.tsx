@@ -187,11 +187,15 @@ function Workspace({ url, onSignOut, canReadSessions, canReadRoles, canReadPermi
               <p><a href="#local-workflow">View the local workflow</a></p>
               <section className="workflow" id="local-workflow" tabIndex={-1} aria-labelledby="workflow-heading">
                 <h3 id="workflow-heading">Local workflow</h3>
-                <p>Run these commands from your selected checkout.</p>
+                <p>Replace <code>TASK-NNNNN</code> with the ID of your assigned checkout.</p>
+                <p>In Pi, use the bound <code>fight_project</code> tool for status and stop. Outside Pi, use your
+                  registered <code>fight-project</code> installation.</p>
                 <dl>
-                  <div><dt>Find the loopback URL</dt><dd><code>./bin/runtime docker compose ps</code></dd></div>
-                  <div><dt>Rebuild and verify your changes</dt><dd><code>./bin/build</code></dd></div>
-                  <div><dt>Stop this isolated checkout</dt><dd><code>./bin/down --worktree "$PWD"</code></dd></div>
+                  <div><dt>Inspect the selected runtime</dt><dd><code>fight-project project-slim status TASK-NNNNN</code></dd></div>
+                  <div><dt>Build and verify from the assigned checkout with web running</dt>
+                    <dd><code>PROJECT_SLIM_TASK=TASK-NNNNN ./bin/build</code></dd></div>
+                  <div><dt>Pause the selected runtime without removing named data</dt>
+                    <dd><code>fight-project project-slim stop TASK-NNNNN</code></dd></div>
                 </dl>
               </section>
             </ContentPanel>

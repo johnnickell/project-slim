@@ -1,4 +1,10 @@
 #!/usr/bin/env sh
 set -eu
-cd "$(dirname "$0")/.."
-exec python3 -B scripts/build.py "$@"
+[ "$#" -eq 0 ] || { echo 'Usage: ./bin/build (no arguments)' >&2; exit 2; }
+cd "$(dirname -- "$0")/.."
+if [ "${PROJECT_SLIM_HOSTED:-}" = 1 ]; then
+    echo 'The hosted job runs its application phase after hosted verification selection.' >&2
+    exit 2
+fi
+./bin/planning-check
+exec ./bin/.build-full

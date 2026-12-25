@@ -1,21 +1,10 @@
 #!/usr/bin/env sh
 set -eu
 [ "$#" -eq 0 ] || { echo 'Usage: ./bin/build (no arguments)' >&2; exit 2; }
-build_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
+cd "$(dirname -- "$0")/.."
 
-# Preserve TASK-00008's host planning-before-Docker boundary.
-printf '\n==> Planning (read-only, host)\n'
-command -v python3 >/dev/null 2>&1 || { echo 'Python 3 is required on the host for ./bin/planning-check.' >&2; exit 1; }
-"$build_root/bin/planning-check"
-printf 'PASS: Planning\n'
-
-. "$build_root/scripts/development-runtime.sh"
-runtime_require_service
-runtime_require_dependencies
+# Invoked by bin/build or the hosted job after host planning passes.
 printf '\n==> Frontend (TypeScript and production bundle)\n'
-if [ ! -d "$build_root/client/node_modules" ]; then
-    runtime_error 'Run ./bin/exec npm --prefix client ci --no-audit --no-fund first'
-fi
-runtime_compose exec -T web npm --prefix client run build
+./bin/exec npm --prefix client run build
 printf 'PASS: Frontend\n'
-runtime_compose exec -T web php scripts/build.php
+exec ./bin/exec php scripts/build.php

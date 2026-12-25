@@ -40,5 +40,6 @@ exact live subject, closes accepted TASK/current docs and retires eligible owned
 remains separate; no persistent delivery queue or recurring post-merge planning chore. Historical evidence stays.
 The new-only archive command requires a separate explicit request, reviewed dry run and matching confirmation digest;
 see [archive rules](CONVENTIONS.md#archive-explicit-requests-only). TASK-00002 performs no archives, so archive
-apply/link repair remains dynamically unexercised. Direct checks are not the full canonical gate; do not commit or
-publish with a failing required gate. Scratch belongs in ignored `.runs/`, never here.
+apply/link repair remains dynamically unexercised. Follow the
+[pre-submit verification rules](CONVENTIONS.md#branches-review-and-pre-pr-synchronization) before committing or
+publishing. Scratch belongs in ignored `.runs/`, never here.

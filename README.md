@@ -36,25 +36,24 @@ The starter uses Common's safe error presentation with Slim's input and routing 
 ## Development runtime
 
 Use [local tooling](docs/engineering/LOCAL_TOOLING.md) for the owning command contract, explicit main/worktree
-selection, dynamic loopback ports, build caching and guarded teardown. The runtime remains the single existing
-`web` service; full WF-002 topology stays open/paused. No ingress enrollment, TLS or production-readiness claim
+selection, dynamic loopback ports and guarded teardown. `web` is still the only application service. A one-shot `php_dependencies` service prepares its PHP dependencies. No ingress enrollment, TLS or production-readiness claim
 is introduced. Each checkout owns its PHP and npm dependencies, generated frontend and coverage. Node and npm
 are supplied by the `web` image; the host needs no npm installation.
 
+From registered main, use `./bin/up`. For an isolated TASK, start it through its
+[selected project command](docs/engineering/LOCAL_TOOLING.md#adopted-task-model) and set `PROJECT_SLIM_TASK`
+to the assigned ID for the application commands below. Resume existing runtimes on their original installation.
+
 ```sh
-./bin/composer install --no-interaction --prefer-dist --no-progress
-./bin/up --worktree "$PWD"       # Inside the selected registered isolated worktree
-./bin/exec npm --prefix client ci --no-audit --no-fund
-./bin/build                     # Type-checks and builds the frontend, then verifies PHP
-./bin/runtime docker compose ps  # Open the displayed loopback address in a browser
-# When finished:
-./bin/down --worktree "$PWD"
+./bin/exec npm --prefix client ci --no-audit --no-fund  # First setup or changed lock only
+./bin/build                                         # Verify frontend and PHP
+./bin/runtime status                                # Find the selected Compose project
 ```
 
-Without `--worktree`, up/down select main. Focused tooling inside a linked checkout automatically selects its
-project. `bin/build` checks planning freshly, reuses only qualifying original application evidence, and accepts
-`--force` for deliberate fresh execution. On a miss the gate builds the frontend from `client/`, then runs the
-PHP phases and one PHPUnit/coverage execution. No dependency installation, update or source fix is implicit.
+Use the exact HTTPS URL returned by `up`, or [look up the published loopback port](docs/engineering/LOCAL_TOOLING.md#local-qa-and-shared-https).
+Use the owning `stop` to pause; `./bin/down` is main teardown, not a pause or an isolated retirement command.
+`./bin/build` checks planning, builds the frontend from `client/`, then runs the PHP checks and one PHPUnit
+coverage run. Each invocation runs these checks fresh. No dependency installation, update or source fix is implicit.
 Install the npm lock on first setup or after it changes; rerun `./bin/build` after editing frontend source. See the
 [quality-gate contract](docs/engineering/QUALITY-GATE.md) and
 [reports, denominator and test dispositions](docs/engineering/TESTING.md).
@@ -66,10 +65,9 @@ The development image, also used by the running-service gate, selects `php:8.5.1
 and emulates 8.5.14 for dependency resolution; emulation does not patch the executable. The startup guard and
 gate require a stable PHP 8.5 patch at or above 8.5.14.
 
-After changing the baseline or security INI, run `./bin/composer install --no-interaction --prefer-dist --no-progress`
-against the lock in the selected checkout. Then run `./bin/up --worktree "$PWD"` in an isolated worktree or
-`./bin/up` on main. Startup refreshes base images and recreates changed services; rebuilding the image alone leaves
-the old process running. Before `./bin/build`, check what the recreated service actually runs:
+After changing the baseline or security INI, use the owning runtime's rebuild procedure and start that exact
+checkout again. Rebuilding an image alone leaves the old process running. Before `./bin/build`, check what
+the recreated service actually runs:
 
 ```sh
 ./bin/exec php scripts/check-php-runtime.php
@@ -93,4 +91,5 @@ as a temporary precaution, enforced by the guard. This takes effect before reque
 `ini_set()`. Keep it disabled until a separately verified upstream fix permits removal. Future session features or
 runtime overrides require reassessment; this is neither evidence of compromise nor a production security audit.
 
-See [local Docker, worktree and build-cache operations](docs/engineering/LOCAL_TOOLING.md) for explicit main/worktree selection, guarded teardown and fresh versus reused gate evidence.
+See [local Docker, worktree and build operations](docs/engineering/LOCAL_TOOLING.md) for explicit main/worktree
+selection, guarded teardown and gate output.

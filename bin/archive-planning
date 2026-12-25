@@ -1,5 +1,6 @@
 #!/usr/bin/env sh
 set -eu
 
-cd "$(dirname "$0")/.."
-exec python3 scripts/archive_planning.py "$@"
+CDPATH='' cd -P -- "$(dirname -- "$0")/.."
+. ./scripts/host-tooling.sh
+run_host_tooling planning,archive "$PWD/scripts/archive-planning.php" "$@"
