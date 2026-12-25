@@ -24,12 +24,12 @@ Requirements are not executable work; see the [requirement index](README.md). [M
 <!-- planning:next:start -->
 | Route | TASK | Status | Unfinished blockers |
 | --- | --- | --- | --- |
-| Ready Frontier | [TASK-00066 — Adopt shared PHP tools and verified Docker retirement in Slim](../tasks/00066-TASK.md) | ready-for-agent | — |
+| Ready Frontier | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](../tasks/00037-TASK.md) | ready-for-agent | — |
 <!-- planning:next:end -->
 
 ## Now
 
-Finish [TASK-00066](../tasks/00066-TASK.md). Ship PostgreSQL migrations in [TASK-00037](../tasks/00037-TASK.md), then transactional audit in [TASK-00039](../tasks/00039-TASK.md) and the CLI in [TASK-00038](../tasks/00038-TASK.md).
+Ship PostgreSQL migrations in [TASK-00037](../tasks/00037-TASK.md), then transactional audit in [TASK-00039](../tasks/00039-TASK.md) and the CLI in [TASK-00038](../tasks/00038-TASK.md).
 See the [release plan](../ROADMAP.md#current-release-priority) and [earlier decisions](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tickets/BOARD.md).
 
 ## Active Work
@@ -55,7 +55,6 @@ Completed edges remain history, not blockers. Readiness never grants execution a
 <!-- planning:ready:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [TASK-00066 — Adopt shared PHP tools and verified Docker retirement in Slim](../tasks/00066-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
 | 7 | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](../tasks/00037-TASK.md) | [TICKET-00020](00020-TICKET.md) | ready-for-agent | — | — | live |
 <!-- planning:ready:end -->
 
@@ -96,6 +95,7 @@ preserved as historical narrative, not a second status authority.
 | 1 | [TASK-00048 — Align Slim messaging and dependency rules with the PHP standard](../tasks/00048-TASK.md) | Standalone chore | done | — | — | live |
 | 1 | [TASK-00058 — Pilot isolated Slim checkouts outside the shared web mount](../tasks/00058-TASK.md) | Standalone chore | done | — | — | live |
 | 1 | [TASK-00064 — Let Slim finish beside a missing unrelated Docker bind](../tasks/00064-TASK.md) | Standalone bug | wontfix | — | — | live |
+| 1 | [TASK-00066 — Adopt shared PHP tools and verified Docker retirement in Slim](../tasks/00066-TASK.md) | Standalone chore | done | — | — | live |
 | 1 | [TASK-00067 — Require PHP 8.5.14 for the Slim starter](../tasks/00067-TASK.md) | Standalone chore | done | — | — | live |
 | 2 | [TASK-00002 — Generate Planning Views Safely](../tasks/00002-TASK.md) | [TICKET-00007](00007-TICKET.md) | done | [TASK-00001](../tasks/00001-TASK.md) | — | live |
 | 2 | [TASK-00049 — Align Slim's HTTP Action and Responder layout](../tasks/00049-TASK.md) | Standalone chore | done | [TASK-00032](../tasks/00032-TASK.md), [TASK-00050](../tasks/00050-TASK.md) | — | live |
