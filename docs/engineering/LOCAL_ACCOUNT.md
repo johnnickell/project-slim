@@ -345,7 +345,7 @@ transaction. Direct grants are not Role membership and do not appear in the memb
 [The Role migration](../../migrations/postgresql-custom-roles.sql) adds those grants only to the explicit
 first-admin claim, including an existing claim when upgrading to schema 3. A Role name, cookie, or catalog grant
 does not authorize a write. The Action and Responder attributes declare the five OpenAPI operation IDs, input
-properties and safe responses. Document export and its route parity check remain with [TASK-00041](../../planning/tasks/00041-TASK.md).
+properties and safe responses. Document export and its route parity check remain with [TASK-00041](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00041-TASK.md).
 
 | Operation (OpenAPI ID) | Required grant | Closed JSON object | Success `data` |
 | --- | --- | --- | --- |

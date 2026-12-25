@@ -48,8 +48,8 @@ Create one follow-on EPIC through the normal EPIC handoff for the remaining work
 [EPIC-00004](../../epics/00004-EPIC.md) as owner of the approved human-account and administration slices, including
 [TICKET-00017](../../tickets/00017-TICKET.md) and [TICKET-00018](../../tickets/00018-TICKET.md). Do not duplicate
 or reorder those TASKs. Reuse the shipped account baseline and [TASK-00031](../../tasks/00031-TASK.md)'s PostgreSQL
-migration evidence within their actual scope. Reconcile overlap with configuration [TASK-00030](../../tasks/00030-TASK.md)
-and enrolled-origin [TASK-00033](../../tasks/00033-TASK.md) during decomposition; neither is an automatic hold on
+migration evidence within their actual scope. Reconcile overlap with configuration [TASK-00030](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00030-TASK.md)
+and enrolled-origin [TASK-00033](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00033-TASK.md) during decomposition; neither is an automatic hold on
 unrelated work. Keep any actual supplier prerequisite with its owning slice.
 
 | Requirement area for decomposition | Independently verifiable outcome and boundary |

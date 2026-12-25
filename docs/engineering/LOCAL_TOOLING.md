@@ -49,24 +49,25 @@ bound `fight_project` tool). Stop pauses and preserves named data; test database
 Authorized `down` permanently retires new isolated TASK data, including `account_database`, in development,
 delivery and QA. Main keeps its named data. Historical standalone runtimes retain their original storage rules.
 
-Compose lets it name the `web` image and reuses it for `php_dependencies`. The one-shot service installs the
+Compose names the `web` image and reuses it for `php_dependencies`. The one-shot service installs the
 Composer lock as the checkout owner and checks `vendor/autoload.php` before `web` can start. Inspect the same
 selection's logs if it fails, fix the reported problem, and retry only after the first attempt has settled.
 Slim checks the backend before the project command attaches shared HTTPS. `postgres_test` has no published port;
 account setup uses a separate profile and volume. See [local accounts](LOCAL_ACCOUNT.md#local-https-and-private-capture).
 
-In the selected checkout, set `PROJECT_SLIM_TASK` to the assigned ID before running `./bin/exec`,
-`./bin/composer`, `./bin/phpunit` or `./bin/build`. `bin/runtime` sends `exec` through the installed project
-command, preserving the exact checkout. `bin/composer` needs the running `web` service, including for
-maintenance; it does not create a second runtime. If the original lifecycle command lacks `exec`, set
+From the assigned checkout, pass its exact TASK ID to the app wrappers, for example
+`PROJECT_SLIM_TASK=TASK-NNNNN ./bin/build`. Use the same selector for `./bin/exec`, `./bin/composer`
+and `./bin/phpunit`. `bin/runtime` sends `exec` through the installed project command with the exact checkout.
+`bin/composer` requires the running `web` service, even for maintenance. If the original command lacks `exec`, set
 `PROJECT_SLIM_APP_COMMAND` to the separately qualified app executable and keep the original registration
 and ingress supplier. A refusal never falls back. The override does not change the lifecycle executable.
 
 After independent acceptance, Land verifies the exact checkout, revision and publication and records the outcome
 outside the checkout before calling the original bound `down` from outside source. The supplier checks the selected
-checkout, Compose project and route binding before Compose teardown. It checks retirement evidence, including the
-published revision, after teardown and before retiring any bound route and removing source through Worktrunk.
-A refusal at that later check can leave the checkout intact even though its isolated databases are already gone.
+checkout, Compose project and route binding before tearing down only that Compose project. If teardown fails or
+selected resources remain, source removal does not start. After teardown, the supplier checks retirement evidence,
+including the published revision, before retiring any bound route and removing source through Worktrunk. A refusal
+at that later check can leave the checkout intact even though its isolated databases are already gone.
 
 Do not substitute a whole-engine inventory or peer/reader scan. Main, external storage, peers and unpublished
 source remain protected. If interrupted, recover the original binding, provider, supplier and engine, then repeat
@@ -135,8 +136,9 @@ scenario. A person's preview is optional and never an evidence prerequisite.
 Use the existing trusted ingress supplier, not a guessed hostname or a new registry. Follow the installed
 project runbook. A project and its checkout must already have the appropriate binding for `up` to advertise
 HTTPS; the command never enrolls, changes DNS or trust, or restarts a shared service. The supplier owns route,
-binding and certificate retirement. `stop` is not retirement. The v3 follow-up remains
-[TASK-00068](../../planning/tasks/00068-TASK.md).
+binding and certificate retirement. `stop` is not retirement. The retired
+[TASK-00068](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00068-TASK.md)
+records the v3 follow-up for reference; this adoption does not implement it.
 
 For authorized certificate maintenance from the exact checkout, set `FIGHT_INGRESS_SUPPLIER` to the existing
 trusted supplier and use `./bin/ingress certificate --certificate-action ACTION`. `./bin/ingress herd-config`

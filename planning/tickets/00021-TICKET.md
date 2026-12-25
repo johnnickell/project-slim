@@ -33,7 +33,7 @@ non-local exposure and production signing-key rotation remain separately qualifi
 ## Dependencies and Sequencing
 
 Use the shipped account store. Verify audit with the operation that owns the write. Reuse existing audit scope,
-including [TASK-00028](../tasks/00028-TASK.md) for administrative session revocation, rather than requiring that work
+including [TASK-00028](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00028-TASK.md) for administrative session revocation, rather than requiring that work
 again here. An audit addition to a new operation needs that operation; existing account changes can be addressed independently.
 
 ## Acceptance Criteria
@@ -53,7 +53,7 @@ and redaction. Run `./bin/build` for the implementation candidate; existing evid
 ## Implementation Handoff
 
 The maintainer approved [TASK-00039 — Persist required audit with shipped account changes](../tasks/00039-TASK.md)
-and [TASK-00040 — Limit password-reset requests without revealing accounts](../tasks/00040-TASK.md). Bootstrap
+and [TASK-00040 — Limit password-reset requests without revealing accounts](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00040-TASK.md). Bootstrap
 [TASK-00038](../tasks/00038-TASK.md) depends on the shared audit persistence. Reset request limiting is independent.
 
 ## Child TASK status projection
@@ -62,7 +62,6 @@ and [TASK-00040 — Limit password-reset requests without revealing accounts](..
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
 | 8 | [TASK-00039 — Persist required audit with shipped account changes](../tasks/00039-TASK.md) | [TICKET-00021](00021-TICKET.md) | ready-for-agent | [TASK-00037](../tasks/00037-TASK.md) | [TASK-00037](../tasks/00037-TASK.md) | live |
-| — | [TASK-00040 — Limit password-reset requests without revealing accounts](../tasks/00040-TASK.md) | [TICKET-00021](00021-TICKET.md) | needs-info | — | — | live |
 <!-- planning:children:end -->
 
 ## Progress
