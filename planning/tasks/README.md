@@ -39,7 +39,7 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | 9 | [TASK-00009 — Deliver the Canonical Quality Gate](00009-TASK.md) | [TICKET-00011](../tickets/00011-TICKET.md) | done | [TASK-00002](00002-TASK.md), [TASK-00003](00003-TASK.md), [TASK-00004](00004-TASK.md), [TASK-00008](00008-TASK.md) | — | live |
 | 10 | [TASK-00010 — Sanitize HTTP Failures](00010-TASK.md) | [TICKET-00012](../tickets/00012-TICKET.md) | done | [TASK-00009](00009-TASK.md) | — | live |
 | 10 | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](00038-TASK.md) | [TICKET-00020](../tickets/00020-TICKET.md) | ready-for-agent | [TASK-00037](00037-TASK.md), [TASK-00039](00039-TASK.md), [TASK-00013](00013-TASK.md) | [TASK-00037](00037-TASK.md), [TASK-00039](00039-TASK.md) | live |
-| 11 | [TASK-00072 — Use Fight Common to export Slim account form validation](00072-TASK.md) | Standalone chore | ready-for-agent | [TASK-00038](00038-TASK.md) | [TASK-00038](00038-TASK.md) | live |
+| 11 | [TASK-00072 — Use Fight Common for Slim account input and form validation](00072-TASK.md) | Standalone chore | ready-for-agent | [TASK-00038](00038-TASK.md) | [TASK-00038](00038-TASK.md) | live |
 | — | [TASK-00011 — Establish the Governed Slim Starter Foundation](00011-TASK.md) | [TICKET-00013](../tickets/00013-TICKET.md) | done | — | — | live |
 | — | [TASK-00012 — Adopt Fight Common 1.2](00012-TASK.md) | [TICKET-00014](../tickets/00014-TICKET.md) | done | — | — | live |
 | — | [TASK-00014 — Re-certify Rewritten Fight Common Candidate](00014-TASK.md) | [TICKET-00014](../tickets/00014-TICKET.md) | done | — | — | live |
