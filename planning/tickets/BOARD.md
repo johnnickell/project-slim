@@ -67,6 +67,7 @@ Unfinished TASK dependencies derive waiting state.
 | --- | --- | --- | --- | --- | --- | --- |
 | 8 | [TASK-00039 — Persist required audit with shipped account changes](../tasks/00039-TASK.md) | [TICKET-00021](00021-TICKET.md) | ready-for-agent | [TASK-00037](../tasks/00037-TASK.md) | [TASK-00037](../tasks/00037-TASK.md) | live |
 | 10 | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | ready-for-agent | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md), [TASK-00013](../tasks/00013-TASK.md) | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | live |
+| 11 | [TASK-00072 — Use Fight Common to export Slim account form validation](../tasks/00072-TASK.md) | Standalone chore | ready-for-agent | [TASK-00038](../tasks/00038-TASK.md) | [TASK-00038](../tasks/00038-TASK.md) | live |
 <!-- planning:waiting:end -->
 
 Requirement-level dependencies are not automatically blockers on every child TASK. Completed TASK edges stay in
