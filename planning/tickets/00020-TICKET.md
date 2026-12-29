@@ -47,7 +47,7 @@ completion of all local runtime changes in TICKET-00019.
 
 ## Acceptance Criteria
 
-- [ ] **AC-01:** Fresh migration and verified baseline adoption produce the expected schema and history. Unexpected
+- [x] **AC-01:** Fresh migration and verified baseline adoption produce the expected schema and history. Unexpected
   drift refuses without stamping. Upgrade preserves identities, sessions and explicit grants; transactional failure
   leaves the prior state and history unchanged. Document safe recovery where a committed change cannot be reversed.
 - [ ] **AC-02:** A confirmed fresh bootstrap records the invitation, assignment and completion. Refuse an existing
@@ -72,11 +72,12 @@ neither requires the full local runtime.
 <!-- planning:children:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
-| 7 | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](../tasks/00037-TASK.md) | [TICKET-00020](00020-TICKET.md) | ready-for-agent | — | — | live |
-| 10 | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | ready-for-agent | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md), [TASK-00013](../tasks/00013-TASK.md) | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | live |
+| 7 | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](../tasks/00037-TASK.md) | [TICKET-00020](00020-TICKET.md) | done | — | — | live |
+| 10 | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | ready-for-agent | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md), [TASK-00013](../tasks/00013-TASK.md) | [TASK-00039](../tasks/00039-TASK.md) | live |
 <!-- planning:children:end -->
 
 ## Progress
 
-The original requirement and both TASK slices were accepted. The bootstrap design is now superseded as described above;
-the migration slice is unchanged. No implementation or runtime verification has run under this ticket.
+[TASK-00037](../tasks/00037-TASK.md) completed AC-01 with independent Review and PostgreSQL QA. The ticket stays
+open for the revised atomic bootstrap in [TASK-00038](../tasks/00038-TASK.md); the original bootstrap criteria
+remain historical as described above.
