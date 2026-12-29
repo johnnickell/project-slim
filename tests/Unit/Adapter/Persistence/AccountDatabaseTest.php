@@ -8,6 +8,8 @@ use App\Adapter\Persistence\Account\AccountDatabase;
 use App\Adapter\Persistence\Account\AccountMigrationException;
 use App\Adapter\Persistence\Account\AccountMigrations;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Driver\AbstractException;
+use Doctrine\DBAL\Exception\DriverException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -102,6 +104,51 @@ final class AccountDatabaseTest extends TestCase
         yield ['driver failure'];
         yield ['unsupported version'];
         yield ['incomplete history'];
+    }
+
+    /**
+     * Preserves a known migration refusal instead of replacing it with a generic diagnostic
+     */
+    public function testSetupPreservesAKnownMigrationRefusal(): void
+    {
+        $failure = new AccountMigrationException('No Doctrine history. Rerun with --baseline.');
+        $connection = $this->createStub(Connection::class);
+        $connection->method('transactional')->willThrowException($failure);
+        $this->expectExceptionObject($failure);
+
+        new AccountDatabase(static fn (): Connection => $connection)->prepare();
+    }
+
+    /**
+     * Reports only valid SQLSTATEs, never the driver message
+     */
+    #[DataProvider('sqlStates')]
+    public function testSetupFiltersDriverDiagnostics(?string $state, string $detail): void
+    {
+        $database = new AccountDatabase(static fn (): never => throw new DriverException(
+            new class ('private driver detail', $state) extends AbstractException {
+            },
+            null
+        ));
+
+        $this->expectException(AccountMigrationException::class);
+        $message = 'PostgreSQL account setup failed. Migration did not report success'.$detail;
+        $message .= '. Inspect schema and history before retrying.';
+        $this->expectExceptionMessageMatches('/\A'.preg_quote($message, '/').'\z/');
+
+        $database->prepare();
+    }
+
+    /**
+     * Lists driver codes and the permitted diagnostic suffix
+     *
+     * @return iterable<string, array{?string, string}>
+     */
+    public static function sqlStates(): iterable
+    {
+        yield 'valid' => ['23505', ' (SQLSTATE 23505)'];
+        yield 'malformed' => ['unsafe detail', ''];
+        yield 'absent' => [null, ''];
     }
 
     /**

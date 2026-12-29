@@ -247,7 +247,14 @@ final class LegacySqliteImportTest extends PostgresTestCase
         $source->prepare("INSERT INTO account_user VALUES (?, ?, ?, 'active', ?, ?, ?, 2, 3, 4, 5, ?)")
             ->execute([$this->user, self::EMAIL, self::EMAIL, $created, $created, password_hash(bin2hex(random_bytes(24)), PASSWORD_BCRYPT), $role]);
         $source->prepare("INSERT INTO account_user VALUES (?, ?, ?, 'pending', ?, ?, NULL, 2, 3, 4, 5, ?)")
-            ->execute([UserId::generate()->toString(), 'pending@example.test', 'pending@example.test', $created, $created, $role]);
+            ->execute([
+                UserId::generate()->toString(),
+                'pending@example.test',
+                'pending@example.test',
+                $created,
+                $created,
+                $role
+            ]);
         $source->prepare('INSERT INTO account_first_admin VALUES (1, ?)')->execute([$this->user]);
         $source->exec("DELETE FROM account_owned_session_permission WHERE permission = 'DELETE_OWN_SESSIONS'");
         $session = $source->prepare('INSERT INTO account_refresh_session VALUES (?, ?, ?, ?, ?, ?, ?, 2, 0, ?, 0)');

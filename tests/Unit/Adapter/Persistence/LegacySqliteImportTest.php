@@ -37,7 +37,9 @@ final class LegacySqliteImportTest extends TestCase
     {
         $source = $this->createStub(PDO::class);
         $source->method('query')->with('PRAGMA user_version')->willReturn($this->versionResult($version));
-        $database = new AccountDatabase(static fn (): never => self::fail('An unusable snapshot must not open the store.'));
+        $database = new AccountDatabase(
+            static fn (): never => self::fail('An unusable snapshot must not open the store.')
+        );
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Import requires a version 3 SQLite account snapshot.');
 

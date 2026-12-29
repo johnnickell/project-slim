@@ -68,66 +68,35 @@ final class AccountMigrations
                 ARRAY_FILTER_USE_KEY
             );
             if ($history !== []) {
-                self::verify($history, $expected['history']);
+                AccountMigrationState::verify($history, $expected['history']);
             }
 
             $legacy = array_diff_key($actual, $history);
-            $version = self::checkedVersion($connection, $legacy, $expected);
+            $markers = null;
+            if ($legacy !== [] && !$connection->fetchOne("SELECT to_regclass('account_schema') IS NULL")) {
+                $markers = $connection->fetchFirstColumn('SELECT version FROM account_schema');
+            }
+
+            $version = AccountMigrationState::checkedVersion($legacy, $markers, $expected);
             $tracked = $history !== [];
-            $expectedHistory = array_slice(self::VERSIONS, 0, $version);
-            if ($tracked && ($version === 0 || self::history($connection) !== $expectedHistory)) {
-                throw new AccountMigrationException('Doctrine history does not match the verified account schema.');
+            $recorded = null;
+            if ($tracked) {
+                $recorded = $version === 0 ? [] : self::history($connection);
             }
 
-            if ($baseline && ($tracked || $version === 0)) {
-                throw new AccountMigrationException('Baseline requires a known schema without Doctrine history.');
-            }
-
-            if ($import !== null && ($tracked || $version !== 0)) {
-                throw new AccountMigrationException('SQLite import requires an empty PostgreSQL destination.');
-            }
-
-            if (!$baseline && !$tracked && $version !== 0) {
-                throw new AccountMigrationException('No Doctrine history. Rerun with --baseline.');
-            }
-
-            if ($tracked && $version === self::SCHEMA) {
+            if (!AccountMigrationState::needsMigration($version, $recorded, $baseline, $import !== null)) {
                 return;
             }
 
             self::migrate($connection, $import, $tracked, $version);
-            self::verify(self::structure($connection, $structureSql), $expected[self::SCHEMA] + $expected['history']);
+            AccountMigrationState::verify(
+                self::structure($connection, $structureSql),
+                $expected[self::SCHEMA] + $expected['history']
+            );
             if (!self::isCurrent($connection)) {
                 throw new AccountMigrationException('Doctrine did not record the complete account history.');
             }
         });
-    }
-
-    /**
-     * Returns the verified installed version, or zero for an empty application schema
-     *
-     * @phpstan-param array<string, string> $actual
-     * @phpstan-param array<int|'history', array<string, string>> $expected
-     */
-    private static function checkedVersion(Connection $connection, array $actual, array $expected): int
-    {
-        if ($actual === []) {
-            return 0;
-        }
-
-        if ($connection->fetchOne("SELECT to_regclass('account_schema') IS NULL")) {
-            throw new AccountMigrationException('Target is not empty and has no account schema marker.');
-        }
-
-        $versions = $connection->fetchFirstColumn('SELECT version FROM account_schema');
-        $version = $versions[0] ?? null;
-        if (count($versions) !== 1 || !is_int($version) || !isset($expected[$version])) {
-            throw new AccountMigrationException('Unsupported PostgreSQL account schema marker.');
-        }
-
-        self::verify($actual, $expected[$version]);
-
-        return $version;
     }
 
     /**
@@ -188,21 +157,6 @@ final class AccountMigrations
         $catalog = $connection->fetchAllKeyValue($sql);
 
         return array_map(static fn (string $definition): string => hash('sha256', $definition), $catalog);
-    }
-
-    /**
-     * Reports only the affected object categories, never definitions or data
-     *
-     * @param array<string, string> $actual
-     * @param array<string, string> $expected
-     */
-    private static function verify(array $actual, array $expected): void
-    {
-        $changed = array_diff_assoc($actual, $expected) + array_diff_assoc($expected, $actual);
-        if ($changed !== []) {
-            $categories = implode(', ', array_keys($changed));
-            throw new AccountMigrationException('Unexpected PostgreSQL schema drift: '.$categories.'.');
-        }
     }
 
     /**
