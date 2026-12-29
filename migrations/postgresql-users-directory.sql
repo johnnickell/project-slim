@@ -11,9 +11,6 @@ ALTER TABLE account_catalog_read_grant ADD CHECK (permission IN ('READ_ROLES', '
 INSERT INTO account_permission (id, name, tier, managed) VALUES
     ('07e382af-6057-4fb5-9016-fbddff21fc85', 'READ_USERS', 'SUPER_ADMIN_ONLY', TRUE);
 
-INSERT INTO account_catalog_read_grant (user_id, permission)
-SELECT user_id, 'READ_USERS' FROM account_first_admin;
-
 CREATE OR REPLACE FUNCTION grant_first_admin_catalog_reads() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     INSERT INTO account_catalog_read_grant (user_id, permission)

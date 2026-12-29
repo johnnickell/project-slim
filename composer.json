@@ -6,6 +6,7 @@
   "require": {
     "php": ">=8.5.14 <8.6",
     "doctrine/dbal": "^4.3",
+    "doctrine/migrations": "^3.9",
     "doctrine/orm": "^3.5",
     "guzzlehttp/guzzle": "^7.10",
     "johnnickell/fight-access-control": "0.12.0",

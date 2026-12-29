@@ -1,4 +1,4 @@
--- Serialize the upgrade with existing account writers before granting new authority.
+-- Serialize the upgrade with existing account writers.
 LOCK TABLE account_write_fence IN EXCLUSIVE MODE;
 
 ALTER TABLE account_schema DROP CONSTRAINT account_schema_version_check;
@@ -17,12 +17,6 @@ CREATE TABLE account_role_write_grant (
     )),
     PRIMARY KEY (user_id, permission)
 );
-
-INSERT INTO account_role_write_grant (user_id, permission)
-SELECT user_id, permission FROM account_first_admin
-CROSS JOIN (VALUES
-    ('CREATE_ROLES'), ('UPDATE_ROLES'), ('DELETE_ROLES'), ('MANAGE_ROLE_PERMISSIONS')
-) AS grants(permission);
 
 CREATE FUNCTION grant_first_admin_role_writes() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
