@@ -24,12 +24,11 @@ Requirements are not executable work; see the [requirement index](README.md). [M
 <!-- planning:next:start -->
 | Route | TASK | Status | Unfinished blockers |
 | --- | --- | --- | --- |
-| Ready Frontier | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](../tasks/00037-TASK.md) | ready-for-agent | — |
+| Ready Frontier | [TASK-00039 — Persist required audit with shipped account changes](../tasks/00039-TASK.md) | ready-for-agent | — |
 <!-- planning:next:end -->
 
 ## Now
 
-Ship PostgreSQL migrations in [TASK-00037](../tasks/00037-TASK.md), then transactional audit in [TASK-00039](../tasks/00039-TASK.md) and the CLI in [TASK-00038](../tasks/00038-TASK.md).
 See the [release plan](../ROADMAP.md#current-release-priority) and [earlier decisions](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tickets/BOARD.md).
 
 ## Active Work
@@ -55,7 +54,7 @@ Completed edges remain history, not blockers. Readiness never grants execution a
 <!-- planning:ready:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
-| 7 | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](../tasks/00037-TASK.md) | [TICKET-00020](00020-TICKET.md) | ready-for-agent | — | — | live |
+| 8 | [TASK-00039 — Persist required audit with shipped account changes](../tasks/00039-TASK.md) | [TICKET-00021](00021-TICKET.md) | ready-for-agent | [TASK-00037](../tasks/00037-TASK.md) | — | live |
 <!-- planning:ready:end -->
 
 ## Waiting
@@ -65,8 +64,7 @@ Unfinished TASK dependencies derive waiting state.
 <!-- planning:waiting:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
-| 8 | [TASK-00039 — Persist required audit with shipped account changes](../tasks/00039-TASK.md) | [TICKET-00021](00021-TICKET.md) | ready-for-agent | [TASK-00037](../tasks/00037-TASK.md) | [TASK-00037](../tasks/00037-TASK.md) | live |
-| 10 | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | ready-for-agent | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md), [TASK-00013](../tasks/00013-TASK.md) | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md) | live |
+| 10 | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | ready-for-agent | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md), [TASK-00013](../tasks/00013-TASK.md) | [TASK-00039](../tasks/00039-TASK.md) | live |
 | 11 | [TASK-00072 — Use Fight Common for Slim account input and form validation](../tasks/00072-TASK.md) | Standalone chore | ready-for-agent | [TASK-00038](../tasks/00038-TASK.md) | [TASK-00038](../tasks/00038-TASK.md) | live |
 <!-- planning:waiting:end -->
 
@@ -110,6 +108,7 @@ preserved as historical narrative, not a second status authority.
 | 6 | [TASK-00006 — Qualify Released Dependencies](../tasks/00006-TASK.md) | [TICKET-00010](00010-TICKET.md) | done | [TASK-00005](../tasks/00005-TASK.md) | — | live |
 | 6 | [TASK-00013 — Qualify Common 2 and AccessControl together in Slim](../tasks/00013-TASK.md) | [TICKET-00014](00014-TICKET.md) | done | — | — | live |
 | 7 | [TASK-00007 — Make Development Runtime Worktree-Safe](../tasks/00007-TASK.md) | [TICKET-00011](00011-TICKET.md) | done | [TASK-00001](../tasks/00001-TASK.md) | — | live |
+| 7 | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](../tasks/00037-TASK.md) | [TICKET-00020](00020-TICKET.md) | done | — | — | live |
 | 8 | [TASK-00008 — Align Behavior Suites and Coverage](../tasks/00008-TASK.md) | [TICKET-00011](00011-TICKET.md) | done | [TASK-00006](../tasks/00006-TASK.md), [TASK-00007](../tasks/00007-TASK.md) | — | live |
 | 9 | [TASK-00009 — Deliver the Canonical Quality Gate](../tasks/00009-TASK.md) | [TICKET-00011](00011-TICKET.md) | done | [TASK-00002](../tasks/00002-TASK.md), [TASK-00003](../tasks/00003-TASK.md), [TASK-00004](../tasks/00004-TASK.md), [TASK-00008](../tasks/00008-TASK.md) | — | live |
 | 10 | [TASK-00010 — Sanitize HTTP Failures](../tasks/00010-TASK.md) | [TICKET-00012](00012-TICKET.md) | done | [TASK-00009](../tasks/00009-TASK.md) | — | live |

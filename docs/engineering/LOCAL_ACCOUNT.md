@@ -65,8 +65,10 @@ using its [owning command](LOCAL_TOOLING.md#adopted-task-model), then use the ex
 Replace the example with the returned lowercase HTTPS origin, without a trailing slash. If `up` does not
 return the selected HTTPS URL, diagnose the missing prerequisite rather than retrying through native Compose
 on that managed runtime.
-Use a synthetic address. You can rerun **fresh setup** for the same database and origin; it does not replace an
-existing schema or its rows. Do not run it on a destination intended for an import first.
+Use a synthetic address. Preparation applies Slim's versioned Doctrine migrations to an empty PostgreSQL schema.
+Repeat the same command for a store that already has matching Doctrine history; it does not replace existing data.
+For a store prepared by an older Slim checkout, use [baseline adoption](#adopt-an-existing-postgresql-store).
+Do not prepare a destination intended for a SQLite import first.
 The local `var/` tree is ignored. Keep its private settings, keys and mail out of logs, screenshots, traces and
 version control. Access-token, CSRF and admission keys use separate derivation labels; none uses `APP_HMAC_SECRET`.
 Settings and file mail are published atomically without replacement. Slim refuses to write private contents if the
@@ -105,6 +107,44 @@ a stale target or an unconfirmed write never implies success. Use **Sign out** f
 browser is refused on its next protected request or refresh; there is no cross-device push. Slim does not collect
 browser or device hints in this slice, so those labels read Unknown.
 
+## Adopt an existing PostgreSQL store
+
+Stop account writers and other schema changes. Verify `DATABASE_URL` selects the intended dedicated PostgreSQL 17
+store with one target schema on its search path. Take a restorable backup of the store and keep its original
+private settings and HTTPS origin. Then, from the selected checkout, run:
+
+```sh
+./bin/exec php scripts/prepare-account.php https://your-original-origin --baseline
+```
+
+Use `--baseline` only for a shipped PostgreSQL account schema (versions 1–5) **without** Doctrine history. Slim
+compares the live tables, columns, constraints, indexes, sequences, functions and triggers with the shipped version.
+It refuses unexpected drift, even if the version marker matches. It stamps the verified prefix in
+`doctrine_migration_versions` and runs only pending migrations, if any. A version 5 store receives history only.
+Adopted rows have no execution time; the command did not run their DDL. Existing User, Role, grant and session rows
+and effective permissions are preserved. In particular, adoption does not fill in missing first-admin grants.
+
+An ordinary migration error rolls back schema and history together. The command reports a safe diagnostic without
+printing SQL, row values or credentials. On drift or failure, keep the store and backup, investigate privately,
+and test the correction using a copy. Do not bypass the check, edit the history table, or retry an interrupted
+command until you have inspected the marker and history and know whether it committed. Account startup only reads
+the supported marker and history; it never installs, upgrades or stamps a store.
+
+No down migration is supported. To recover from a **committed** change, use a reviewed forward repair that preserves
+later writes, or restore the verified pre-change backup into a separate target and verify it with the matching older
+Slim checkout before switching. Reconcile any post-backup writes before switching. Keep the current store until the
+recovery is verified. These steps cover local preparation, not a production cutover plan.
+
+The [shared PostgreSQL migration registry](../../src/Adapter/Persistence/Migration/PostgresMigrations.php)
+lists Slim’s migration classes. Doctrine records fully qualified class names in history. Keep those names stable
+once released.
+
+The [catalog query](../../migrations/postgresql-structure.sql) normalizes object definitions, not data, ownership,
+ACLs or created object IDs. For a new version, compare the query's output on a disposable PostgreSQL 17 store to that
+version's reviewed DDL, then record the SHA-256 of each exact `structure` field by category in the
+[baseline fingerprints](../../migrations/postgresql-structure.json). Do not refresh a released fingerprint to make a
+drifted installation pass. Verify adoption and rollback on disposable stores before changing the baseline contract.
+
 ## Import the shipped SQLite store
 
 1. Stop legacy account and admission writers. Take standalone snapshots of the shipped **version 3** account
@@ -124,7 +164,8 @@ browser or device hints in this slice, so those labels read Unknown.
    ```
 
    The import reads the sources without writing to them. It preserves IDs, explicit grants, pending delivery,
-   refresh history and admission attempts; existing credential lifetimes do not change. It refuses an already
+   refresh history and admission attempts; existing credential lifetimes do not change. Its existing first-admin
+   compatibility backfill remains specific to SQLite import. Schema, imported rows and Doctrine history commit together. It refuses an already
    prepared destination rather than merging or overwriting accounts. Verify the destination before routing
    traffic or making new writes.
 4. On a failed import, leave the original service and backups intact. The PostgreSQL transaction rolls back
@@ -138,9 +179,10 @@ Account writes allow up to five seconds to acquire a database lock. A timeout ro
 no account write is reported as successful. Admission uses a separate connection and keeps its one-second lock wait.
 
 ```text
-Preparation without import -> PostgreSQL transaction -> create schema -> commit
+Preparation -> PostgreSQL transaction -> verify structure -> apply pending Doctrine migrations -> commit
+Baseline -> same transaction -> verify existing structure -> record verified versions -> apply pending versions -> commit
 Preparation with import -> LegacySqliteImport -> SqliteSnapshot opens and checks both sources read-only
-  -> check account snapshot version -> PostgreSQL transaction -> create schema and copy rows -> commit
+  -> check account snapshot version -> PostgreSQL transaction -> migrate and copy rows -> commit
   Snapshot rejection stops before the PostgreSQL transaction.
 DATABASE_URL -> configured PostgreSQL database <- preparation, CLI and HTTP
                 shared account connection for repositories; separate connection commits admission attempts
@@ -334,17 +376,16 @@ snapshot supplies the total and the rows ordered before paging. Created ties use
 The [list](../../src/Adapter/Http/Api/V1/User/ListUsersAction.php), [detail](../../src/Adapter/Http/Api/V1/User/GetUserAction.php)
 and [response](../../src/Adapter/Http/Responder/Api/V1/UserDirectoryResponder.php) declare the API metadata.
 
-Existing PostgreSQL schemas 1–4 must rerun `prepare-account.php` at their existing origin before serving
-accounts with schema 5. The [directory migration](../../migrations/postgresql-users-directory.sql) adds
-`READ_USERS` only to the explicit first-admin claim, if present. New first-admin claims get it in the claim
-transaction. Direct grants are not Role membership and do not appear in the membership response.
+The [directory migration](../../migrations/postgresql-users-directory.sql) registers the `READ_USERS` permission
+and a trigger for future first-admin claims. It does not grant `READ_USERS` to an existing PostgreSQL account.
+Direct grants are not Role membership and do not appear in the membership response.
 
 ## Custom Role definitions and permissions
 
 [The Role routes](../../config/routes/03-catalog.php) declare exact write grants separately from catalog reads.
-[The Role migration](../../migrations/postgresql-custom-roles.sql) adds those grants only to the explicit
-first-admin claim, including an existing claim when upgrading to schema 3. A Role name, cookie, or catalog grant
-does not authorize a write. The Action and Responder attributes declare the five OpenAPI operation IDs, input
+[The Role migration](../../migrations/postgresql-custom-roles.sql) sets up those grants for future first-admin
+claims. It does not backfill grants during PostgreSQL adoption. A Role name, cookie, or catalog grant does not
+authorize a write. The Action and Responder attributes declare the five OpenAPI operation IDs, input
 properties and safe responses. Document export and its route parity check remain with [TASK-00041](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00041-TASK.md).
 
 | Operation (OpenAPI ID) | Required grant | Closed JSON object | Success `data` |

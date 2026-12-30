@@ -5,15 +5,23 @@ declare(strict_types=1);
 namespace Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Persistence\Account\AccountDatabase;
-use Closure;
+use App\Adapter\Persistence\Account\Exception\AccountMigrationException;
+use App\Adapter\Persistence\Migration\PostgresMigrations;
 use Doctrine\DBAL\Connection;
-use PDO;
+use Doctrine\DBAL\Driver\AbstractException;
+use Doctrine\DBAL\Exception\DriverException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
+/**
+ * Class AccountDatabaseTest
+ */
 final class AccountDatabaseTest extends TestCase
 {
+    /**
+     * Refuses invalid and non-PostgreSQL endpoint configuration
+     */
     #[DataProvider('invalidUrls')]
     public function testConfigurationRequiresAnExplicitPostgresTarget(string|false $url): void
     {
@@ -23,7 +31,11 @@ final class AccountDatabaseTest extends TestCase
         AccountDatabase::configured($url);
     }
 
-    /** @return iterable<string, array{string|false}> */
+    /**
+     * Lists inputs outside the explicit URL contract
+     *
+     * @return iterable<string, array{string|false}>
+     */
     public static function invalidUrls(): iterable
     {
         yield 'unset' => [false];
@@ -38,6 +50,9 @@ final class AccountDatabaseTest extends TestCase
         yield 'NUL in credential' => ['postgresql://tester:fix%00ture@host/db'];
     }
 
+    /**
+     * Accepts a valid explicit URL without contacting its server
+     */
     public function testValidConfigurationDoesNotContactTheServerUntilOpened(): void
     {
         self::assertInstanceOf(AccountDatabase::class, AccountDatabase::configured(
@@ -45,147 +60,109 @@ final class AccountDatabaseTest extends TestCase
         ));
     }
 
+    /**
+     * Opens a connection only for the supported marker and complete committed history
+     */
     public function testOpeningChecksThatSetupCommitted(): void
     {
         $connection = $this->createStub(Connection::class);
-        $connection->method('fetchOne')->with('SELECT version FROM account_schema')->willReturn(5);
+        $connection->method('fetchFirstColumn')->willReturnMap([
+            ['SELECT version FROM account_schema', [], [], [5]],
+            ['SELECT version FROM doctrine_migration_versions ORDER BY version', [], [], PostgresMigrations::VERSIONS]
+        ]);
 
         self::assertSame($connection, new AccountDatabase(static fn (): Connection => $connection)->open());
     }
 
+    /**
+     * Closes unsupported connections and keeps driver details private
+     */
     #[DataProvider('unavailableStores')]
-    public function testUnavailableDatabaseClosesAndDoesNotDiscloseDriverFailure(bool $wrongVersion): void
+    public function testUnavailableDatabaseClosesAndDoesNotDiscloseDriverFailure(string $state): void
     {
         $connection = $this->createMock(Connection::class);
-        $schema = $connection->method('fetchOne');
-        if ($wrongVersion) {
-            $schema->willReturn(1);
-        } else {
-            $schema->willThrowException(new RuntimeException('private driver detail'));
-        }
+        $schema = $connection->method('fetchFirstColumn');
+        match ($state) {
+            'incomplete history' => $schema->willReturn([5], []),
+            'unsupported version' => $schema->willReturn([1]),
+            default => $schema->willThrowException(new RuntimeException('private driver detail'))
+        };
         $connection->expects(self::once())->method('close');
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('PostgreSQL account storage is unavailable or not prepared');
+        $this->expectExceptionMessageMatches('/\APostgreSQL account storage is unavailable or not prepared;.*\z/');
 
         new AccountDatabase(static fn (): Connection => $connection)->open();
     }
 
-    public function testSetupMarksTheSchemaReadyAfterImport(): void
+    /**
+     * Lists states that must not enable account storage
+     *
+     * @return iterable<array{string}>
+     */
+    public static function unavailableStores(): iterable
     {
-        $pdo = $this->createMock(PDO::class);
-        $pdo->expects(self::exactly(5))->method('exec')->with('fixture DDL')->willReturn(0);
-        $connection = $this->createMock(Connection::class);
-        $connection->method('getNativeConnection')->willReturn($pdo);
-        $connection->method('fetchOne')->willReturn(null);
-        $connection->method('transactional')->willReturnCallback(static fn (Closure $operation) => $operation($connection));
-        $imported = false;
-        $connection->expects(self::once())->method('insert')->with('account_schema', ['version' => 1])
-            ->willReturnCallback(static function () use (&$imported): int {
-                self::assertTrue($imported);
-
-                return 1;
-            });
-
-        new AccountDatabase(static fn (): Connection => $connection, static fn (): string => 'fixture DDL')
-            ->prepare(static function () use (&$imported): void {
-                $imported = true;
-            });
-    }
-
-    #[DataProvider('schemaWriteFailures')]
-    public function testSchemaErrorDoesNotPublishReadinessOrExposeTheDriverMessage(bool $driverThrows): void
-    {
-        $pdo = $this->createStub(PDO::class);
-        $exec = $pdo->method('exec');
-        if ($driverThrows) {
-            $exec->willThrowException(new RuntimeException('private driver detail'));
-        } else {
-            $exec->willReturn(false);
-        }
-        $connection = $this->createMock(Connection::class);
-        $connection->method('getNativeConnection')->willReturn($pdo);
-        $connection->method('fetchOne')->willReturn(null);
-        $connection->method('transactional')->willReturnCallback(static fn (Closure $operation) => $operation($connection));
-        $connection->expects(self::never())->method('insert');
-        $connection->expects(self::once())->method('close');
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessageMatches('/\APostgreSQL account setup failed\. For import, use an empty destination and check the SQLite snapshots\.\z/');
-
-        new AccountDatabase(static fn (): Connection => $connection, static fn (): string => 'fixture DDL')->prepare();
-    }
-
-    /** @return iterable<string, array{bool}> */
-    public static function schemaWriteFailures(): iterable
-    {
-        yield 'driver error' => [true];
-        yield 'DDL refused' => [false];
-    }
-
-    public function testSetupRefusesToReuseAnUnsupportedSchema(): void
-    {
-        $connection = $this->createMock(Connection::class);
-        $connection->method('fetchOne')->willReturn('account_schema', 6);
-        $connection->method('transactional')->willReturnCallback(static fn (Closure $operation) => $operation($connection));
-        $connection->expects(self::never())->method('getNativeConnection');
-        $connection->expects(self::never())->method('insert');
-        $connection->expects(self::once())->method('close');
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('PostgreSQL account setup failed.');
-
-        new AccountDatabase(static fn (): Connection => $connection, static fn (): string => 'fixture DDL')->prepare();
+        yield ['driver failure'];
+        yield ['unsupported version'];
+        yield ['incomplete history'];
     }
 
     /**
-     * Applies only the migrations newer than the stored version
-     *
-     * @phpstan-param list<string> $expected
+     * Preserves a known migration refusal instead of replacing it with a generic diagnostic
      */
-    #[DataProvider('priorSchemas')]
-    public function testSetupUpgradesAnExistingSchemaWithoutRecreatingIt(int $version, array $expected): void
+    public function testSetupPreservesAKnownMigrationRefusal(): void
     {
-        $applied = [];
-        $pdo = $this->createStub(PDO::class);
-        $pdo->method('exec')->willReturnCallback(static function (string $sql) use (&$applied): int {
-            $applied[] = $sql;
+        $failure = new AccountMigrationException('No Doctrine history. Rerun with --baseline.');
+        $connection = $this->createStub(Connection::class);
+        $connection->method('transactional')->willThrowException($failure);
+        $this->expectExceptionObject($failure);
 
-            return 0;
-        });
-        $connection = $this->createMock(Connection::class);
-        $connection->method('fetchOne')->willReturn('account_schema', $version);
-        $connection->method('getNativeConnection')->willReturn($pdo);
-        $connection->method('transactional')->willReturnCallback(static fn (Closure $operation) => $operation($connection));
-        $connection->expects(self::never())->method('insert');
-
-        new AccountDatabase(static fn (): Connection => $connection, basename(...))->prepare();
-
-        self::assertSame($expected, $applied);
+        new AccountDatabase(static fn (): Connection => $connection)->prepare();
     }
 
-    /** @return iterable<int, array{int, list<string>}> */
-    public static function priorSchemas(): iterable
+    /**
+     * Reports only valid SQLSTATEs, never the driver message
+     */
+    #[DataProvider('sqlStates')]
+    public function testSetupFiltersDriverDiagnostics(?string $state, string $detail): void
     {
-        $directory = 'postgresql-users-directory.sql';
-        yield [1, ['postgresql-catalog.sql', 'postgresql-custom-roles.sql', 'postgresql-role-audit.sql', $directory]];
-        yield [2, ['postgresql-custom-roles.sql', 'postgresql-role-audit.sql', $directory]];
-        yield [3, ['postgresql-role-audit.sql', $directory]];
-        yield [4, [$directory]];
+        $database = new AccountDatabase(static fn (): never => throw new DriverException(
+            new class ('private driver detail', $state) extends AbstractException {
+            },
+            null
+        ));
+
+        $this->expectException(AccountMigrationException::class);
+        $message = 'PostgreSQL account setup failed. Migration did not report success'.$detail;
+        $message .= '. Inspect schema and history before retrying.';
+        $this->expectExceptionMessageMatches('/\A'.preg_quote($message, '/').'\z/');
+
+        $database->prepare();
     }
 
-    public function testPreparedSchemaNeedsNoNewWrite(): void
+    /**
+     * Lists driver codes and the permitted diagnostic suffix
+     *
+     * @return iterable<string, array{?string, string}>
+     */
+    public static function sqlStates(): iterable
+    {
+        yield 'valid' => ['23505', ' (SQLSTATE 23505)'];
+        yield 'malformed' => ['unsafe detail', ''];
+        yield 'absent' => [null, ''];
+    }
+
+    /**
+     * Reports a private migration failure without returning its details to the operator
+     */
+    public function testSetupReportsFailureAndClosesTheConnection(): void
     {
         $connection = $this->createMock(Connection::class);
-        $connection->method('fetchOne')->willReturn('account_schema', 5);
-        $connection->method('transactional')->willReturnCallback(static fn (Closure $operation) => $operation($connection));
-        $connection->expects(self::never())->method('insert');
+        $connection->method('transactional')->willThrowException(new RuntimeException('private driver detail'));
         $connection->expects(self::once())->method('close');
+        $this->expectException(AccountMigrationException::class);
+        $prefix = preg_quote('PostgreSQL account setup failed. Migration did not report success.', '/');
+        $this->expectExceptionMessageMatches('/\A'.$prefix.' Inspect schema and history before retrying\.\z/');
 
-        new AccountDatabase(static fn (): Connection => $connection, static fn (): string => 'fixture DDL')->prepare();
-    }
-
-    /** @return iterable<string, array{bool}> */
-    public static function unavailableStores(): iterable
-    {
-        yield 'wrong schema' => [true];
-        yield 'driver failure' => [false];
+        new AccountDatabase(static fn (): Connection => $connection)->prepare();
     }
 }

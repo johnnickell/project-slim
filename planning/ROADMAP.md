@@ -2,7 +2,8 @@
 
 ## Current release priority
 
-Ship PostgreSQL migrations in [TASK-00037](tasks/00037-TASK.md), then transactional audit in [TASK-00039](tasks/00039-TASK.md) and the CLI in [TASK-00038](tasks/00038-TASK.md).
+The atomic bootstrap CLI in [TASK-00038](tasks/00038-TASK.md) needs transactional audit from
+[TASK-00039](tasks/00039-TASK.md). See the [TASK Board](tickets/BOARD.md) for execution order.
 
 Use Common v2.1.0 and AccessControl v0.13.0 together in the [BootstrapSuperAdmin implementation](tasks/00038-TASK.md).
 Symfony goes first. Each host tests its native command as it ships. A separate qualification TASK or a
@@ -24,7 +25,7 @@ Use the [current release priority](#current-release-priority).
 <!-- planning:execution:start -->
 | Route | TASK | Status | Unfinished blockers |
 | --- | --- | --- | --- |
-| Ready Frontier | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](tasks/00037-TASK.md) | ready-for-agent | — |
+| Ready Frontier | [TASK-00039 — Persist required audit with shipped account changes](tasks/00039-TASK.md) | ready-for-agent | — |
 <!-- planning:execution:end -->
 
 ## In progress

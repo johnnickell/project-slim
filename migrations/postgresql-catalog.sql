@@ -33,9 +33,6 @@ CREATE TABLE account_catalog_read_grant (
     PRIMARY KEY (user_id, permission)
 );
 
-INSERT INTO account_catalog_read_grant (user_id, permission)
-SELECT user_id, permission FROM account_first_admin CROSS JOIN (VALUES ('READ_ROLES'), ('READ_PERMISSIONS')) AS grants(permission);
-
 CREATE FUNCTION grant_first_admin_catalog_reads() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     INSERT INTO account_catalog_read_grant (user_id, permission)
