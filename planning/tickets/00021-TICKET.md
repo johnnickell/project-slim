@@ -2,7 +2,7 @@
 id: TICKET-00021
 epic: EPIC-00005
 title: Audit sensitive account changes and limit reset requests
-status: ready-for-agent
+status: done
 order:
 blocked_by:
 ---
@@ -52,18 +52,20 @@ and redaction. Run `./bin/build` for the implementation candidate; existing evid
 
 ## Implementation Handoff
 
-The maintainer approved [TASK-00039 — Persist required audit with shipped account changes](../tasks/00039-TASK.md)
-and [TASK-00040 — Limit password-reset requests without revealing accounts](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00040-TASK.md). Bootstrap
-[TASK-00038](../tasks/00038-TASK.md) depends on the shared audit persistence. Reset request limiting is independent.
+[TASK-00039](../tasks/00039-TASK.md) supplies the shared audit persistence that [TASK-00038](../tasks/00038-TASK.md)
+will reuse for bootstrap. The separate reset-request slice, [TASK-00040](https://github.com/johnnickell/project-slim/blob/5ba42392c170ce66ddf28da0e43c041091fd52c7/planning/tasks/00040-TASK.md),
+was closed without implementation before its record was retired.
 
 ## Child TASK status projection
 
 <!-- planning:children:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
-| 8 | [TASK-00039 — Persist required audit with shipped account changes](../tasks/00039-TASK.md) | [TICKET-00021](00021-TICKET.md) | ready-for-agent | [TASK-00037](../tasks/00037-TASK.md) | — | live |
+| 8 | [TASK-00039 — Persist required audit with shipped account changes](../tasks/00039-TASK.md) | [TICKET-00021](00021-TICKET.md) | done | [TASK-00037](../tasks/00037-TASK.md) | — | live |
 <!-- planning:children:end -->
 
 ## Progress
 
-The requirement and both TASK slices are accepted. No implementation or runtime verification has run.
+TASK-00039 completed the account-write audit slice: the four covered writes, rollback and safe failure behavior,
+and the schema upgrade passed independent Review and QA. The TICKET closes because no child TASK remains open;
+that closure does not claim implementation or verification of the reset-request limit.
