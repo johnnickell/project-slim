@@ -12,7 +12,6 @@ use App\Adapter\Http\Responder\Api\V1\AccountResponder;
 use App\Adapter\Http\Responder\Api\V1\CatalogResponder;
 use App\Adapter\Http\Responder\Api\V1\Role\RoleWriteResponder;
 use App\Adapter\Persistence\Account\CurrentAccountPrincipal;
-use App\Adapter\Persistence\Account\PostgresAuditEvidenceRepository;
 use App\Adapter\Persistence\Account\PostgresPermissionRepository;
 use App\Adapter\Persistence\Account\PostgresRoleRepository;
 use App\Adapter\Persistence\Account\PostgresRoleWriteTransaction;
@@ -49,8 +48,6 @@ return static function (Container $container): void {
         static fn (Container $container): PostgresPermissionRepository =>
             new PostgresPermissionRepository($container->get(Connection::class))
     );
-    $container->set(AuditEvidenceRepository::class, static fn (Container $container): AuditEvidenceRepository =>
-        new PostgresAuditEvidenceRepository($container->get(Connection::class)));
 
     foreach ([CreateCustomRoleHandler::class, RenameCustomRoleHandler::class] as $handler) {
         $container->set($handler, static fn (Container $container): object => new $handler(

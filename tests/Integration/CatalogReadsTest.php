@@ -557,13 +557,13 @@ final class CatalogReadsTest extends PostgresTestCase
         );
         $access = $container->get(UserAuthentication::class)->login('reader@example.test', $password)
             ->getAccessToken()->toString();
-        $connection->executeStatement('ALTER TABLE account_role_audit ADD CHECK (false)');
+        $connection->executeStatement('ALTER TABLE account_audit ADD CHECK (false)');
         $path = '/api/v1/roles/'.self::ALPHA_ROLE.'/permissions/'.self::READ_OWN_SESSIONS;
         self::assertNull($this->request($app, $path, 500, $access, 'DELETE', [
             'expected_revision' => $revision, 'confirm' => true
         ]));
         self::assertSame([$revision, [self::READ_OWN_SESSIONS]], $this->permissionState($connection));
-        self::assertSame(0, $connection->fetchOne('SELECT count(*) FROM account_role_audit'));
+        self::assertSame(0, $connection->fetchOne('SELECT count(*) FROM account_audit'));
     }
 
     /**
@@ -578,7 +578,7 @@ final class CatalogReadsTest extends PostgresTestCase
         array $expected,
         ?string $permission = null
     ): void {
-        $records = $connection->fetchAllAssociative('SELECT id, evidence FROM account_role_audit');
+        $records = $connection->fetchAllAssociative('SELECT id, evidence FROM account_audit');
         self::assertCount(count($expected), $records);
         foreach ($records as $record) {
             $data = json_decode($record['evidence'], true, 8, JSON_THROW_ON_ERROR);

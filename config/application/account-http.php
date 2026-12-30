@@ -73,7 +73,7 @@ return static function (Container $container): void {
     $container->set(ValidationResponder::class, static fn (Container $container): ValidationResponder =>
         new ValidationResponder($container->get(AccountResponder::class)));
     $container->set(ActivateAction::class, static fn (Container $container): ActivateAction =>
-        new ActivateAction($container->get(UserAuthentication::class), $container->get(AuthResponder::class)));
+        new ActivateAction($container->get('account.activation'), $container->get(AuthResponder::class)));
     $container->set(LoginAction::class, static fn (Container $container): LoginAction =>
         new LoginAction($container->get(UserAuthentication::class), $container->get(AuthResponder::class)));
     $container->set(RefreshAction::class, static fn (Container $container): RefreshAction =>

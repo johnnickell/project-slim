@@ -44,7 +44,7 @@ final class PostgresAuditEvidenceRepositoryTest extends TestCase
         $evidence = self::evidence();
         $connection = $this->createMock(Connection::class);
         $connection->method('isTransactionActive')->willReturn(true);
-        $connection->expects(self::once())->method('insert')->with('account_role_audit', [
+        $connection->expects(self::once())->method('insert')->with('account_audit', [
             'id'       => $evidence->getId()->toString(),
             'evidence' => json_encode($evidence->toArray(), JSON_THROW_ON_ERROR)
         ])->willReturn(1);

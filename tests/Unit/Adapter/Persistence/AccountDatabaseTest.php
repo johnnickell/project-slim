@@ -67,7 +67,7 @@ final class AccountDatabaseTest extends TestCase
     {
         $connection = $this->createStub(Connection::class);
         $connection->method('fetchFirstColumn')->willReturnMap([
-            ['SELECT version FROM account_schema', [], [], [5]],
+            ['SELECT version FROM account_schema', [], [], [6]],
             ['SELECT version FROM doctrine_migration_versions ORDER BY version', [], [], PostgresMigrations::VERSIONS]
         ]);
 
@@ -83,7 +83,7 @@ final class AccountDatabaseTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $schema = $connection->method('fetchFirstColumn');
         match ($state) {
-            'incomplete history' => $schema->willReturn([5], []),
+            'incomplete history' => $schema->willReturn([6], []),
             'unsupported version' => $schema->willReturn([1]),
             default => $schema->willThrowException(new RuntimeException('private driver detail'))
         };

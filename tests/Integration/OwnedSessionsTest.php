@@ -8,10 +8,12 @@ use App\Adapter\Persistence\Account\AccountDatabase;
 use App\Adapter\Persistence\Account\AccountSettings;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\Event\RefreshSessionRevoked;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Service\Container;
+use Fight\Common\Domain\Utility\ClassName;
 use Psr\Http\Message\ResponseInterface;
 use Slim\App;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -116,6 +118,26 @@ final class OwnedSessionsTest extends PostgresTestCase
         self::assertJsonStringEqualsJsonString('{"status":"fail","data":{"intent":"use_logout"}}', (string) $self->getBody());
         self::assertTrue($before === $this->state($connection), 'A refused request must not change persisted session authority.');
 
+        self::assertSame(0, $connection->fetchOne('SELECT count(*) FROM account_audit'));
+        $events = [];
+        $container->get('messaging.event.dispatcher')->addHandler(
+            ClassName::underscore(RefreshSessionRevoked::class),
+            static function () use (&$events, $connection): void {
+                $events[] = [
+                    $connection->isTransactionActive(),
+                    $connection->fetchOne('SELECT count(*) FROM account_audit')
+                ];
+            }
+        );
+        $connection->executeStatement('ALTER TABLE account_audit ADD CONSTRAINT audit_fixture_failure CHECK (false)');
+        $failed = $this->request($app, 'DELETE', $targetPath, $access);
+        self::assertSame(500, $failed->getStatusCode());
+        self::assertSame('Internal server error.', json_decode((string) $failed->getBody(), true)['message']);
+        self::assertTrue($before === $this->state($connection), 'Audit failure must not change session authority.');
+        self::assertSame(0, $connection->fetchOne('SELECT count(*) FROM account_audit'));
+        self::assertSame([], $events);
+        $connection->executeStatement('ALTER TABLE account_audit DROP CONSTRAINT audit_fixture_failure');
+
         $commit = $this->request($app, 'DELETE', $targetPath, $access);
         self::assertSame(200, $commit->getStatusCode());
         self::assertJsonStringEqualsJsonString('{"status":"success","data":null}', (string) $commit->getBody());
@@ -129,6 +151,15 @@ final class OwnedSessionsTest extends PostgresTestCase
         self::assertSame(401, $this->request($app, 'GET', '/api/v1/me', $target->getAccessToken()->toString())->getStatusCode());
         self::assertSame(200, $this->request($app, 'GET', '/api/v1/me', $access)->getStatusCode());
         self::assertTrue($after === $this->state($connection), 'A stale intent must not change persisted session authority.');
+        $rows = $connection->fetchFirstColumn('SELECT evidence FROM account_audit');
+        self::assertCount(1, $rows);
+        $fact = json_decode($rows[0], true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame('refresh_session.revoked', $fact['action']);
+        self::assertEquals(['kind' => 'user', 'id' => $owner], $fact['actor']);
+        self::assertEquals(['kind' => 'user', 'id' => $owner], $fact['subject']);
+        self::assertSame($id, $fact['facts']['session_id']);
+        self::assertNotEmpty($fact['correlation']['message_id']);
+        self::assertSame([[false, 1]], $events);
     }
 
     /**
