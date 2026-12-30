@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Adapter\Persistence\Account;
 
-use App\Adapter\Persistence\Account\AccountMigrationException;
 use App\Adapter\Persistence\Account\AccountMigrationState;
-use App\Adapter\Persistence\Account\Migration\Version00001;
-use App\Adapter\Persistence\Account\Migration\Version00002;
-use App\Adapter\Persistence\Account\Migration\Version00003;
-use App\Adapter\Persistence\Account\Migration\Version00004;
-use App\Adapter\Persistence\Account\Migration\Version00005;
+use App\Adapter\Persistence\Account\Exception\AccountMigrationException;
+use App\Adapter\Persistence\Migration\Version00001;
+use App\Adapter\Persistence\Migration\Version00002;
+use App\Adapter\Persistence\Migration\Version00003;
+use App\Adapter\Persistence\Migration\Version00004;
+use App\Adapter\Persistence\Migration\Version00005;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

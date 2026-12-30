@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Adapter\Persistence\Account;
 
+use App\Adapter\Persistence\Account\Exception\AccountMigrationException;
+use App\Adapter\Persistence\Migration\PostgresMigrations;
+
 /**
  * Class AccountMigrationState
  *
@@ -48,7 +51,7 @@ final class AccountMigrationState
     public static function needsMigration(int $version, ?array $history, bool $baseline, bool $import): bool
     {
         $tracked = $history !== null;
-        $expectedHistory = array_slice(AccountMigrations::VERSIONS, 0, $version);
+        $expectedHistory = array_slice(PostgresMigrations::VERSIONS, 0, $version);
         if ($tracked && ($version === 0 || $history !== $expectedHistory)) {
             throw new AccountMigrationException('Doctrine history does not match the verified account schema.');
         }

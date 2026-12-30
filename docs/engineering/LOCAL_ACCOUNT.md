@@ -135,6 +135,10 @@ later writes, or restore the verified pre-change backup into a separate target a
 Slim checkout before switching. Reconcile any post-backup writes before switching. Keep the current store until the
 recovery is verified. These steps cover local preparation, not a production cutover plan.
 
+The [shared PostgreSQL migration registry](../../src/Adapter/Persistence/Migration/PostgresMigrations.php)
+lists Slim’s migration classes. Doctrine records fully qualified class names in history. Keep those names stable
+once released.
+
 The [catalog query](../../migrations/postgresql-structure.sql) normalizes object definitions, not data, ownership,
 ACLs or created object IDs. For a new version, compare the query's output on a disposable PostgreSQL 17 store to that
 version's reviewed DDL, then record the SHA-256 of each exact `structure` field by category in the

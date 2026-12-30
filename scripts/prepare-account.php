@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use App\Adapter\Persistence\Account\AccountDatabase;
-use App\Adapter\Persistence\Account\AccountMigrationException;
 use App\Adapter\Persistence\Account\AccountSettings;
+use App\Adapter\Persistence\Account\Exception\AccountMigrationException;
 use App\Adapter\Persistence\Account\LegacySqliteImport;
 use Fight\Common\Application\Service\Container;
 

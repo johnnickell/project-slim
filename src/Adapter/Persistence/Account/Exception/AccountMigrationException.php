@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Persistence\Account;
+namespace App\Adapter\Persistence\Account\Exception;
 
 use RuntimeException;
 

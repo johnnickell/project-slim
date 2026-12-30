@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Persistence\Account\AccountDatabase;
-use App\Adapter\Persistence\Account\AccountMigrationException;
-use App\Adapter\Persistence\Account\AccountMigrations;
+use App\Adapter\Persistence\Account\Exception\AccountMigrationException;
+use App\Adapter\Persistence\Migration\PostgresMigrations;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\AbstractException;
 use Doctrine\DBAL\Exception\DriverException;
@@ -68,7 +68,7 @@ final class AccountDatabaseTest extends TestCase
         $connection = $this->createStub(Connection::class);
         $connection->method('fetchFirstColumn')->willReturnMap([
             ['SELECT version FROM account_schema', [], [], [5]],
-            ['SELECT version FROM doctrine_migration_versions ORDER BY version', [], [], AccountMigrations::VERSIONS]
+            ['SELECT version FROM doctrine_migration_versions ORDER BY version', [], [], PostgresMigrations::VERSIONS]
         ]);
 
         self::assertSame($connection, new AccountDatabase(static fn (): Connection => $connection)->open());

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Persistence\Account\Migration;
+namespace App\Adapter\Persistence\Migration;
 
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
@@ -30,7 +30,7 @@ abstract class SqlMigration extends AbstractMigration
      */
     final protected function apply(string $filename): void
     {
-        $sql = file_get_contents(dirname(__DIR__, 5).'/migrations/'.$filename);
+        $sql = file_get_contents(dirname(__DIR__, 4).'/migrations/'.$filename);
         if ($sql === false || trim($sql) === '') {
             throw new RuntimeException('Could not read the PostgreSQL migration.');
         }

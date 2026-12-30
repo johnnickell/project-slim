@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Persistence\Account\Migration;
+namespace App\Adapter\Persistence\Migration;
 
 /**
  * Class Version00002

@@ -4,17 +4,12 @@ declare(strict_types=1);
 
 namespace App\Adapter\Persistence\Account;
 
-use App\Adapter\Persistence\Account\Migration\Version00001;
-use App\Adapter\Persistence\Account\Migration\Version00002;
-use App\Adapter\Persistence\Account\Migration\Version00003;
-use App\Adapter\Persistence\Account\Migration\Version00004;
-use App\Adapter\Persistence\Account\Migration\Version00005;
+use App\Adapter\Persistence\Account\Exception\AccountMigrationException;
+use App\Adapter\Persistence\Migration\PostgresMigrations;
+use App\Adapter\Persistence\Migration\Version00001;
 use Closure;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
-use Doctrine\Migrations\Configuration\Connection\ExistingConnection;
-use Doctrine\Migrations\Configuration\Migration\ConfigurationArray;
-use Doctrine\Migrations\DependencyFactory;
 use Doctrine\Migrations\MigratorConfiguration;
 use Doctrine\Migrations\Version\Direction;
 use Doctrine\Migrations\Version\ExecutionResult;
@@ -29,11 +24,6 @@ use RuntimeException;
 final class AccountMigrations
 {
     public const int SCHEMA = 5;
-    public const array VERSIONS = [
-        Version00001::class, Version00002::class, Version00003::class, Version00004::class, Version00005::class
-    ];
-
-    private const string HISTORY = 'doctrine_migration_versions';
 
     /**
      * Checks the supported marker and committed history without initializing storage
@@ -41,7 +31,7 @@ final class AccountMigrations
     public static function isCurrent(Connection $connection): bool
     {
         return $connection->fetchFirstColumn('SELECT version FROM account_schema') === [self::SCHEMA]
-            && self::history($connection) === self::VERSIONS;
+            && self::history($connection) === PostgresMigrations::VERSIONS;
     }
 
     /**
@@ -106,16 +96,11 @@ final class AccountMigrations
      */
     private static function migrate(Connection $connection, ?Closure $import, bool $tracked, int $version): void
     {
-        $configuration = new ConfigurationArray([
-            'migrations'     => self::VERSIONS,
-            'table_storage'  => ['table_name' => self::HISTORY],
-            'all_or_nothing' => true
-        ]);
-        $factory = DependencyFactory::fromConnection($configuration, new ExistingConnection($connection));
+        $factory = PostgresMigrations::forConnection($connection);
         $storage = $factory->getMetadataStorage();
         if (!$tracked) {
             $storage->ensureInitialized();
-            foreach (array_slice(self::VERSIONS, 0, $version) as $class) {
+            foreach (array_slice(PostgresMigrations::VERSIONS, 0, $version) as $class) {
                 $storage->complete(new ExecutionResult(new Version($class), Direction::UP, new DateTimeImmutable()));
             }
         }
@@ -127,7 +112,7 @@ final class AccountMigrations
             $migration->importBeforeTriggers($import);
         }
 
-        $latest = new Version(self::VERSIONS[self::SCHEMA - 1]);
+        $latest = new Version(PostgresMigrations::VERSIONS[self::SCHEMA - 1]);
         $plan = $factory->getMigrationPlanCalculator()->getPlanUntilVersion($latest);
         $factory->getMigrator()->migrate($plan, new MigratorConfiguration()->setAllOrNothing(true));
         if ($import !== null) {
@@ -143,7 +128,7 @@ final class AccountMigrations
      */
     private static function history(Connection $connection): array
     {
-        return $connection->fetchFirstColumn('SELECT version FROM '.self::HISTORY.' ORDER BY version');
+        return $connection->fetchFirstColumn('SELECT version FROM '.PostgresMigrations::HISTORY.' ORDER BY version');
     }
 
     /**

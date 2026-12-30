@@ -32,7 +32,7 @@ use Symfony\Component\Process\Process;
 final class AccountMigrationsTest extends TestCase
 {
     private const string ORIGIN = 'https://migrations.example.test';
-    private const string VERSION_PREFIX = 'App\\Adapter\\Persistence\\Account\\Migration\\Version0000';
+    private const string VERSION_PREFIX = 'App\\Adapter\\Persistence\\Migration\\Version0000';
 
     private const array SQL = [
         'account', 'account-ready', 'catalog', 'custom-roles', 'role-audit', 'users-directory'
