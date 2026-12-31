@@ -22,8 +22,8 @@ is missing, select a compatible verified pair for fresh work. For interrupted wo
 
 For new local work, use the qualified installed project command and its matching `PROJECT_ENVIRONMENTS.md`.
 Register the canonical Git root as `project-slim`. Registration does not prepare or start an environment.
-Finish pre-cutover work on its original revision and installation before starting work on the new model. A saved Pi
-session does not select a harness. Do not migrate legacy overrides, locators, database volumes or preview state.
+Finish pre-cutover work on its original revision and installation before starting work on the new model.
+Do not migrate legacy overrides, locators, database volumes or preview state.
 If an older standalone runtime is still running or partially retired, use its original owner; do not point the new
 commands at it. For rollback, select a verified matching repository revision and installation for fresh work only.
 
@@ -39,13 +39,13 @@ From the registered primary checkout (`--main`):
 ```
 
 From a feature checkout, a missing TASK selector cannot target main: the provider checks the wrapper's exact
-physical checkout. For a new isolated assignment outside Pi, use `fight-project project-slim worktree TASK-NNNNN`
-and follow the matching runbook. For a bound assignment use the tool, not a second lifecycle launcher.
+physical checkout. For a new isolated assignment, use `fight-project project-slim worktree TASK-NNNNN`
+and follow the matching runbook.
 
 ### Adopted TASK model
 
-Use the original `fight-project project-slim up|status|logs|stop|down TASK-NNNNN` selection (in Pi use the
-bound `fight_project` tool). Stop pauses and preserves named data; test database tmpfs need not survive.
+Use the original `fight-project project-slim up|status|logs|stop|down TASK-NNNNN` selection.
+Stop pauses and preserves named data; test database tmpfs need not survive.
 Authorized `down` permanently retires new isolated TASK data, including `account_database`, in development,
 delivery and QA. Main keeps its named data. Historical standalone runtimes retain their original storage rules.
 
