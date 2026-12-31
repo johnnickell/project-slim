@@ -24,7 +24,7 @@ Requirements are not executable work; see the [requirement index](README.md). [M
 <!-- planning:next:start -->
 | Route | TASK | Status | Unfinished blockers |
 | --- | --- | --- | --- |
-| Ready Frontier | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | ready-for-agent | — |
+| Ready Frontier | [TASK-00072 — Use Fight Common for Slim account input and form validation](../tasks/00072-TASK.md) | ready-for-agent | — |
 <!-- planning:next:end -->
 
 ## Now
@@ -54,7 +54,7 @@ Completed edges remain history, not blockers. Readiness never grants execution a
 <!-- planning:ready:start -->
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
-| 10 | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | ready-for-agent | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md), [TASK-00013](../tasks/00013-TASK.md) | — | live |
+| 11 | [TASK-00072 — Use Fight Common for Slim account input and form validation](../tasks/00072-TASK.md) | Standalone chore | ready-for-agent | [TASK-00038](../tasks/00038-TASK.md) | — | live |
 <!-- planning:ready:end -->
 
 ## Waiting
@@ -62,9 +62,7 @@ Completed edges remain history, not blockers. Readiness never grants execution a
 Unfinished TASK dependencies derive waiting state.
 
 <!-- planning:waiting:start -->
-| Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
-| --- | --- | --- | --- | --- | --- | --- |
-| 11 | [TASK-00072 — Use Fight Common for Slim account input and form validation](../tasks/00072-TASK.md) | Standalone chore | ready-for-agent | [TASK-00038](../tasks/00038-TASK.md) | [TASK-00038](../tasks/00038-TASK.md) | live |
+None.
 <!-- planning:waiting:end -->
 
 Requirement-level dependencies are not automatically blockers on every child TASK. Completed TASK edges stay in
@@ -112,6 +110,7 @@ preserved as historical narrative, not a second status authority.
 | 8 | [TASK-00039 — Persist required audit with shipped account changes](../tasks/00039-TASK.md) | [TICKET-00021](00021-TICKET.md) | done | [TASK-00037](../tasks/00037-TASK.md) | — | live |
 | 9 | [TASK-00009 — Deliver the Canonical Quality Gate](../tasks/00009-TASK.md) | [TICKET-00011](00011-TICKET.md) | done | [TASK-00002](../tasks/00002-TASK.md), [TASK-00003](../tasks/00003-TASK.md), [TASK-00004](../tasks/00004-TASK.md), [TASK-00008](../tasks/00008-TASK.md) | — | live |
 | 10 | [TASK-00010 — Sanitize HTTP Failures](../tasks/00010-TASK.md) | [TICKET-00012](00012-TICKET.md) | done | [TASK-00009](../tasks/00009-TASK.md) | — | live |
+| 10 | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | done | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md), [TASK-00013](../tasks/00013-TASK.md) | — | live |
 | — | [TASK-00011 — Establish the Governed Slim Starter Foundation](../tasks/00011-TASK.md) | [TICKET-00013](00013-TICKET.md) | done | — | — | live |
 | — | [TASK-00012 — Adopt Fight Common 1.2](../tasks/00012-TASK.md) | [TICKET-00014](00014-TICKET.md) | done | — | — | live |
 | — | [TASK-00014 — Re-certify Rewritten Fight Common Candidate](../tasks/00014-TASK.md) | [TICKET-00014](00014-TICKET.md) | done | — | — | live |

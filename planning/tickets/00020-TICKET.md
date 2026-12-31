@@ -2,7 +2,7 @@
 id: TICKET-00020
 epic: EPIC-00005
 title: Safely prepare PostgreSQL and invite the first administrator
-status: ready-for-agent
+status: done
 order:
 blocked_by:
 ---
@@ -20,10 +20,10 @@ The [shared AccessControl baseline](https://github.com/johnnickell/fight-access-
 supersedes this ticket's separate-commit bootstrap design. Do not implement that design from the original scope or
 AC-02/AC-03 below. The revised [TASK-00038](../tasks/00038-TASK.md) carries the atomic adoption and its acceptance checks.
 It is the first Slim product cutover after independent tooling and supersedes the issuance-only
-[TASK-00054](../tasks/00054-TASK.md). TASK-00038 owns the hold for Slim scope approval, independently qualified
-Symfony evidence and its exact supplier pin.
-[TASK-00037](../tasks/00037-TASK.md) and [TASK-00039](../tasks/00039-TASK.md) retain their existing sequence and
-scope. Keep the [currently runnable account setup](../../docs/engineering/LOCAL_ACCOUNT.md) until Slim proves parity.
+[TASK-00054](../tasks/00054-TASK.md). The exact supplier pins and Slim's own acceptance evidence are recorded in
+[TASK-00038](../tasks/00038-TASK.md). The approved cutover is reflected in the
+[local account guide](../../docs/engineering/LOCAL_ACCOUNT.md).
+[TASK-00037](../tasks/00037-TASK.md) and [TASK-00039](../tasks/00039-TASK.md) retain their recorded sequence and scope.
 
 ## Original Included Use Cases
 
@@ -73,11 +73,11 @@ neither requires the full local runtime.
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
 | 7 | [TASK-00037 — Adopt versioned PostgreSQL migrations without changing authority](../tasks/00037-TASK.md) | [TICKET-00020](00020-TICKET.md) | done | — | — | live |
-| 10 | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | ready-for-agent | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md), [TASK-00013](../tasks/00013-TASK.md) | — | live |
+| 10 | [TASK-00038 — Adopt atomic Super Admin bootstrap in Slim](../tasks/00038-TASK.md) | [TICKET-00020](00020-TICKET.md) | done | [TASK-00037](../tasks/00037-TASK.md), [TASK-00039](../tasks/00039-TASK.md), [TASK-00013](../tasks/00013-TASK.md) | — | live |
 <!-- planning:children:end -->
 
 ## Progress
 
-[TASK-00037](../tasks/00037-TASK.md) completed AC-01 with independent Review and PostgreSQL QA. The ticket stays
-open for the revised atomic bootstrap in [TASK-00038](../tasks/00038-TASK.md); the original bootstrap criteria
-remain historical as described above.
+[TASK-00037](../tasks/00037-TASK.md) completed AC-01 with independent Review and PostgreSQL QA.
+[TASK-00038](../tasks/00038-TASK.md) completed the revised atomic bootstrap with independent Review and QA.
+The original bootstrap criteria remain historical as described above.
