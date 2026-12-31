@@ -7,8 +7,8 @@ v0.13.0. Slim qualified its own native command after Symfony. Bootstrap records 
 separate from the [transactional audit store](tasks/00039-TASK.md). Existing database and authorization boundaries
 still apply.
 
-The follow-on is the [shared validation exporter](tasks/00072-TASK.md) for existing account forms. The
-[TASK Board](tickets/BOARD.md) owns execution order.
+The [shared validation exporter](tasks/00072-TASK.md) for existing account forms has passed independent
+Review and QA. The [TASK Board](tickets/BOARD.md) owns execution order.
 
 Follow the [AccessControl feature sequence](https://github.com/johnnickell/fight-access-control/blob/develop/planning/epics/00022-EPIC.md)
 one operation at a time through v1.0.0. Next come invitations and activation. Create work only for a real gap.
@@ -22,9 +22,9 @@ Use the [current release priority](#current-release-priority).
 ## Current execution
 
 <!-- planning:execution:start -->
-| Route | TASK | Status | Unfinished blockers |
-| --- | --- | --- | --- |
-| Ready Frontier | [TASK-00072 — Use Fight Common for Slim account input and form validation](tasks/00072-TASK.md) | ready-for-agent | — |
+None.
+
+No TASK is currently executable; unresolved work may remain.
 <!-- planning:execution:end -->
 
 ## In progress
