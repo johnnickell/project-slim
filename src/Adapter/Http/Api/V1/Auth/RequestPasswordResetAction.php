@@ -32,7 +32,10 @@ final readonly class RequestPasswordResetAction
     /**
      * Handles a recovery request without disclosing eligibility or delivery
      */
-    #[Validation(rules: [AccountBodyRules::EMAIL])]
+    #[Validation(formName: 'password_reset_request', rules: [
+        AccountBodyRules::EMAIL,
+        AccountBodyRules::EMAIL_WITHOUT_NULL_BYTE
+    ])]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         /** @var array{email: string} $input */

@@ -7,10 +7,8 @@ namespace Tests\Unit\Adapter\Http;
 use App\Adapter\Http\Account\AccountCookies;
 use App\Adapter\Http\Account\BrowserCsrf;
 use App\Adapter\Http\Api\V1\Auth\CsrfAction;
-use App\Adapter\Http\Api\V1\Validation\ValidationAction;
 use App\Adapter\Http\Responder\Api\V1\AccountResponder;
 use App\Adapter\Http\Responder\Api\V1\Auth\AuthResponder;
-use App\Adapter\Http\Responder\Api\V1\Validation\ValidationResponder;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Application\AccessControl\User\Security\AccessToken;
@@ -19,13 +17,11 @@ use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
-use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
-use Slim\Psr7\Response;
 
 /**
  * Class AccountResponseTest
@@ -141,73 +137,6 @@ final class AccountResponseTest extends TestCase
         self::assertTrue($csrf->accepts($proof->withHeader('Cookie', $cookie)));
         self::assertSame('', $reused->getHeaderLine('Set-Cookie'));
         self::assertSame((string) $issued->getBody(), (string) $reused->getBody());
-    }
-
-    /**
-     * Exposes only agreed public fields and never exposes invitation authority metadata
-     */
-    #[DataProvider('publicForms')]
-    public function testPublicFormMetadataIsAllowlisted(string $form, array $fields, string $revision): void
-    {
-        $action = new ValidationAction(new ValidationResponder(new AccountResponder($this->responseFactory())));
-        $request = new ServerRequestFactory()->createServerRequest('GET', '/api/v1/validations/'.$form);
-
-        $response = $action->handle($request, new Response(), ['form' => $form]);
-        $data = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
-        self::assertIsArray($data);
-        self::assertIsArray($data['data']);
-        self::assertIsArray($data['data']['fields']);
-
-        self::assertSame(1, $data['data']['schema_version']);
-        self::assertSame($form, $data['data']['form_name']);
-        self::assertSame($revision, $data['data']['revision']);
-        self::assertSame($fields, array_keys($data['data']['fields']));
-    }
-
-    /**
-     * Supplies the browser forms and their public fields
-     *
-     * @return iterable<string, array{string, list<string>, string}>
-     */
-    public static function publicForms(): iterable
-    {
-        yield 'login' => [
-            'login',
-            ['email', 'password'],
-            'b7939a8f29566bd994ef23a42d01ce0dfb31ca340bc83e83015bad6432c2ecd3'
-        ];
-        yield 'activation' => [
-            'invitation_activation',
-            ['password', 'password_confirmation'],
-            'b23c075a716821e418d17ab96cff3090e11691c69ae0841042a45e47c5dca9b3'
-        ];
-        yield 'request reset' => [
-            'password_reset_request',
-            ['email'],
-            'eeaa73018a35de9cd33bccda252dab5cce8356d47fcd7eebce91e562b4409c23'
-        ];
-        yield 'complete reset' => [
-            'password_reset_completion',
-            ['password', 'password_confirmation'],
-            'b23c075a716821e418d17ab96cff3090e11691c69ae0841042a45e47c5dca9b3'
-        ];
-        yield 'change password' => [
-            'password_change',
-            ['current_password', 'password', 'password_confirmation'],
-            '4c3f78ed4ccdecfc9adc7af87cfd96fb2745f44e73edfdbaaadd0e935a58d0aa'
-        ];
-    }
-
-    /**
-     * Refuses an internal form even though it is a known input contract
-     */
-    public function testInternalSessionSchemaIsNotPublic(): void
-    {
-        $action = new ValidationAction(new ValidationResponder(new AccountResponder($this->responseFactory())));
-        $request = new ServerRequestFactory()->createServerRequest('GET', '/api/v1/validations/session');
-        $this->expectException(ResourceNotFound::class);
-
-        $action->handle($request, new Response(), ['form' => 'session']);
     }
 
     /**

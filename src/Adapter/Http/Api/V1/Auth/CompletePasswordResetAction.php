@@ -29,7 +29,7 @@ final readonly class CompletePasswordResetAction
     /**
      * Uses recovery authority and retires the account's existing sessions without creating one
      */
-    #[Validation(rules: AccountBodyRules::CREDENTIAL_COMPLETION)]
+    #[Validation(formName: 'password_reset_completion', rules: AccountBodyRules::CREDENTIAL_COMPLETION)]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         /** @var array{user_id: string, credential: string, password: string} $input */

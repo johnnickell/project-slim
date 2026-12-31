@@ -15,7 +15,6 @@ use App\Adapter\Http\Api\V1\Me\CurrentPrincipalAction;
 use App\Adapter\Http\Api\V1\Validation\ValidationAction;
 use App\Adapter\Http\Responder\Api\V1\AccountResponder;
 use App\Adapter\Http\Responder\Api\V1\Auth\AuthResponder;
-use App\Adapter\Http\Responder\Api\V1\Validation\ValidationResponder;
 use App\Adapter\Persistence\Account\AccountSettings;
 use App\Adapter\Persistence\Account\CurrentAccountPrincipal;
 use App\Adapter\Persistence\Account\PostgresLoginThrottle;
@@ -70,8 +69,6 @@ return static function (Container $container): void {
         $container->get(AccountResponder::class),
         $container->get(JSendResponseFactory::class)
     ));
-    $container->set(ValidationResponder::class, static fn (Container $container): ValidationResponder =>
-        new ValidationResponder($container->get(AccountResponder::class)));
     $container->set(ActivateAction::class, static fn (Container $container): ActivateAction =>
         new ActivateAction($container->get('account.activation'), $container->get(AuthResponder::class)));
     $container->set(LoginAction::class, static fn (Container $container): LoginAction =>
@@ -83,7 +80,7 @@ return static function (Container $container): void {
     $container->set(CsrfAction::class, static fn (Container $container): CsrfAction =>
         new CsrfAction($container->get(BrowserCsrf::class), $container->get(AuthResponder::class)));
     $container->set(ValidationAction::class, static fn (Container $container): ValidationAction =>
-        new ValidationAction($container->get(ValidationResponder::class)));
+        new ValidationAction($container->get(AccountResponder::class), dirname(__DIR__).'/validations'));
     $container->set(CurrentAccountPrincipal::class, static fn (Container $container): CurrentAccountPrincipal =>
         new CurrentAccountPrincipal(
             $container->get('account.jwt_decoder'),

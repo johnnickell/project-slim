@@ -143,6 +143,15 @@ final class PasswordManagementTest extends PostgresTestCase
         self::assertIsString($fragment);
         parse_str($fragment, $fields);
         $fields += ['password' => $new, 'password_confirmation' => $new];
+        $rejected = $app->handle($this->mutation($app, 'password-reset/complete', array_replace(
+            $fields,
+            ['password_confirmation' => 'synthetic mismatched password']
+        )));
+        self::assertSame(400, $rejected->getStatusCode());
+        self::assertSame(
+            ['status' => 'fail', 'data' => ['message' => 'Invalid input.']],
+            json_decode((string) $rejected->getBody(), true, flags: JSON_THROW_ON_ERROR)
+        );
         $complete = $this->mutation($app, 'password-reset/complete', $fields);
         self::assertSame(403, $app->handle($complete->withoutHeader('Origin'))->getStatusCode());
         self::assertSame(0, $connection->fetchOne('SELECT count(*) FROM account_refresh_session WHERE revoked = 1'));

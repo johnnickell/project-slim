@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 
 // Use an existing Playwright install; the application does not depend on browser tooling.
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
@@ -40,17 +41,16 @@ try {
       return json({ access_token: 'synthetic.fixture.token', issued_at: now, expires_at: now + 900 });
     }
     if (path === '/api/v1/auth/password/change') {
+      if (route.request().postDataJSON().current_password === 'Synthetic wrong password') {
+        return route.fulfill({ headers, status: 400, json: { status: 'fail', data: { message: 'Invalid input.' } } });
+      }
       passwordChanges++;
       signedOut = true;
       return json({ changed: true });
     }
     const name = path.startsWith('/api/v1/validations/') ? path.split('/').at(-1) : null;
     if (['login', 'password_change', 'invitation_activation'].includes(name)) {
-      const field = (client_field) => ({ client_field, rules: [{ type: 'Required', args: [], message: 'Required', depends_on: [] }] });
-      const passwords = { password: field('password'), password_confirmation: field('passwordConfirmation') };
-      const fields = name === 'login' ? { email: field('email'), password: field('password') }
-        : name === 'password_change' ? { current_password: field('currentPassword'), ...passwords } : passwords;
-      return json({ schema_version: 1, revision: 'a'.repeat(64), form_name: name, fields });
+      return json(JSON.parse(await readFile(new URL(`../../config/validations/${name}.validations.json`, import.meta.url))));
     }
     if (path === '/api/v1/auth/logout') {
       signedOut = true;
@@ -208,8 +208,20 @@ try {
   const currentPassword = page.getByLabel('Current password (required)', { exact: true });
   await currentPassword.fill('Synthetic example 0001');
   await page.getByLabel('New password (required)', { exact: true }).fill('Synthetic example 0002');
-  await page.getByLabel('Confirm new password (required)', { exact: true }).fill('Synthetic example 0002');
-  await page.getByRole('button', { name: 'Change password and sign out' }).click();
+  const confirmation = page.getByLabel('Confirm new password (required)', { exact: true });
+  const changePassword = page.getByRole('button', { name: 'Change password and sign out' });
+  await confirmation.fill('Synthetic example 0003');
+  await changePassword.click();
+  await page.getByText('Error: Passwords must match.', { exact: true }).waitFor();
+  assert.equal(passwordChanges, 0, 'A mismatched confirmation reached submission');
+  await currentPassword.fill('Synthetic wrong password');
+  await confirmation.fill('Synthetic example 0002');
+  await changePassword.click();
+  await page.getByText('Password change not confirmed', { exact: true }).waitFor();
+  await currentPassword.fill('Synthetic example 0001');
+  await page.getByLabel('New password (required)', { exact: true }).fill('Synthetic example 0002');
+  await confirmation.fill('Synthetic example 0002');
+  await changePassword.click();
   await page.waitForURL(`${origin}/sign-in`);
   await login.waitFor();
   await page.getByText('Password changed. Sign in with your new password.', { exact: true }).waitFor();
