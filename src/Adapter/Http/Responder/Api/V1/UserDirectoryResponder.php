@@ -99,13 +99,17 @@ final readonly class UserDirectoryResponder
      */
     private static function record(UserView $user, array $roles): array
     {
-        $role = $roles[$user->getRoleIds()[0]->toString()];
+        $labels = [];
+        foreach ($user->getRoleIds() as $roleId) {
+            $role = $roles[$roleId->toString()];
+            $labels[] = ['name' => $role->getName()->toString(), 'managed' => $role->isManaged()];
+        }
 
         return [
             'user_id'    => $user->getUserId()->toString(),
             'email'      => $user->getEmail()->canonical(),
             'state'      => $user->getState()->value,
-            'roles'      => [['name' => $role->getName()->toString(), 'managed' => $role->isManaged()]],
+            'roles'      => $labels,
             'created_at' => $user->getCreatedAt()->format(DATE_ATOM),
             'updated_at' => $user->getUpdatedAt()->format(DATE_ATOM)
         ];

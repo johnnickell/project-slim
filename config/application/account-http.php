@@ -18,9 +18,9 @@ use App\Adapter\Http\Responder\Api\V1\Auth\AuthResponder;
 use App\Adapter\Http\Responder\Api\V1\Validation\ValidationResponder;
 use App\Adapter\Persistence\Account\AccountSettings;
 use App\Adapter\Persistence\Account\CurrentAccountPrincipal;
-use App\Adapter\Persistence\Account\PostgresFirstAdminRole;
 use App\Adapter\Persistence\Account\PostgresLoginThrottle;
 use App\Adapter\Persistence\Account\PostgresRefreshSessions;
+use App\Adapter\Persistence\Account\PostgresRoleRepository;
 use App\Adapter\Persistence\Account\PostgresUsers;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\SessionLifecycle;
@@ -91,7 +91,7 @@ return static function (Container $container): void {
             $container->get(Connection::class),
             $container->get(PostgresUsers::class),
             $container->get(PostgresRefreshSessions::class),
-            $container->get(PostgresFirstAdminRole::class)
+            $container->get(PostgresRoleRepository::class)
         ));
     $container->set(AccountActionSecurity::class, static fn (Container $container): AccountActionSecurity =>
         new AccountActionSecurity($container->get(CurrentAccountPrincipal::class)));

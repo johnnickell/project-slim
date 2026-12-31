@@ -34,7 +34,7 @@ final readonly class CurrentAccountPrincipal
         private Connection $connection,
         private PostgresUsers $users,
         private PostgresRefreshSessions $sessions,
-        private PostgresFirstAdminRole $roles
+        private PostgresRoleRepository $roles
     ) {
     }
 
@@ -98,16 +98,20 @@ final readonly class CurrentAccountPrincipal
                 throw new AuthenticationRequired();
             }
 
-            $roleId = $user->getRoleIds()[0] ?? null;
-            $role = $roleId === null ? null : $this->roles->getById($roleId);
-            if ($role === null) {
-                throw new UnexpectedValueException('Persisted principal Role is missing.');
+            $roleNames = [];
+            foreach ($user->getRoleIds() as $roleId) {
+                $role = $this->roles->getById($roleId);
+                if ($role === null) {
+                    throw new UnexpectedValueException('Persisted principal Role is missing.');
+                }
+
+                $roleNames[] = $role->getName()->toString();
             }
 
             return new AccountPrincipal($userId, $sessionId, [
                 'user_id'     => $user->getId()->toString(),
                 'email'       => $user->getEmail()->canonical(),
-                'roles'       => [$role->getName()->toString()],
+                'roles'       => $roleNames,
                 'permissions' => array_values(array_filter($this->connection->fetchFirstColumn(
                     'SELECT permission FROM account_owned_session_permission WHERE user_id = ?
                      UNION SELECT permission FROM account_catalog_read_grant WHERE user_id = ?

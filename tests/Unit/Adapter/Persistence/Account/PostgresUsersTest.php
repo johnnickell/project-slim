@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Adapter\Persistence\Account;
 
-use App\Adapter\Persistence\Account\PostgresFirstAdminRole;
 use App\Adapter\Persistence\Account\PostgresRefreshSessions;
+use App\Adapter\Persistence\Account\PostgresRoleRepository;
 use App\Adapter\Persistence\Account\PostgresUsers;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Domain\AccessControl\User\UserState;
@@ -30,6 +30,7 @@ final class PostgresUsersTest extends TestCase
         $connection->method('fetchAllAssociative')->willReturn([[
             'id'                       => self::USER,
             'role_id'                  => self::ROLE,
+            'additional_role_id'       => null,
             'email'                    => 'Directory@example.test',
             'state'                    => 'disabled',
             'created_at'               => '2025-06-07T08:09:10.123456Z',
@@ -80,7 +81,7 @@ final class PostgresUsersTest extends TestCase
     {
         return new PostgresUsers(
             $connection,
-            new PostgresFirstAdminRole($connection),
+            new PostgresRoleRepository($connection),
             new PostgresRefreshSessions($connection)
         );
     }

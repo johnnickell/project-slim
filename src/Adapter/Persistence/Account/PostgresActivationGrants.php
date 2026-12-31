@@ -150,19 +150,7 @@ final readonly class PostgresActivationGrants implements ActivationGrantReposito
      */
     public function replace(ActivationGrant $predecessor, ActivationGrant $replacement): bool
     {
-        $this->requireTransaction();
-        $stored = $this->getLatestByUserId($predecessor->getUserId());
-        if (
-            $stored === null
-            || StoredActivationGrant::row($stored) !== StoredActivationGrant::row($predecessor)
-            || !$this->validTransition($stored, $replacement)
-        ) {
-            return false;
-        }
-
-        return $this->connection->update('account_activation_grant', StoredActivationGrant::row($replacement), [
-            'id' => $stored->getId()->toString()
-        ]) === 1;
+        return $this->replaceCurrent($predecessor, $replacement, false);
     }
 
     /**
@@ -176,9 +164,10 @@ final readonly class PostgresActivationGrants implements ActivationGrantReposito
         $this->requireTransaction();
         if (
             !$predecessor->getUserId()->equals($successor->getUserId())
+            || $predecessor->isBootstrap() !== $successor->isBootstrap()
             || !$this->isTerminal($terminalPredecessor)
             || !$this->canInsert($successor)
-            || !$this->replace($predecessor, $terminalPredecessor)
+            || !$this->replaceCurrent($predecessor, $terminalPredecessor, $predecessor->isBootstrap())
         ) {
             return false;
         }
@@ -195,13 +184,56 @@ final readonly class PostgresActivationGrants implements ActivationGrantReposito
     {
         $this->requireTransaction();
         $latest = $this->getLatestByUserId($successor->getUserId());
-        if ($latest === null || !$this->isTerminal($latest) || !$this->canInsert($successor)) {
+        if (
+            $latest === null || $latest->isBootstrap() || $successor->isBootstrap()
+            || !$this->isTerminal($latest) || !$this->canInsert($successor)
+        ) {
             return false;
         }
 
         $this->connection->insert('account_activation_grant', StoredActivationGrant::row($successor));
 
         return true;
+    }
+
+    /**
+     * Replaces exact current state, optionally requiring live bootstrap authority at the write
+     */
+    private function replaceCurrent(ActivationGrant $predecessor, ActivationGrant $replacement, bool $checkExpiry): bool
+    {
+        $this->requireTransaction();
+        $stored = $this->getLatestByUserId($predecessor->getUserId());
+        if (
+            $stored === null
+            || StoredActivationGrant::row($stored) !== StoredActivationGrant::row($predecessor)
+            || !$this->validTransition($stored, $replacement)
+        ) {
+            return false;
+        }
+
+        $identity = $stored->getId()->toString();
+        $row = StoredActivationGrant::row($replacement);
+        if (!$checkExpiry) {
+            return $this->connection->update('account_activation_grant', $row, ['id' => $identity]) === 1;
+        }
+
+        // Wait for the row before checking wall-clock time at the update, not at transaction start.
+        $locked = $this->connection->fetchOne(
+            'SELECT 1 FROM account_activation_grant WHERE id = ? FOR UPDATE',
+            [$identity]
+        );
+        if ($locked !== 1) {
+            return false;
+        }
+
+        $update = $this->connection->createQueryBuilder()->update('account_activation_grant')
+            ->where('id = :identity AND expires_at::timestamptz > clock_timestamp()')
+            ->setParameter('identity', $identity);
+        foreach ($row as $column => $value) {
+            $update->set($column, $update->createNamedParameter($value));
+        }
+
+        return $update->executeStatement() === 1;
     }
 
     /**

@@ -8,6 +8,7 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use UnexpectedValueException;
 
 /**
  * Class StoredActivationGrant
@@ -19,6 +20,12 @@ final class StoredActivationGrant extends ActivationGrant
      */
     public static function hydrate(AccountRow $row): self
     {
+        $bootstrap = match ($row->number('bootstrap')) {
+            0 => false,
+            1 => true,
+            default => throw new UnexpectedValueException('Invalid stored bootstrap marker.')
+        };
+
         return new self(
             ActivationOrigin::from($row->text('origin')),
             ActivationGrantId::fromString($row->text('id')),
@@ -28,7 +35,8 @@ final class StoredActivationGrant extends ActivationGrant
             StoredActivationDelivery::hydrate($row),
             $row->nullableTime('consumed_at'),
             $row->nullableTime('revoked_at'),
-            $row->number('revision')
+            $row->number('revision'),
+            $bootstrap
         );
     }
 
@@ -45,6 +53,7 @@ final class StoredActivationGrant extends ActivationGrant
             'id'              => $grant->getId()->toString(),
             'user_id'         => $grant->getUserId()->toString(),
             'origin'          => $grant->getOrigin()->value,
+            'bootstrap'       => (int) $grant->isBootstrap(),
             'digest'          => $grant->getCredentialHash(),
             'expires_at'      => AccountRow::encodeTime($grant->getExpiresAt()),
             'consumed_at'     => AccountRow::encodeTime($grant->getConsumedAt()),

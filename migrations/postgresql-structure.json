@@ -59,6 +59,16 @@
         "sequences": "c6ca4fe434bcdfb778368f7fe92a8e4ff263e631f4553b41533b0354a16d1bf8",
         "triggers": "9adbd5a29177d79cdb312ea6ac5dcb611e676e24a6b567f8a3a391c0fc2f9425"
     },
+    "7": {
+        "columns": "3170b3736bf78facd10cb0b42e14edc5e623b98b6c0e7eef6e55ee864a18d838",
+        "constraint triggers": "f4ad6b11eea1d8c8a0ed57bb073e2773ffba381d9a06f21b4890d8847e45f994",
+        "constraints": "197df71f6ed5c7755673a43aaba94a53ec6425630852f4ad457d455c2fed9449",
+        "functions": "64d7d826d07f674754989d2c637228154a98cf4d85c2582a548a94c2b23f512b",
+        "indexes": "f3a9c7aa09d8fd347ca34b8f173552cbd58b9c5668706f5af126c2221efaaf93",
+        "relations": "12ec6c9e868fd1586e0b4a2eb3c2ebc9a585d9eb181f57974e1d4b28e4c5a82b",
+        "sequences": "c6ca4fe434bcdfb778368f7fe92a8e4ff263e631f4553b41533b0354a16d1bf8",
+        "triggers": "75b134d9e481cd09c7d98ada9d8920fe3bf3be0c59d0ff9aa1ed4c5da401c18b"
+    },
     "history": {
         "history columns": "7a659e3d36d7279eaf76adc102fa1dd563e76f7bd1f3526bd60bec95a296c988",
         "history constraints": "ca2a1ec35e54db6e84e36e15655da5ba1fa670668c9cb5cfc6ba3a54dc272960",

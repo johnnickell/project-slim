@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Fight\Common\Adapter\Cache\PsrCache;
+use Fight\Common\Adapter\Cache\Psr6\Psr6Cache;
 use Fight\Common\Application\Service\Container;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\LoggerInterface;
@@ -17,7 +17,7 @@ return static function (Container $container): void {
     $container->set(CacheInterface::class, static function (Container $container): CacheInterface {
         return new Psr16Cache($container->get(CacheItemPoolInterface::class));
     });
-    $container->set(PsrCache::class, static function (Container $container): PsrCache {
-        return new PsrCache($container->get(CacheItemPoolInterface::class), $container->get(LoggerInterface::class));
+    $container->set(Psr6Cache::class, static function (Container $container): Psr6Cache {
+        return new Psr6Cache($container->get(CacheItemPoolInterface::class), $container->get(LoggerInterface::class));
     });
 };

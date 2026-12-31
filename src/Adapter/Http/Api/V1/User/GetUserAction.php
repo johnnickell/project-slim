@@ -47,14 +47,22 @@ final readonly class GetUserAction
     {
         /** @var UserView $user */
         $user = $this->queryBus->fetch(new GetUserById(UserId::fromString(CatalogInput::id($request, 'userId'))));
-        $roleId = $user->getRoleIds()[0] ?? throw new LogicException('The stored User has no Role assignment.');
+        $roleIds = $user->getRoleIds();
+        if ($roleIds === []) {
+            throw new LogicException('The stored User has no Role assignment.');
+        }
+
+        $roles = [];
         try {
-            /** @var RoleView $role */
-            $role = $this->queryBus->fetch(new GetRoleById($roleId));
+            foreach ($roleIds as $roleId) {
+                /** @var RoleView $role */
+                $role = $this->queryBus->fetch(new GetRoleById($roleId));
+                $roles[$roleId->toString()] = $role;
+            }
         } catch (ResourceNotFound $error) {
             throw new LogicException('The assigned Role is unavailable.', previous: $error);
         }
 
-        return $this->responder->respond($user, [$roleId->toString() => $role]);
+        return $this->responder->respond($user, $roles);
     }
 }

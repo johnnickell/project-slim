@@ -7,7 +7,6 @@ namespace App\Adapter\Persistence\Account;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\Service\PasswordResetRevocationService;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
-use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\User\Exception\DuplicateEmailException;
 use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
@@ -33,7 +32,7 @@ final readonly class PostgresUsers implements UserRepository
      */
     public function __construct(
         private Connection $connection,
-        private PostgresFirstAdminRole $roles,
+        private PostgresRoleRepository $roles,
         private PostgresRefreshSessions $sessions,
         private ?PostgresPasswordResetGrants $resetGrants = null
     ) {
@@ -68,7 +67,7 @@ final readonly class PostgresUsers implements UserRepository
     public function hasRoleAssignment(RoleId $roleId): bool
     {
         return $this->connection->fetchOne(
-            'SELECT 1 FROM account_user WHERE role_id = ? LIMIT 1',
+            'SELECT 1 FROM account_user WHERE ? IN (role_id, additional_role_id) LIMIT 1',
             [$roleId->toString()]
         ) !== false;
     }
@@ -79,19 +78,20 @@ final readonly class PostgresUsers implements UserRepository
     public function addWithRoleAssignments(User $user, array $expectedRoles): bool
     {
         $this->requireTransaction();
-        $role = $expectedRoles[0] ?? null;
-        $roleId = $user->getRoleIds()[0] ?? null;
-        if (
-            count($expectedRoles) !== 1 || count($user->getRoleIds()) !== 1
-            || !$role instanceof Role || !$roleId instanceof RoleId
-            || !$roleId->equals($role->getId())
-        ) {
+        $roleIds = $user->getRoleIds();
+        if ($roleIds === [] || count($roleIds) > 2 || count($expectedRoles) !== count($roleIds)) {
             return false;
         }
 
-        $current = $this->roles->getById($roleId);
-        if ($current === null || !$current->hasSameState($role)) {
-            return false;
+        $unverified = array_fill_keys(array_map(static fn (RoleId $id): string => $id->toString(), $roleIds), true);
+        foreach ($expectedRoles as $role) {
+            $id = $role->getId()->toString();
+            $current = $this->roles->getById($role->getId());
+            if (!isset($unverified[$id]) || $current === null || !$current->hasSameState($role)) {
+                return false;
+            }
+
+            unset($unverified[$id]);
         }
 
         $this->add($user);
@@ -109,9 +109,9 @@ final readonly class PostgresUsers implements UserRepository
             throw new DuplicateEmailException('The canonical email is already claimed.');
         }
 
-        $roleId = $user->getRoleIds()[0] ?? null;
+        $roleIds = $user->getRoleIds();
         if (
-            !$roleId instanceof RoleId || $this->roles->getById($roleId) === null
+            $roleIds === [] || !array_all($roleIds, fn (RoleId $id): bool => $this->roles->getById($id) !== null)
             || $user->getState() !== UserState::PENDING_ACTIVATION || $user->getPasswordHash() !== null
             || $user->getAuthenticationVersion() !== 1 || $user->getAuthenticationAuthorityRevision() !== 0
         ) {
@@ -309,7 +309,7 @@ final readonly class PostgresUsers implements UserRepository
     }
 
     /**
-     * Encodes all supported User state without discarding a reservation or additional Roles
+     * Encodes both supported Role assignments without discarding other authority
      *
      * @return array<string, int|string|null>
      */
@@ -317,7 +317,7 @@ final readonly class PostgresUsers implements UserRepository
     {
         $roles = $user->getRoleIds();
         if (
-            count($roles) !== 1 || $user->getPendingEmailChange() !== null
+            $roles === [] || count($roles) > 2 || $user->getPendingEmailChange() !== null
             || $user->getEmailChangeReservationRevision() !== 0
         ) {
             throw self::outsideScope();
@@ -335,7 +335,8 @@ final readonly class PostgresUsers implements UserRepository
             'authentication_revision'  => $user->getAuthenticationAuthorityRevision(),
             'assignment_revision'      => $user->getAuthorizationAssignmentRevision(),
             'canonical_email_revision' => $user->getCanonicalEmailRevision(),
-            'role_id'                  => $roles[0]->toString()
+            'role_id'                  => $roles[0]->toString(),
+            'additional_role_id'       => ($roles[1] ?? null)?->toString()
         ];
     }
 

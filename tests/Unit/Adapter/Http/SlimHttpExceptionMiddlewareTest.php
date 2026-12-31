@@ -43,7 +43,7 @@ final class SlimHttpExceptionMiddlewareTest extends TestCase
             (new SlimHttpExceptionMiddleware())->process($this->request(), $this->throwingHandler($failure));
             self::fail('Expected a safe routing failure');
         } catch (SafeHttpFailure $safe) {
-            self::assertSame(404, $safe->status);
+            self::assertSame(404, $safe->status());
             self::assertSame('', $safe->getMessage());
         }
     }
@@ -56,8 +56,8 @@ final class SlimHttpExceptionMiddlewareTest extends TestCase
             (new SlimHttpExceptionMiddleware())->process($this->request(), $this->throwingHandler($failure));
             self::fail('Expected a safe routing failure');
         } catch (SafeHttpFailure $safe) {
-            self::assertSame(405, $safe->status);
-            self::assertSame('GET, PATCH', $safe->metadata?->allow);
+            self::assertSame(405, $safe->status());
+            self::assertSame('GET, PATCH', $safe->metadata()?->allow());
         }
     }
 
