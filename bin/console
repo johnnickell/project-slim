@@ -3,10 +3,6 @@
 
 declare(strict_types=1);
 
-use App\Adapter\Console\BootstrapAdminCommand;
-use App\Adapter\Console\BootstrapRecoveryCommand;
-use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
-use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Service\Container;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
@@ -26,18 +22,8 @@ try {
 
     /** @var Container $container */
     $container = require $root.'/config/services.php';
-    $commandBus = $container->get(SynchronousCommandBus::class);
-    $queryBus = $container->get(QueryBus::class);
-    $systemId = $container->get('account.bootstrap.system_id');
-
-    $console = new Application('Slim account console');
-    $console->setAutoExit(false);
-    $console->setCatchExceptions(false);
-    $console->setCatchErrors(false);
-    $console->addCommand(new BootstrapAdminCommand($commandBus, $systemId));
-    foreach (['status', 'deliver', 'retry', 'resend'] as $operation) {
-        $console->addCommand(new BootstrapRecoveryCommand($operation, $commandBus, $queryBus, $systemId));
-    }
+    /** @var Application $console */
+    $console = $container->get(Application::class);
 
     try {
         exit($console->run());

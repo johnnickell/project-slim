@@ -2,10 +2,11 @@
 
 ## Current release priority
 
-The atomic bootstrap CLI in [TASK-00038](tasks/00038-TASK.md) will reuse the verified transactional audit boundary
-from [TASK-00039](tasks/00039-TASK.md). See the [TASK Board](tickets/BOARD.md) for execution order.
+The atomic bootstrap CLI in [TASK-00038](tasks/00038-TASK.md) records permanent bootstrap evidence in its own table.
+The transactional audit store from [TASK-00039](tasks/00039-TASK.md) remains separate. See the [TASK Board](tickets/BOARD.md)
+for execution order.
 
-Use Common v2.1.0 and AccessControl v0.13.0 together in the [BootstrapSuperAdmin implementation](tasks/00038-TASK.md).
+Use the exact Common v2.2.0 and AccessControl v0.13.0 releases pinned in [TASK-00038](tasks/00038-TASK.md).
 Symfony goes first. Each host tests its native command as it ships. A separate qualification TASK or a
 cross-host evidence report is no longer required. Existing database and authorization boundaries still apply.
 

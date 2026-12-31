@@ -512,18 +512,20 @@ routine reads do not add audit through this wiring.
 to the same PostgreSQL connection used by account writers. The owning operation appends inside its write
 transaction, before commit, and reports success events only after commit. An audit insert failure rolls back the
 account write and returns a generic error; independently committed admission attempts are not refunded. Do not
-add audit in HTTP responders, post-commit subscribers or a separate transaction. [First-admin bootstrap](../../planning/tasks/00038-TASK.md)
-and later write owners should reuse the same repository and append at their own write boundary.
+add audit in HTTP responders, post-commit subscribers or a separate transaction. First-admin setup writes
+[permanent bootstrap evidence](../../src/Adapter/Persistence/Account/PostgresBootstrapEvidenceRepository.php)
+inside the same transaction as the pending account and invitation. The separate audit store is not proof of
+bootstrap eligibility or closure.
 
 ## Locked PHP contracts
 
-[Composer's lock](../../composer.lock) selects Common **v1.5.1** (`c73690164a9f112dbf14d774c56a7c01519b88aa`)
-and AccessControl **v0.12.0** (`3802c3c34b94b5eb8ad74fe2140d2e35f65698c6`). Slim uses Common's configured
+[Composer's lock](../../composer.lock) selects Common **v2.2.0** (`7c13915cdd69eec4224d43891fee9eed09033e46`)
+and AccessControl **v0.13.0** (`af3d08573fd7f1e3c6347c667d1df8c0023b729f`). Slim uses Common's configured
 bus, transactional port, password/JWT adapters and safe HTTP policy; AccessControl supplies the aggregate transitions,
 activation and reset delivery workers, synchronous `UserAuthentication`, `PasswordManagement`, `SessionLifecycle`,
 `TokenIssuer` and repository
 constraints. JWT signature verification alone is not admission: Slim checks access type, lifetime and live User,
-session and Role state. The [AccessControl integration guide](https://github.com/johnnickell/fight-access-control/blob/v0.12.0/docs/user-authentication.md)
+session and Role state. The [AccessControl integration guide](https://github.com/johnnickell/fight-access-control/blob/af3d08573fd7f1e3c6347c667d1df8c0023b729f/docs/user-authentication.md)
 describes the coupled write and replay contracts. Slim records durable audit for custom Role writes; the
 first-access stores do not implement broader User administration or its audit, and do not depend on internal
 principal-resolution classes. They must not be

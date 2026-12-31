@@ -186,19 +186,23 @@ final class CatalogActionTest extends TestCase
     }
 
     /**
-     * Distinguishes an unavailable assigned Role from a missing requested User
+     * Refuses to present a User with missing Role data without claiming the User was not found
      *
      * @param class-string<GetUserAction|ListUsersAction> $action
      */
     #[DataProvider('userEndpoints')]
-    public function testUnavailableAssignedRoleIsNotAUserNotFound(string $action, string $route, string $path): void
-    {
+    public function testMissingRoleDataIsNotAUserNotFound(
+        string $action,
+        string $route,
+        string $path,
+        bool $hasAssignment
+    ): void {
         $timestamp = new DateTimeImmutable('2025-06-07T08:09:10+00:00');
         $user = new UserView(
             UserId::fromString(self::ACTOR),
             EmailAddress::fromString('directory@example.test'),
             UserState::ACTIVE,
-            [RoleId::fromString(self::ROLE)],
+            $hasAssignment ? [RoleId::fromString(self::ROLE)] : [],
             $timestamp,
             $timestamp
         );
@@ -216,18 +220,22 @@ final class CatalogActionTest extends TestCase
         $app->get($route, new $action($bus, $responder)->handle(...));
 
         $this->expectException(LogicException::class);
+        $message = $hasAssignment ? 'The assigned Role is unavailable.' : 'The stored User has no Role assignment.';
+        $this->expectExceptionMessage($message);
         $app->handle(new ServerRequestFactory()->createServerRequest('GET', $path));
     }
 
     /**
      * Supplies the list and detail paths that compose assigned labels
      *
-     * @return iterable<string, array{class-string<GetUserAction|ListUsersAction>, string, string}>
+     * @return iterable<string, array{class-string<GetUserAction|ListUsersAction>, string, string, bool}>
      */
     public static function userEndpoints(): iterable
     {
-        yield 'list' => [ListUsersAction::class, '/users', '/users'];
-        yield 'detail' => [GetUserAction::class, '/users/{userId}', '/users/'.self::ACTOR];
+        yield 'list with unavailable Role' => [ListUsersAction::class, '/users', '/users', true];
+        yield 'list with no Role assignment' => [ListUsersAction::class, '/users', '/users', false];
+        yield 'detail with unavailable Role' => [GetUserAction::class, '/users/{userId}', '/users/'.self::ACTOR, true];
+        yield 'detail without assignment' => [GetUserAction::class, '/users/{userId}', '/users/'.self::ACTOR, false];
     }
 
     /**

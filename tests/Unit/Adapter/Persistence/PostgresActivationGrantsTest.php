@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Adapter\Persistence;
 
+use App\Adapter\Persistence\Account\AccountRow;
 use App\Adapter\Persistence\Account\PostgresActivationGrants;
 use App\Adapter\Persistence\Account\StoredActivationGrant;
 use ArrayIterator;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Query\QueryBuilder;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationCredential;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
@@ -19,6 +21,7 @@ use Fight\Common\Domain\Value\Internet\EmailAddress;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use UnexpectedValueException;
 
 /**
  * Class PostgresActivationGrantsTest
@@ -278,6 +281,66 @@ final class PostgresActivationGrantsTest extends TestCase
     }
 
     /**
+     * Preserves a bootstrap marker when hydrating a stored grant
+     */
+    public function testHydratesMarkedGrant(): void
+    {
+        $row = StoredActivationGrant::row($this->issue(UserId::generate()));
+        $row['bootstrap'] = 1;
+
+        $grant = StoredActivationGrant::hydrate(new AccountRow($row));
+
+        self::assertTrue($grant->isBootstrap());
+        self::assertSame(1, StoredActivationGrant::row($grant)['bootstrap']);
+    }
+
+    /**
+     * Rejects an invalid stored marker instead of treating it as an ordinary invitation
+     */
+    public function testRejectsInvalidStoredMarker(): void
+    {
+        $row = StoredActivationGrant::row($this->issue(UserId::generate()));
+        $row['bootstrap'] = 2;
+
+        $this->expectException(UnexpectedValueException::class);
+        $this->expectExceptionMessage('Invalid stored bootstrap marker.');
+        StoredActivationGrant::hydrate(new AccountRow($row));
+    }
+
+    /**
+     * Refuses a successor when the marked predecessor cannot be locked or retired
+     */
+    #[DataProvider('unavailableBootstrapPredecessors')]
+    public function testBootstrapSuccessorRequiresLockedRetirement(int|false $locked): void
+    {
+        $user = UserId::generate();
+        $predecessor = $this->issue($user, bootstrap: true);
+        $retired = $predecessor->revoke(new DateTimeImmutable(self::NOW));
+        $next = $this->issue($user, 'b', bootstrap: true);
+        $connection = $this->createMock(Connection::class);
+        $connection->method('isTransactionActive')->willReturn(true);
+        $connection->method('fetchAssociative')->willReturn(StoredActivationGrant::row($predecessor));
+        $connection->method('fetchOne')->willReturn(false, $locked);
+        $connection->method('createQueryBuilder')->willReturn(new QueryBuilder($connection));
+        $connection->expects($locked === 1 ? self::once() : self::never())->method('executeStatement')->willReturn(0);
+        $connection->expects(self::never())->method('insert');
+
+        $repository = new PostgresActivationGrants($connection);
+        self::assertFalse($repository->replaceWithSuccessor($predecessor, $retired, $next));
+    }
+
+    /**
+     * Supplies normal database results that prevent retiring the predecessor
+     *
+     * @return iterable<string, array{int|false}>
+     */
+    public static function unavailableBootstrapPredecessors(): iterable
+    {
+        yield 'predecessor row absent' => [false];
+        yield 'locked but retirement did not affect predecessor' => [1];
+    }
+
+    /**
      * Reads a grant by grant identity without falling back to the User or delivery identity
      */
     public function testReadsExactGrantIdentity(): void
@@ -306,7 +369,7 @@ final class PostgresActivationGrantsTest extends TestCase
     /**
      * Builds an invitation containing only synthetic data
      */
-    private function issue(UserId $user, string $fixture = 'a'): ActivationGrant
+    private function issue(UserId $user, string $fixture = 'a', bool $bootstrap = false): ActivationGrant
     {
         $now = new DateTimeImmutable(self::NOW);
 
@@ -317,7 +380,8 @@ final class PostgresActivationGrantsTest extends TestCase
             $now,
             $now->modify('+1 day'),
             EmailAddress::fromString('synthetic@example.test'),
-            'synthetic encrypted material'
+            'synthetic encrypted material',
+            bootstrap: $bootstrap
         );
     }
 }

@@ -8,6 +8,7 @@ use App\Adapter\Persistence\Account\PostgresRefreshSessions;
 use App\Adapter\Persistence\Account\PostgresRoleRepository;
 use App\Adapter\Persistence\Account\PostgresUsers;
 use Doctrine\DBAL\Connection;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Domain\Repository\Pagination;
 use LogicException;
@@ -20,6 +21,7 @@ final class PostgresUsersTest extends TestCase
 {
     private const string USER = '07000000-0000-4000-8000-000000000001';
     private const string ROLE = '07000000-0000-4000-8000-000000000002';
+    private const string ADDITIONAL_ROLE = '07000000-0000-4000-8000-000000000003';
 
     /**
      * Returns typed Users while retaining the requested page and full total
@@ -30,7 +32,7 @@ final class PostgresUsersTest extends TestCase
         $connection->method('fetchAllAssociative')->willReturn([[
             'id'                       => self::USER,
             'role_id'                  => self::ROLE,
-            'additional_role_id'       => null,
+            'additional_role_id'       => self::ADDITIONAL_ROLE,
             'email'                    => 'Directory@example.test',
             'state'                    => 'disabled',
             'created_at'               => '2025-06-07T08:09:10.123456Z',
@@ -47,7 +49,10 @@ final class PostgresUsersTest extends TestCase
         self::assertSame([2, 1, 3], [$page->page(), $page->perPage(), $page->totalRecords()]);
         $user = $page->records()->toArray()[0];
         self::assertSame(self::USER, $user->getId()->toString());
-        self::assertSame(self::ROLE, $user->getRoleIds()[0]->toString());
+        self::assertSame([self::ROLE, self::ADDITIONAL_ROLE], array_map(
+            static fn (RoleId $roleId): string => $roleId->toString(),
+            $user->getRoleIds()
+        ));
         self::assertSame(UserState::DISABLED, $user->getState());
     }
 
