@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Adapter\Console;
 
-use App\Adapter\Console\BootstrapConsole;
+use App\Adapter\Console\BootstrapRecoveryCommand;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
@@ -14,8 +14,6 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\RetryInvita
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Query\FindInvitationDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Query\InvitationDeliveryStatusView;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
-use Fight\AccessControl\Domain\AccessControl\Bootstrap\Command\BootstrapSuperAdmin;
-use Fight\AccessControl\Domain\AccessControl\Bootstrap\Exception\BootstrapCommitUncertainException;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
 use Fight\AccessControl\Domain\AccessControl\User\Query\UserView;
@@ -28,102 +26,36 @@ use Fight\Common\Domain\Value\Internet\EmailAddress;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Symfony\Component\Console\Input\ArgvInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Throwable;
 
 /**
- * Class BootstrapConsoleTest
+ * Class BootstrapRecoveryCommandTest
  */
-final class BootstrapConsoleTest extends TestCase
+final class BootstrapRecoveryCommandTest extends TestCase
 {
     /**
-     * Retains the same attempt ID and reports only an outcome supported by dispatch
+     * Rejects an invalid ID before reading or writing account state
      */
-    #[DataProvider('setupResults')]
-    public function testConfirmedSetupReportsItsSafeOutcome(string $result, int $status, string $message): void
-    {
-        $actor = SystemId::generate();
-        $output = [];
-        $address = 'bootstrap-fixture@example.test';
-        $commands = $this->createMock(SynchronousCommandBus::class);
-        $commands->expects(self::once())->method('execute')->willReturnCallback(
-            static function (BootstrapSuperAdmin $command) use ($actor, &$output, $result): void {
-                self::assertTrue($command->getSystemId()->equals($actor));
-                self::assertSame(['Bootstrap User ID: '.$command->getUserId()->toString()], $output);
-                if ($result === 'uncertain') {
-                    throw new BootstrapCommitUncertainException($command->getUserId());
-                }
-
-                if ($result === 'refused') {
-                    throw new StateConflict('Internal fixture diagnostic.');
-                }
-            }
-        );
-        $console = new BootstrapConsole($commands, $this->createStub(QueryBus::class), $actor);
-
-        $exit = $console->run(
-            ['access:bootstrap:admin', '--confirm', $address],
-            static function (string $line) use (&$output): void {
-                $output[] = $line;
-            }
-        );
-
-        self::assertSame($status, $exit);
-        self::assertSame($message, $output[1]);
-        self::assertStringNotContainsString($address, implode("\n", $output));
-    }
-
-    /**
-     * Supplies controlled synchronous command outcomes
-     *
-     * @return iterable<string, array{string, int, string}>
-     */
-    public static function setupResults(): iterable
-    {
-        yield 'committed' => ['ok', 0, 'Pending Super Admin prepared. Delivery is handled separately.'];
-        yield 'refused' => [
-            'refused', 1, 'Super Admin bootstrap refused. Check installation eligibility and the managed catalog.'
-        ];
-        yield 'uncertain' => ['uncertain', 1, 'Bootstrap may have committed. Inspect this attempt before retrying.'];
-    }
-
-    /**
-     * Rejects malformed local commands before accessing account data
-     *
-     * @phpstan-param list<string> $arguments
-     */
-    #[DataProvider('invalidArguments')]
-    public function testInvalidInputDoesNotTouchAccountState(array $arguments, string $message): void
+    public function testInvalidIdDoesNotTouchAccountState(): void
     {
         $commands = $this->createMock(SynchronousCommandBus::class);
         $commands->expects(self::never())->method('execute');
         $queries = $this->createMock(QueryBus::class);
         $queries->expects(self::never())->method('fetch');
-        $console = new BootstrapConsole($commands, $queries, SystemId::generate());
-        $output = [];
+        $command = new BootstrapRecoveryCommand('status', $commands, $queries, SystemId::generate());
+        $output = new BufferedOutput();
 
-        self::assertSame(2, $console->run($arguments, static function (string $line) use (&$output): void {
-            $output[] = $line;
-        }));
-        self::assertStringStartsWith($message, $output[0]);
-    }
-
-    /**
-     * Supplies invalid input and the safe operator guidance
-     *
-     * @return iterable<string, array{list<string>, string}>
-     */
-    public static function invalidArguments(): iterable
-    {
-        yield 'missing confirmation' => [
-            ['access:bootstrap:admin', 'fixture@example.test'], 'Super Admin bootstrap requires'
-        ];
-        yield 'unknown command' => [['bootstrap-other'], 'Usage:'];
-        yield 'bad ID' => [['access:bootstrap:status', 'bad-id'], 'Use valid User and delivery IDs'];
-        yield 'bad email' => [['access:bootstrap:admin', '--confirm', 'bad-email'], 'Enter a valid mailbox address.'];
+        self::assertSame(2, $command->run(new ArgvInput(['./bin/console', 'bad-id']), $output));
+        self::assertStringStartsWith('Use valid User and delivery IDs', $output->fetch());
     }
 
     /**
      * Dispatches only the requested generation after checking the current User and invitation
+     *
+     * @phpstan-param 'status'|'deliver'|'retry'|'resend' $operation
+     * @phpstan-param class-string|null $commandType
      */
     #[DataProvider('recoveryResults')]
     public function testRecoveryUsesExactCurrentInvitation(
@@ -179,24 +111,25 @@ final class BootstrapConsoleTest extends TestCase
             });
         }
 
-        $console = new BootstrapConsole($commands, $queries, SystemId::generate());
-        $arguments = ['access:bootstrap:'.$operation, $userId->toString()];
+        $command = new BootstrapRecoveryCommand($operation, $commands, $queries, SystemId::generate());
+        $arguments = ['./bin/console', $userId->toString()];
         if ($operation !== 'status') {
             $arguments[] = ($match ? $deliveryId : ActivationDeliveryId::generate())->toString();
         }
 
-        $output = [];
-        self::assertSame($exit, $console->run($arguments, static function (string $line) use (&$output): void {
-            $output[] = $line;
-        }));
-        self::assertStringContainsString($message, implode("\n", $output));
-        self::assertStringNotContainsString('fixture@example.test', implode("\n", $output));
+        $output = new BufferedOutput();
+        self::assertSame($exit, $command->run(new ArgvInput($arguments), $output));
+        $text = $output->fetch();
+        self::assertStringContainsString($message, $text);
+        self::assertStringNotContainsString('fixture@example.test', $text);
     }
 
     /**
      * Supplies normal recovery, refusal and uncertainty outcomes
      *
-     * @return iterable<string, array{string, ?string, bool, bool, ?Throwable, int, string}>
+     * @return iterable<string, array{
+     *     'status'|'deliver'|'retry'|'resend', class-string|null, bool, bool, ?Throwable, int, string
+     * }>
      */
     public static function recoveryResults(): iterable
     {

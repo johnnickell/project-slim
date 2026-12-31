@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "522e91daf5a65a9b01ef317d9228131f",
+    "content-hash": "7f8ef005a2ae19251771686b9ca6d00b",
     "packages": [
         {
             "name": "doctrine/collections",
@@ -1397,16 +1397,16 @@
         },
         {
             "name": "johnnickell/fight-common",
-            "version": "v2.1.0",
+            "version": "v2.2.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/johnnickell/fight-common",
-                "reference": "2036a913ad246544b366dc68c697596e5ce71742"
+                "reference": "7c13915cdd69eec4224d43891fee9eed09033e46"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/johnnickell/fight-common/zipball/2036a913ad246544b366dc68c697596e5ce71742",
-                "reference": "2036a913ad246544b366dc68c697596e5ce71742",
+                "url": "https://api.github.com/repos/johnnickell/fight-common/zipball/7c13915cdd69eec4224d43891fee9eed09033e46",
+                "reference": "7c13915cdd69eec4224d43891fee9eed09033e46",
                 "shasum": ""
             },
             "require": {
@@ -1528,7 +1528,7 @@
                 "MIT"
             ],
             "description": "A shared PHP library for Hexagonal Architecture, CQRS, and reusable domain primitives",
-            "time": "2026-12-26T23:50:47+00:00"
+            "time": "2026-12-28T03:20:54+00:00"
         },
         {
             "name": "lcobucci/jwt",

@@ -81,11 +81,11 @@ anonymous and unauthorized responses, and malformed ID. The route is a read, so 
 **OpenAPI gap:** `GetRoleAction::handle()` and `CatalogResponder::respond()` do not declare operation or response
 metadata. Add metadata and qualify the export separately, preserving the route, permission, status and response fields.
 
-### Console: invite the first administrator
+### Console: bootstrap the first Super Admin
 
 **Scoped exception:** [`bin/console`](../../bin/console) admits trusted local operators without an application
 login. Operating access to the checkout and its configured account resources is the trust boundary. The
-[`BootstrapConsole`](../../src/Adapter/Console/BootstrapConsole.php) validates explicit confirmation and the
+[`BootstrapAdminCommand`](../../src/Adapter/Console/BootstrapAdminCommand.php) validates explicit confirmation and the
 mailbox, generates a typed User ID and dispatches the package command through `SynchronousCommandBus`.
 Follow [the registration](../../config/application/account-bootstrap.php) to the guarded PostgreSQL transaction.
 Delivery is a separate command and targets the original User and exact invitation generation. Check behavior

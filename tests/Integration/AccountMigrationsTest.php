@@ -102,14 +102,26 @@ final class AccountMigrationsTest extends TestCase
     public function testNativeBootstrapCommitsBeforeDeliveryAndPermanentlyClosesSetup(): void
     {
         self::assertSame(0, $this->prepare()->getExitCode());
-        $email = 'first-admin@example.test';
-        $refused = $this->console('access:bootstrap:admin', $email);
-        self::assertSame(2, $refused->getExitCode());
-        self::assertStringNotContainsString($email, $refused->getOutput());
+        $email = 'admin@example.com';
+        $invalidInputs = [
+            [[$email], 'requires --confirm'],
+            [['--confirm'], 'give one mailbox'],
+            [[$email, 'another@example.test', '--confirm'], 'give one mailbox'],
+            [['not-a-mailbox', '--confirm'], 'Enter a valid mailbox address.']
+        ];
+        foreach ($invalidInputs as [$arguments, $guidance]) {
+            $refused = $this->console('access:bootstrap:admin', ...$arguments);
+            $message = $refused->getOutput().$refused->getErrorOutput();
+            self::assertSame(2, $refused->getExitCode());
+            self::assertStringContainsString($guidance, $message);
+            self::assertStringNotContainsString($email, $message);
+            self::assertStringNotContainsString('another@example.test', $message);
+            self::assertStringNotContainsString('not-a-mailbox', $message);
+        }
         self::assertSame(0, $this->connection->fetchOne('SELECT count(*) FROM account_user'));
         self::assertSame(0, $this->connection->fetchOne('SELECT count(*) FROM account_bootstrap_evidence'));
 
-        $setup = $this->console('access:bootstrap:admin', '--confirm', $email);
+        $setup = $this->console('access:bootstrap:admin', $email, '--confirm');
         self::assertSame(0, $setup->getExitCode(), $setup->getOutput());
         self::assertStringContainsString('Pending Super Admin prepared.', $setup->getOutput());
         self::assertStringNotContainsString($email, $setup->getOutput());
@@ -117,6 +129,8 @@ final class AccountMigrationsTest extends TestCase
         self::assertIsArray($evidence);
         $user = $evidence['user_id'];
         $delivery = $evidence['activation_delivery_id'];
+        self::assertIsString($user);
+        self::assertIsString($delivery);
         self::assertStringContainsString('Bootstrap User ID: '.$user, $setup->getOutput());
         self::assertSame('00000000-0000-0000-0000-000000000000', $evidence['system_id']);
         self::assertSame(['ROLE_SUPER_ADMIN', 'ROLE_USER'], $this->connection->fetchFirstColumn(
@@ -132,7 +146,7 @@ final class AccountMigrationsTest extends TestCase
         self::assertSame([], glob($this->directory.'/*.eml'));
 
         foreach ([$email, 'another@example.test'] as $refusedEmail) {
-            $again = $this->console('access:bootstrap:admin', '--confirm', $refusedEmail);
+            $again = $this->console('access:bootstrap:admin', $refusedEmail, '--confirm');
             self::assertSame(1, $again->getExitCode());
             self::assertStringContainsString('bootstrap refused', $again->getOutput());
             self::assertStringNotContainsString($refusedEmail, $again->getOutput());
@@ -164,7 +178,7 @@ final class AccountMigrationsTest extends TestCase
         }
         $this->connection->delete('account_user', ['id' => $user]);
         $this->connection->executeStatement('DELETE FROM account_role');
-        self::assertSame(1, $this->console('access:bootstrap:admin', '--confirm', $email)->getExitCode());
+        self::assertSame(1, $this->console('access:bootstrap:admin', $email, '--confirm')->getExitCode());
         self::assertSame($evidence, $this->connection->fetchAssociative('SELECT * FROM account_bootstrap_evidence'));
         self::assertSame(0, $this->connection->fetchOne('SELECT count(*) FROM account_user'));
     }
@@ -505,11 +519,13 @@ final class AccountMigrationsTest extends TestCase
      */
     private function console(string ...$arguments): Process
     {
-        $process = new Process([PHP_BINARY, 'bin/console', ...$arguments], dirname(__DIR__, 2), [
+        $process = new Process(['./bin/console', ...$arguments], dirname(__DIR__, 2), [
             'DATABASE_URL'             => $this->url,
             'ACCOUNT_PRIVATE_DIR'      => $this->directory,
             'ACCOUNT_MAIL_CAPTURE_DIR' => $this->directory,
-            'MAILER_DSN'               => false
+            'MAILER_DSN'               => false,
+            'PROJECT_SLIM_TASK'        => false,
+            'TEST_DATABASE_URL'        => false
         ]);
         $process->run();
 

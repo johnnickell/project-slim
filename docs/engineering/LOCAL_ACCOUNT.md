@@ -1,8 +1,7 @@
 # Configure local accounts and manage passwords and sessions
 
-First-admin setup, activation, sign-in, password management and own-session management are normal Slim capabilities. The application reads process settings;
-there is no environment-name switch for the CLI or routes. Use the same values for preparation, the invitation
-CLI and HTTP. Account transport requires the exact configured HTTPS origin. Operations that use the account
+Super Admin bootstrap, activation, sign-in, password management and own-session management are normal Slim
+capabilities. Configure the same backing services for preparation, the account console and HTTP. Account transport requires the exact configured HTTPS origin. Operations that use the account
 database require a working, prepared database. A CSRF proof does not authenticate the user.
 
 | Setting | Required behavior and precedence |
@@ -21,11 +20,21 @@ URL or mail DSN to diagnose a failure. MySQL, other drivers and deployment are n
 ## First Super Admin setup
 
 The local console uses AccessControl's [atomic bootstrap operation](https://github.com/johnnickell/fight-access-control/blob/af3d08573fd7f1e3c6347c667d1df8c0023b729f/docs/super-admin-bootstrap.md).
-Run it only on a fresh PostgreSQL installation with a verified history. Existing accounts and legacy setup
-claims keep their current authority and are not eligible for another bootstrap. There is no HTTP or remote
-setup, and no conversion of unfinished legacy setup attempts.
+From the root of an already prepared installation, run:
+
+```sh
+./bin/console access:bootstrap:admin admin@example.com --confirm
+```
+
+Use the intended mailbox and give `--confirm` once. The console needs no other arguments, bootstrap switches or
+files. It uses the installation's configured account resources and System actor. Run it only on a fresh PostgreSQL
+installation with a verified history. Existing accounts and legacy setup claims keep their current authority and
+are not eligible for another bootstrap. There is no HTTP or remote setup and no conversion of unfinished legacy
+attempts. Follow the [restore hold](#adopt-an-existing-postgresql-store) if the store's history is uncertain.
 
 ## Local HTTPS and private capture
+
+This is optional preparation for a private local preview, not part of the bootstrap invocation.
 
 Use the checkout's own [isolated HTTPS preview](LOCAL_TOOLING.md#local-qa-and-shared-https). These commands
 assume the checkout's dependencies, domain and TLS trust are already prepared. They do not enroll anything.
@@ -56,7 +65,6 @@ using its [owning command](LOCAL_TOOLING.md#adopted-task-model), then use the ex
 
 ```sh
 ./bin/exec php scripts/prepare-account.php https://your-exact-preview-host
-./bin/exec php bin/console access:bootstrap:admin --confirm first-admin@example.test
 ```
 
 Replace the example with the returned lowercase HTTPS origin, without a trailing slash. If `up` does not
@@ -71,13 +79,20 @@ version control. Access-token, CSRF and admission keys use separate derivation l
 Settings and file mail are published atomically without replacement. Slim refuses to write private contents if the
 temporary file is outside the selected directory.
 
+Once prepared, run the same bootstrap command inside the local `web` service. `./bin/exec` selects the service;
+it is not part of bootstrap's input. Use a synthetic mailbox here:
+
+```sh
+./bin/exec ./bin/console access:bootstrap:admin admin@example.test --confirm
+```
+
 Save the **Bootstrap User ID** printed by the command. Then inspect the pending account and deliver its exact
 invitation. Replace `USER_ID` with the saved ID and `DELIVERY_ID` with the one printed by status:
 
 ```sh
-./bin/exec php bin/console access:bootstrap:status USER_ID
-./bin/exec php bin/console access:bootstrap:deliver USER_ID DELIVERY_ID
-./bin/exec php bin/console access:bootstrap:status USER_ID
+./bin/exec ./bin/console access:bootstrap:status USER_ID
+./bin/exec ./bin/console access:bootstrap:deliver USER_ID DELIVERY_ID
+./bin/exec ./bin/console access:bootstrap:status USER_ID
 ```
 
 Open the invitation from the one captured `.eml` in the configured sink. Do not print or
@@ -104,7 +119,7 @@ invitation state, not a historical receipt; a missing account, missing invitatio
   that invitation. Inspect and use the new delivery ID. It gets its own seven-day lifetime; the original User,
   address and Roles do not change.
 
-Run these commands with `./bin/exec php bin/console`, as above. A stale ID is refused, never silently retargeted.
+Run these commands with `./bin/console` in the prepared runtime, or prefix it with `./bin/exec` for the local service. A stale ID is refused, never silently retargeted.
 If a command's outcome is uncertain, inspect again before taking another action. If the invitation has expired,
 stop and escalate for an authorized recovery decision. Do not reopen bootstrap, edit the address or clear its record.
 
@@ -153,9 +168,11 @@ No down migration is supported. To recover from a **committed** change, use a re
 later writes, or restore the verified pre-change backup into a separate target and verify it with the matching older
 Slim checkout before switching. Reconcile any post-backup writes before switching. Keep the current store until the
 recovery is verified. Once marked invitations or bootstrap records may exist, the previous lock and application
-cannot safely enforce that state. Keep account writers stopped if a restore cannot prove permanent bootstrap
-closure was retained. Reconcile the original record and delivered effects before resuming. Never reopen bootstrap
-by restoring an earlier backup over later writes. These steps cover local preparation, not a production cutover plan.
+cannot safely enforce that state. If a restore cannot establish whether it retained permanent bootstrap closure,
+keep account writers stopped and do not run bootstrap. A backup that omits later commits can look like a fresh store;
+the console cannot infer the missing history. Reconcile the original record and delivered effects before resuming.
+Never reopen bootstrap by restoring an earlier backup over later writes. These steps cover local preparation, not a
+production cutover plan.
 
 The [shared PostgreSQL migration registry](../../src/Adapter/Persistence/Migration/PostgresMigrations.php)
 lists Slim’s migration classes. Doctrine records fully qualified class names in history. Keep those names stable
@@ -248,7 +265,7 @@ Catalog reads (arrows show request order):
 Arrows show runtime order. [Account preparation](../../scripts/prepare-account.php) uses
 [LegacySqliteImport](../../src/Adapter/Persistence/Account/LegacySqliteImport.php) for imports and
 [SqliteSnapshot](../../src/Adapter/Persistence/Account/SqliteSnapshot.php) for path checks, read-only opening and integrity checks.
-This view also describes the [bootstrap CLI](../../src/Adapter/Console/BootstrapConsole.php), [package composition](../../config/application/account-bootstrap.php),
+This view also describes the [bootstrap CLI](../../bin/console), [package composition](../../config/application/account-bootstrap.php),
 [PostgreSQL transaction](../../src/Adapter/Persistence/Account/PostgresAccountUnitOfWork.php),
 [Slim pipeline](../../config/middleware.php), [browser policy](../../src/Adapter/Http/Account/AccountApiBoundary.php),
 [refresh Action](../../src/Adapter/Http/Api/V1/Auth/RefreshAction.php),
@@ -398,15 +415,17 @@ snapshot supplies the total and the rows ordered before paging. Created ties use
 The [list](../../src/Adapter/Http/Api/V1/User/ListUsersAction.php), [detail](../../src/Adapter/Http/Api/V1/User/GetUserAction.php)
 and [response](../../src/Adapter/Http/Responder/Api/V1/UserDirectoryResponder.php) declare the API metadata.
 
-The [directory migration](../../migrations/postgresql-users-directory.sql) registers the `READ_USERS` permission
-and a trigger for future first-admin claims. It does not grant `READ_USERS` to an existing PostgreSQL account.
+The [directory migration](../../migrations/postgresql-users-directory.sql) registers `READ_USERS`. The
+[bootstrap migration](../../migrations/postgresql-bootstrap.sql) preserves that direct grant for new bootstrap
+accounts. Neither grants `READ_USERS` to existing PostgreSQL accounts.
 Direct grants are not Role membership and do not appear in the membership response.
 
 ## Custom Role definitions and permissions
 
 [The Role routes](../../config/routes/03-catalog.php) declare exact write grants separately from catalog reads.
-[The Role migration](../../migrations/postgresql-custom-roles.sql) sets up those grants for future first-admin
-claims. It does not backfill grants during PostgreSQL adoption. A Role name, cookie, or catalog grant does not
+The [Role migration](../../migrations/postgresql-custom-roles.sql) defines those grants, and the
+[bootstrap migration](../../migrations/postgresql-bootstrap.sql) preserves them for new bootstrap accounts.
+PostgreSQL adoption does not backfill grants. A Role name, cookie, or catalog grant does not
 authorize a write. The Action and Responder attributes declare the five OpenAPI operation IDs, input
 properties and safe responses. Document export and its route parity check remain with [TASK-00041](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/tasks/00041-TASK.md).
 
