@@ -55,6 +55,7 @@ foreach (['bootstrap', 'config', 'public', 'scripts', 'src', 'tests'] as $direct
 }
 sort($files);
 $runPhase('PHP syntax ('.count($files).' files)', [PHP_BINARY, '-l', ...$files]);
+$runPhase('Public form metadata', [PHP_BINARY, 'scripts/validations.php', 'check']);
 $runPhase('Fight PHPCS', [PHP_BINARY, 'vendor/bin/phpcs', '--standard=phpcs.xml', '-s']);
 $runPhase('PHPStan', [PHP_BINARY, 'vendor/bin/phpstan', 'analyse', '--configuration=phpstan.neon', '--no-progress']);
 $runPhase('Deptrac', [

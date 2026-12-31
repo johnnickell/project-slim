@@ -37,8 +37,13 @@ final readonly class ChangePasswordAction
     /**
      * Changes only the live caller's password, checking session authority under the writer fence
      */
-    #[Validation(rules: [
-        AccountBodyRules::CURRENT_PASSWORD, AccountBodyRules::NEW_PASSWORD, AccountBodyRules::CONFIRMATION
+    #[Validation(formName: 'password_change', rules: [
+        AccountBodyRules::CURRENT_PASSWORD,
+        AccountBodyRules::CURRENT_PASSWORD_WITHOUT_NULL_BYTE,
+        AccountBodyRules::NEW_PASSWORD,
+        AccountBodyRules::PASSWORD_WITHOUT_NULL_BYTE,
+        AccountBodyRules::CONFIRMATION,
+        AccountBodyRules::CONFIRMATION_WITHOUT_NULL_BYTE
     ])]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {

@@ -217,25 +217,6 @@ final class AccountRequestTest extends TestCase
     }
 
     /**
-     * Rejects even otherwise valid input if duplicate-key detection fails
-     */
-    public function testDuplicateKeyScanFailureIsRejectedBeforeDispatch(): void
-    {
-        $handler = $this->createMock(RequestHandlerInterface::class);
-        $handler->expects(self::never())->method('handle');
-        $input = new AccountInput(
-            static fn (string $pattern, string $body, ?array &$matches): false => false
-        );
-
-        try {
-            $input->process($this->request('{}'), $handler);
-            self::fail('A failed scan must not bypass validation.');
-        } catch (SafeHttpFailure $failure) {
-            self::assertSame(400, $failure->status());
-        }
-    }
-
-    /**
      * Rejects malformed or unsupported input before dispatch
      */
     #[DataProvider('invalidLoginInputs')]

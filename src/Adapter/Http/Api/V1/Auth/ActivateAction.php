@@ -29,7 +29,7 @@ final readonly class ActivateAction
     /**
      * Completes a persisted pending invitation using validated input
      */
-    #[Validation(rules: AccountBodyRules::CREDENTIAL_COMPLETION)]
+    #[Validation(formName: 'invitation_activation', rules: AccountBodyRules::CREDENTIAL_COMPLETION)]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         /** @var array{user_id: string, credential: string, password: string} $input */

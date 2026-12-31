@@ -36,11 +36,16 @@ The application phase uses the selected checkout's running `web` service. It run
 
 1. **PHP runtime** — the existing executable/runtime-security guard, followed by development-tool/PCOV prerequisites.
 2. **PHP syntax** — all root PHP files and PHP under `bootstrap/`, `config/`, `public/`, `scripts/`, `src/`, `tests/`.
-3. **Fight PHPCS** — the installed Common v1.4.0 public ruleset, explicitly referenced by `phpcs.xml`.
-4. **PHPStan** — maximum level with PHP 8.5.14 semantics and no baseline/ignored errors.
-5. **Deptrac** — class, function and file dependencies, with uncovered dependencies reported and failing.
-6. **Rector dry-run** — PHP upgrade rules through PHP 8.5, never rewriting source.
-7. **PHPUnit / coverage** — exactly one no-argument `scripts/test.php` execution; that runner consumes its own reports.
+3. **Public form metadata** — read-only check of the shipped form files against the named Action declarations.
+4. **Fight PHPCS** — the installed Common public ruleset, explicitly referenced by `phpcs.xml`.
+5. **PHPStan** — maximum level with PHP 8.5.14 semantics and no baseline/ignored errors.
+6. **Deptrac** — class, function and file dependencies, with uncovered dependencies reported and failing.
+7. **Rector dry-run** — PHP upgrade rules through PHP 8.5, never rewriting source.
+8. **PHPUnit / coverage** — exactly one no-argument `scripts/test.php` execution; that runner consumes its own reports.
+
+When a named form's public declaration changes, run `./bin/exec php scripts/validations.php export`
+with the selected runtime. Commit the complete `config/validations/` directory with the Action changes.
+The files ship outside `public/`; the gate checks for missing, stale or extra files without rewriting them.
 
 Every subprocess inherits stdout/stderr. The first failed phase stops subsequent phases and preserves its positive
 exit status (start/signal failures become nonzero). Warnings are not filtered. PHPCS warnings fail; PHPUnit warnings

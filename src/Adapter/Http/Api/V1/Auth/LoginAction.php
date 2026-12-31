@@ -27,7 +27,13 @@ final readonly class LoginAction
     /**
      * Authenticates validated credentials and creates a new server session
      */
-    #[Validation(rules: [AccountBodyRules::EMAIL, AccountBodyRules::LOGIN_PASSWORD, AccountBodyRules::REMEMBER])]
+    #[Validation(formName: 'login', rules: [
+        AccountBodyRules::EMAIL,
+        AccountBodyRules::EMAIL_WITHOUT_NULL_BYTE,
+        AccountBodyRules::LOGIN_PASSWORD,
+        AccountBodyRules::PASSWORD_WITHOUT_NULL_BYTE,
+        AccountBodyRules::REMEMBER
+    ])]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         /** @var array{email: string, password: string, remember: bool} $input */
