@@ -9,14 +9,11 @@ use App\Adapter\Persistence\Account\CapturedInvitationMail;
 use App\Adapter\Persistence\Account\PostgresAccountUnitOfWork;
 use App\Adapter\Persistence\Account\PostgresActivationGrants;
 use App\Adapter\Persistence\Account\PostgresAuditEvidenceRepository;
-use App\Adapter\Persistence\Account\PostgresFirstAdminClaim;
-use App\Adapter\Persistence\Account\PostgresFirstAdminRole;
 use App\Adapter\Persistence\Account\PostgresPasswordResetGrants;
 use App\Adapter\Persistence\Account\PostgresRefreshSessions;
+use App\Adapter\Persistence\Account\PostgresRoleRepository;
 use App\Adapter\Persistence\Account\PostgresUsers;
-use App\Adapter\Persistence\Account\RandomActivationCredential;
 use App\Adapter\Persistence\Account\SodiumInvitationCipher;
-use App\Application\Account\InviteFirstAdmin;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\DeliverUserInvitationHandler;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryProvider;
@@ -24,7 +21,6 @@ use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
 use Fight\Common\Adapter\Messaging\Command\Sync\Routing\ServiceAwareCommandRouter;
 use Fight\Common\Application\Mail\MailService;
-use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Service\Container;
 
@@ -38,13 +34,11 @@ return static function (Container $container): void {
         new PostgresActivationGrants($c->get(Connection::class)));
     $container->set(PostgresRefreshSessions::class, static fn (Container $c): PostgresRefreshSessions =>
         new PostgresRefreshSessions($c->get(Connection::class)));
-    $container->set(PostgresFirstAdminRole::class, static fn (Container $c): PostgresFirstAdminRole =>
-        new PostgresFirstAdminRole($c->get(Connection::class)));
     $container->set(PostgresPasswordResetGrants::class, static fn (Container $c): PostgresPasswordResetGrants =>
         new PostgresPasswordResetGrants($c->get(Connection::class)));
     $container->set(PostgresUsers::class, static fn (Container $c): PostgresUsers => new PostgresUsers(
         $c->get(Connection::class),
-        $c->get(PostgresFirstAdminRole::class),
+        $c->get(PostgresRoleRepository::class),
         $c->get(PostgresRefreshSessions::class),
         $c->get(PostgresPasswordResetGrants::class)
     ));
@@ -78,21 +72,7 @@ return static function (Container $container): void {
             $c->get(Clock::class),
             $c->get(EventDispatcher::class)
         ));
-    $container->set(InviteFirstAdmin::class, static function (Container $c): InviteFirstAdmin {
-        /** @var ServiceAwareCommandRouter $router */
-        $router = $c->get('messaging.command.router');
-        $router->registerHandler(DeliverUserInvitationHandler::commandRegistration(), DeliverUserInvitationHandler::class);
-
-        return new InviteFirstAdmin(
-            new PostgresFirstAdminClaim($c->get(Connection::class)),
-            $c->get(PostgresAccountUnitOfWork::class),
-            $c->get(PostgresUsers::class),
-            $c->get(PostgresFirstAdminRole::class),
-            $c->get(PostgresActivationGrants::class),
-            new RandomActivationCredential(),
-            $c->get(SodiumInvitationCipher::class),
-            $c->get(Clock::class),
-            $c->get(CommandBus::class)
-        );
-    });
+    /** @var ServiceAwareCommandRouter $router */
+    $router = $container->get('messaging.command.router');
+    $router->registerHandler(DeliverUserInvitationHandler::commandRegistration(), DeliverUserInvitationHandler::class);
 };

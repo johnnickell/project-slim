@@ -28,7 +28,7 @@ final class JsonRequestBodyMiddlewareTest extends TestCase
             $this->middleware()->process($this->request('POST', 'application/json', '{'), $handler);
             self::fail('Expected an invalid request failure');
         } catch (SafeHttpFailure $failure) {
-            self::assertSame(400, $failure->status);
+            self::assertSame(400, $failure->status());
         }
     }
 

@@ -2,7 +2,7 @@
 
 Project Slim is a starter for Fight libraries with a responsive React workspace, a theme switcher and local
 development commands. The loopback workspace needs no account. On prepared HTTPS, you can
-[configure account storage, invite the first administrator and sign in](docs/engineering/LOCAL_ACCOUNT.md).
+[prepare account storage, bootstrap the first Super Admin and sign in](docs/engineering/LOCAL_ACCOUNT.md).
 Use checkout-owned storage and private mail capture for local verification. A user with `READ_USERS` can browse
 [the read-only Users directory](docs/engineering/LOCAL_ACCOUNT.md#users-directory) and open safe user details.
 

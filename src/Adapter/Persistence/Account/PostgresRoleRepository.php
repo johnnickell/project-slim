@@ -39,9 +39,8 @@ final readonly class PostgresRoleRepository implements RoleRepository
     public function add(Role $role): void
     {
         $this->requireTransaction();
-        $role->assertCustom();
         if (!$role->getRevision()->isInitial() || $role->getPermissionIds() !== []) {
-            throw new LogicException('A new custom Role must have its initial revision and no membership.');
+            throw new LogicException('A new Role must have its initial revision and no permissions.');
         }
 
         $id = $role->getId()->toString();
@@ -53,7 +52,7 @@ final readonly class PostgresRoleRepository implements RoleRepository
             $this->connection->insert('account_role', [
                 'id'         => $id,
                 'name'       => $role->getName()->toString(),
-                'managed'    => 'false',
+                'managed'    => $role->isManaged() ? 'true' : 'false',
                 'revision'   => $role->getRevision()->toString(),
                 'created_at' => AccountRow::encodeTime($role->getCreatedAt()),
                 'updated_at' => AccountRow::encodeTime($role->getUpdatedAt())
@@ -177,7 +176,11 @@ final readonly class PostgresRoleRepository implements RoleRepository
 
         $role->assertCustom();
         $id = $role->getId()->toString();
-        if ($this->connection->fetchOne('SELECT 1 FROM account_user WHERE role_id = ? LIMIT 1', [$id]) !== false) {
+        $assigned = $this->connection->fetchOne(
+            'SELECT 1 FROM account_user WHERE ? IN (role_id, additional_role_id) LIMIT 1',
+            [$id]
+        );
+        if ($assigned !== false) {
             return false;
         }
 

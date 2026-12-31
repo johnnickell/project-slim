@@ -9,10 +9,9 @@ use App\Adapter\Persistence\Account\AccountDatabase;
 use App\Adapter\Persistence\Account\AccountSettings;
 use App\Adapter\Persistence\Account\SodiumInvitationCipher;
 use App\Adapter\Persistence\Account\PostgresActivationGrants;
-use App\Adapter\Persistence\Account\PostgresFirstAdminRole;
 use App\Adapter\Persistence\Account\PostgresRefreshSessions;
+use App\Adapter\Persistence\Account\PostgresRoleRepository;
 use App\Adapter\Persistence\Account\PostgresUsers;
-use App\Application\Account\InviteFirstAdmin;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\DriverException;
@@ -20,11 +19,11 @@ use Fight\AccessControl\Application\AccessControl\RefreshSession\SessionLifecycl
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
 use Fight\AccessControl\Application\AccessControl\User\Security\RefreshOutcome;
-use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
+use Fight\AccessControl\Domain\AccessControl\Bootstrap\Command\BootstrapSuperAdmin;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
-use Fight\Common\Application\Error\Exception\StateConflict;
-use Fight\Common\Application\Messaging\Command\CommandBus;
+use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Application\Service\Container;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use Psr\Http\Message\ResponseInterface;
@@ -111,7 +110,7 @@ final class AccountAuthenticationTest extends PostgresTestCase
         $connection = $container->get(Connection::class);
         $grants = new PostgresActivationGrants($connection);
         $sessions = new PostgresRefreshSessions($connection);
-        $roles = new PostgresFirstAdminRole($connection);
+        $roles = new PostgresRoleRepository($connection);
         $users = new PostgresUsers($connection, $roles, $sessions);
         $clock = new class(new DateTimeImmutable('2030-01-02T12:00:00Z')) implements Clock {
             public function __construct(public DateTimeImmutable $at)
@@ -126,24 +125,23 @@ final class AccountAuthenticationTest extends PostgresTestCase
         AccountSettings::prepare($this->directory, 'https://preview.example.test');
         $container->set(Clock::class, static fn (): Clock => $clock);
 
-        // This seam tests committed authority before delivery; the mail test exercises the real command worker.
-        $container->set(CommandBus::class, fn (): CommandBus => $this->createStub(CommandBus::class));
         $cipher = $container->get(SodiumInvitationCipher::class);
-        $firstAdmin = $container->get(InviteFirstAdmin::class);
         $email = EmailAddress::fromString('first-admin@example.test');
-        self::assertSame(CredentialDeliveryStatus::PENDING, $firstAdmin->invite($email));
-        try {
-            $firstAdmin->invite(EmailAddress::fromString('different@example.test'));
-            self::fail('Bootstrap cannot issue for a second address.');
-        } catch (StateConflict) {
-            self::assertSame(1, $connection->fetchOne('SELECT count(*) FROM account_user'));
-        }
+        $userId = UserId::generate();
+        $container->get(SynchronousCommandBus::class)->execute(new BootstrapSuperAdmin(
+            $container->get('account.bootstrap.system_id'),
+            $userId,
+            $email
+        ));
 
-        $pending = $users->getByEmail($email);
+        $pending = $users->getById($userId);
         self::assertNotNull($pending);
-        $roleId = $pending->getRoleIds()[0];
-        $role = $roles->getById($roleId);
-        self::assertTrue($role?->isManaged());
+        $roleIds = $pending->getRoleIds();
+        self::assertCount(2, $roleIds);
+        self::assertSame(['ROLE_SUPER_ADMIN', 'ROLE_USER'], array_map(
+            static fn ($id): ?string => $roles->getById($id)?->getName()->toString(),
+            $roleIds
+        ));
         $grant = $grants->getLatestByUserId($pending->getId());
         self::assertNotNull($grant);
         $deliveryMaterial = $grant->getDelivery()->getEncryptedMaterial();
@@ -167,7 +165,7 @@ final class AccountAuthenticationTest extends PostgresTestCase
         $activation = $authentication->activate($pending->getId(), $credential, $password);
         $current = $users->getByEmail($email);
         self::assertSame(UserState::ACTIVE, $current?->getState());
-        self::assertTrue($current?->hasRole($roleId));
+        self::assertEquals($roleIds, $current?->getRoleIds());
         self::assertTrue($grants->getById($grant->getId())?->isConsumed());
         self::assertNotNull($sessions->getById($activation->getRefreshSessionId()));
 

@@ -12,6 +12,7 @@ use App\Adapter\Persistence\Migration\Version00003;
 use App\Adapter\Persistence\Migration\Version00004;
 use App\Adapter\Persistence\Migration\Version00005;
 use App\Adapter\Persistence\Migration\Version00006;
+use App\Adapter\Persistence\Migration\Version00007;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -110,9 +111,9 @@ final class AccountMigrationStateTest extends TestCase
         yield 'fresh import' => [0, null, false, true, true];
         yield 'adopt known' => [2, null, true, false, true];
         yield 'continue tracked' => [2, [Version00001::class, Version00002::class], false, false, true];
-        yield 'already current' => [6, [
+        yield 'already current' => [7, [
             Version00001::class, Version00002::class, Version00003::class,
-            Version00004::class, Version00005::class, Version00006::class
+            Version00004::class, Version00005::class, Version00006::class, Version00007::class
         ], false, false, false];
     }
 

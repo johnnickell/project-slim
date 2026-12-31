@@ -6,7 +6,7 @@ namespace Tests\Integration;
 
 use App\Adapter\Persistence\Account\AccountDatabase;
 use Doctrine\DBAL\Connection;
-use Fight\Common\Adapter\Cache\PsrCache;
+use Fight\Common\Adapter\Cache\Psr6\Psr6Cache;
 use Fight\Common\Application\FileStorage\FileStorage;
 use Fight\Common\Application\FileTransfer\FileTransferService;
 use Fight\Common\Application\Filesystem\Filesystem;
@@ -31,12 +31,13 @@ final class PersistenceAndStorageJourneyTest extends PostgresTestCase
         self::assertSame('psr6-ready', $pool->getItem($key)->get());
 
         $loads = 0;
-        self::assertSame('fight-cache-ready', $container->get(PsrCache::class)->read('fight-'.$key, static function () use (&$loads): string {
+        $cache = $container->get(Psr6Cache::class);
+        self::assertSame('fight-cache-ready', $cache->read('fight-'.$key, static function () use (&$loads): string {
             $loads++;
 
             return 'fight-cache-ready';
         }, 60));
-        self::assertSame('fight-cache-ready', $container->get(PsrCache::class)->read('fight-'.$key, static function () use (&$loads): string {
+        self::assertSame('fight-cache-ready', $cache->read('fight-'.$key, static function () use (&$loads): string {
             $loads++;
 
             return 'unexpected';

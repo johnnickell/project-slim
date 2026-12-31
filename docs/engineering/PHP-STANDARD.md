@@ -30,8 +30,7 @@ git ls-files -z -- '*.php' | xargs -0 ./bin/exec vendor/bin/phpcs --standard=php
 ```
 
 **Formatting gap:** this wider check reports existing drift in `config/common/command.php`,
-`config/routes/01-account.php`, `scripts/invite-first-admin.php`, `scripts/test.php` and test files such as
-`tests/Unit/Adapter/Persistence/FirstAdminSetupTest.php`. Format those scopes in a follow-up before expanding the
+`config/routes/01-account.php` and `scripts/test.php`. Format those scopes in a follow-up before expanding the
 existing gate. Do not exclude maintained scaffolding or test fixtures from the rule. **Script-language exception:**
 `bin/exec` is a thin shell adapter to Compose; leave it as such rather than adding a PHP launcher for a shell tool.
 
@@ -82,29 +81,15 @@ anonymous and unauthorized responses, and malformed ID. The route is a read, so 
 **OpenAPI gap:** `GetRoleAction::handle()` and `CatalogResponder::respond()` do not declare operation or response
 metadata. Add metadata and qualify the export separately, preserving the route, permission, status and response fields.
 
-### Console: invite the first administrator
+### Console: bootstrap the first Super Admin
 
-**Scoped exception:** [`scripts/invite-first-admin.php`](../../scripts/invite-first-admin.php) is a trusted local
-operator bootstrap, not an authenticated HTTP/Console user operation. It requires CLI and one validated mailbox;
-operating access to the checkout and configured account resources is the trust boundary, not an app permission.
-It resolves [`InviteFirstAdmin`](../../src/Application/Account/InviteFirstAdmin.php) at the composition edge and
-calls `invite()` directly, not a create Command. The use case generates `RoleId` and `UserId` inside the transaction,
-commits Role assignment, grant and singleton claim together, and dispatches `DeliverUserInvitation` via the
-configured `CommandBus` **after** commit, once if the matching delivery is due, otherwise not at all. The same
-canonical address can recover the existing delivery; a different claim is refused. Follow
-[`config/application/account.php`](../../config/application/account.php) to the package handler registration.
-Inspect `testDeliveryUsesCommittedState` and `testExistingClaimIsNeverReissued` in
-[`FirstAdminSetupTest`](../../tests/Unit/Adapter/Persistence/FirstAdminSetupTest.php); do not run the real
-invitation against an active account store as a check. An ordinary future create entry is not this exception:
-check caller permission, create the typed ID at entry and carry it in one dispatched creation command.
-
-**Naming gap, no API change:** `InviteFirstAdmin` has private readonly constructor-injected dependencies and
-uses canonical `CommandBus`, `UserRepository` and `ActivationGrantRepository` contracts. Its promoted `$commands`,
-`$users` and `$grants` names hide those roles; prefer `$commandBus`, `$userRepository` and
-`$activationGrantRepository` internally. Inspect `git grep -n 'new InviteFirstAdmin'` and the constructor in the
-composition and test paths above. Current in-tree constructions are positional; external callers may still use
-`commands:`, `users:` or `grants:`. Preserve constructor parameter names if migrating internal names (assign to
-explicit private readonly properties), or treat renaming parameters as a separate compatibility change.
+**Scoped exception:** [`bin/console`](../../bin/console) admits trusted local operators without an application
+login. Operating access to the checkout and its configured account resources is the trust boundary. The
+[`BootstrapAdminCommand`](../../src/Adapter/Console/BootstrapAdminCommand.php) validates explicit confirmation and the
+mailbox, generates a typed User ID and dispatches the package command through `SynchronousCommandBus`.
+Follow [the registration](../../config/application/account-bootstrap.php) to the guarded PostgreSQL transaction.
+Delivery is a separate command and targets the original User and exact invitation generation. Check behavior
+on a disposable store, not an active installation. An ordinary create entry still checks caller permission.
 
 ## Ownership and test follow-ups
 
@@ -124,9 +109,7 @@ explicit private readonly properties), or treat renaming parameters as a separat
   [`HomeActionTest`](../../tests/Unit/Adapter/Http/Action/Web/HomeActionTest.php). The tests check public vs. account
   shell output, a missing bundle and unprepared transport. Line hits do not prove that every branch has a meaningful
   assertion. Address any missing outcome tests and per-class enforcement separately; do not count other suites as Unit.
-- **Unit layout gap:** `InviteFirstAdmin` has outcome tests under `tests/Unit/Adapter/Persistence/` rather than
-  the matching `tests/Unit/Application/Account/` path. Review the seams before moving tests; do not classify by
-  folder alone. Report expanded cases, skips and runtime from JUnit against the
+- **Suite balance:** Report expanded cases, skips and runtime from JUnit against the
   [suite balance guide](STANDARDS.md#test-quality-and-suite-balance); the ratios are guidance, not quotas.
 - **Not exercised:** Slim has no MCP entry in these paths. Inspect registered entry points when reviewing MCP
   changes; do not infer any MCP authorization or dispatch result from HTTP, CLI or dependency checks.

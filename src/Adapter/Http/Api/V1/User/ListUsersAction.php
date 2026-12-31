@@ -56,12 +56,18 @@ final readonly class ListUsersAction
         $roles = [];
         try {
             foreach ($page as $user) {
-                $roleId = $user->getRoleIds()[0] ?? throw new LogicException('The stored User has no Role assignment.');
-                $roleKey = $roleId->toString();
-                if (!isset($roles[$roleKey])) {
-                    /** @var RoleView $role */
-                    $role = $this->queryBus->fetch(new GetRoleById($roleId));
-                    $roles[$roleKey] = $role;
+                $roleIds = $user->getRoleIds();
+                if ($roleIds === []) {
+                    throw new LogicException('The stored User has no Role assignment.');
+                }
+
+                foreach ($roleIds as $roleId) {
+                    $roleKey = $roleId->toString();
+                    if (!isset($roles[$roleKey])) {
+                        /** @var RoleView $role */
+                        $role = $this->queryBus->fetch(new GetRoleById($roleId));
+                        $roles[$roleKey] = $role;
+                    }
                 }
             }
         } catch (ResourceNotFound $error) {

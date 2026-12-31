@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Integration;
 
 use App\Adapter\Mail\Account\InvitationMail;
+use App\Adapter\Persistence\Account\AccountDatabase;
+use App\Adapter\Persistence\Account\AccountSettings;
 use App\Adapter\Persistence\Account\CapturedInvitationMail;
 use App\Adapter\Persistence\Account\SodiumInvitationCipher;
 use App\Adapter\Persistence\Account\PostgresAccountUnitOfWork;
@@ -13,19 +15,26 @@ use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\DeliverUserInvitationHandler;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryInvocation;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
+use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryProvider;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationCredential;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUserInvitation;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\ResendInvitationDelivery;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\RetryInvitationDelivery;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
+use Fight\AccessControl\Domain\AccessControl\Bootstrap\Command\BootstrapSuperAdmin;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Adapter\Messaging\Command\Sync\Routing\ServiceAwareCommandRouter;
 use Fight\Common\Adapter\Messaging\Command\Sync\RoutingCommandBus;
 use Fight\Common\Adapter\Messaging\Event\Sync\ServiceAwareEventDispatcher;
+use Fight\Common\Application\Error\Exception\StateConflict;
+use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Application\Service\Container;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Class PostgresInvitationDeliveryTest
@@ -52,13 +61,92 @@ final class PostgresInvitationDeliveryTest extends PostgresTestCase
             unlink($file);
         }
 
-        rmdir($this->directory.'/mail');
+        if (is_dir($this->directory.'/mail')) {
+            rmdir($this->directory.'/mail');
+        }
         foreach (glob($this->directory.'/*') ?: [] as $file) {
             unlink($file);
         }
 
         rmdir($this->directory);
         parent::tearDown();
+    }
+
+    /**
+     * Replaces only a still-valid marked generation after a recorded permanent delivery failure
+     */
+    #[DataProvider('bootstrapLifetimes')]
+    public function testBootstrapResendUsesExactGenerationAndLiveTime(bool $expired): void
+    {
+        $database = $this->postgres();
+        $container = require dirname(__DIR__, 2).'/config/services.php';
+        $container['account.private_dir'] = $this->directory;
+        $container->set(AccountDatabase::class, static fn (): AccountDatabase => $database);
+        AccountSettings::prepare($this->directory, 'https://preview.example.test');
+        $clock = $this->createStub(Clock::class);
+        $clock->method('now')->willReturn(new DateTimeImmutable($expired ? '-8 days' : 'now'));
+        $container->set(Clock::class, static fn (): Clock => $clock);
+        $provider = $this->createStub(CredentialDeliveryProvider::class);
+        $provider->method('deliver')->willReturnOnConsecutiveCalls(
+            CredentialDeliveryOutcome::RETRYABLE_FAILURE,
+            CredentialDeliveryOutcome::PERMANENT_FAILURE
+        );
+        $container->set(CredentialDeliveryProvider::class, static fn (): CredentialDeliveryProvider => $provider);
+        $user = UserId::generate();
+        $actor = $container->get('account.bootstrap.system_id');
+        $bus = $container->get(SynchronousCommandBus::class);
+        $email = EmailAddress::fromString('first-admin@example.test');
+        $bus->execute(new BootstrapSuperAdmin($actor, $user, $email));
+
+        $grants = $container->get(PostgresActivationGrants::class);
+        $initial = $grants->getLatestByUserId($user);
+        self::assertNotNull($initial);
+        $delivery = $initial->getDelivery()->getId();
+        $bus->execute(new DeliverUserInvitation($actor, $user, $delivery));
+        $retry = $grants->getByDeliveryId($delivery);
+        self::assertSame(CredentialDeliveryStatus::RETRY_PENDING, $retry?->getDelivery()->getStatus());
+        $bus->execute(new RetryInvitationDelivery($actor, $user, $delivery));
+        $pending = $grants->getByDeliveryId($delivery);
+        self::assertSame(CredentialDeliveryStatus::PENDING, $pending?->getDelivery()->getStatus());
+        $bus->execute(new DeliverUserInvitation($actor, $user, $delivery));
+        $failed = $grants->getByDeliveryId($delivery);
+        self::assertSame(CredentialDeliveryStatus::PERMANENT_FAILURE, $failed?->getDelivery()->getStatus());
+
+        try {
+            $bus->execute(new ResendInvitationDelivery($actor, $user));
+            self::fail('Bootstrap recovery must name the original delivery generation.');
+        } catch (StateConflict) {
+            self::assertEquals($failed, $grants->getLatestByUserId($user));
+        }
+
+        try {
+            $bus->execute(new ResendInvitationDelivery($actor, $user, $delivery));
+            self::assertFalse($expired, 'The live PostgreSQL clock must refuse an expired replacement.');
+        } catch (StateConflict) {
+            self::assertTrue($expired);
+            self::assertEquals($failed, $grants->getLatestByUserId($user));
+
+            return;
+        }
+
+        $replacement = $grants->getLatestByUserId($user);
+        self::assertNotNull($replacement);
+        self::assertTrue($replacement->isBootstrap());
+        self::assertFalse($delivery->equals($replacement->getDelivery()->getId()));
+        self::assertTrue($grants->getByDeliveryId($delivery)?->isRevoked());
+        self::assertSame($email->canonical(), $replacement->getDelivery()->getEmail()->canonical());
+        self::assertEquals($clock->now()->modify('+7 days'), $replacement->getExpiresAt());
+    }
+
+    /**
+     * Supplies valid authority and authority expired at the database write boundary
+     *
+     * @return iterable<string, array{bool}>
+     */
+    public static function bootstrapLifetimes(): iterable
+    {
+        yield 'valid at both clocks' => [false];
+        yield 'expired at PostgreSQL write' => [true];
     }
 
     /**

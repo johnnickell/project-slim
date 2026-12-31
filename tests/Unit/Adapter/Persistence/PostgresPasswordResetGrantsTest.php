@@ -269,11 +269,19 @@ final class PostgresPasswordResetGrantsTest extends TestCase
         $connection->method('fetchAssociative')->willReturnCallback(static function (string $query) use ($grant, $matching): array|false {
             if (str_contains($query, 'FROM account_user')) {
                 return [
-                    'id' => self::ID, 'email' => self::EMAIL, 'canonical_email' => self::EMAIL, 'state' => 'active',
-                    'created_at' => self::AT, 'updated_at' => self::AT, 'password_hash' => password_hash('test-fixture-only', PASSWORD_BCRYPT, ['cost' => 4]),
-                    'authentication_version' => $matching ? 4 : 5, 'authentication_revision' => 3,
-                    'assignment_revision' => 1, 'canonical_email_revision' => 2,
-                    'role_id' => 'a0000000-0000-4000-8000-000000000002'
+                    'id'                       => self::ID,
+                    'email'                    => self::EMAIL,
+                    'canonical_email'          => self::EMAIL,
+                    'state'                    => 'active',
+                    'created_at'               => self::AT,
+                    'updated_at'               => self::AT,
+                    'password_hash'            => password_hash('test-fixture-only', PASSWORD_BCRYPT, ['cost' => 4]),
+                    'authentication_version'   => $matching ? 4 : 5,
+                    'authentication_revision'  => 3,
+                    'assignment_revision'      => 1,
+                    'canonical_email_revision' => 2,
+                    'role_id'                  => 'a0000000-0000-4000-8000-000000000002',
+                    'additional_role_id'       => null
                 ];
             }
 

@@ -12,18 +12,20 @@ use App\Adapter\Persistence\Account\PostgresActivationGrants;
 use App\Adapter\Persistence\Account\PostgresPasswordResetGrants;
 use App\Adapter\Persistence\Account\PostgresUsers;
 use App\Adapter\Persistence\Account\SodiumInvitationCipher;
-use App\Application\Account\InviteFirstAdmin;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryProvider;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\DeliverPasswordResetHandler;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
+use Fight\AccessControl\Domain\AccessControl\Bootstrap\Command\BootstrapSuperAdmin;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\User\Event\PasswordChanged;
 use Fight\AccessControl\Domain\AccessControl\User\Event\PasswordResetCompleted;
 use Fight\AccessControl\Domain\AccessControl\User\Event\UserActivated;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Messaging\Command\CommandHandler;
+use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Application\Service\Container;
 use Fight\Common\Domain\Utility\ClassName;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
@@ -74,7 +76,7 @@ final class PasswordManagementTest extends PostgresTestCase
         $old = bin2hex(random_bytes(24));
         $new = bin2hex(random_bytes(24));
         $changed = bin2hex(random_bytes(24));
-        $container->get(InviteFirstAdmin::class)->invite($email);
+        self::inviteFixture($container, $email);
         $user = $container->get(PostgresUsers::class)->getByEmail($email);
         self::assertNotNull($user);
         $userId = $user->getId();
@@ -231,6 +233,18 @@ final class PasswordManagementTest extends PostgresTestCase
     }
 
     /**
+     * Prepares the account used by the password journey without delivering mail
+     */
+    private static function inviteFixture(Container $container, EmailAddress $email): void
+    {
+        $container->get(SynchronousCommandBus::class)->execute(new BootstrapSuperAdmin(
+            $container->get('account.bootstrap.system_id'),
+            UserId::generate(),
+            $email
+        ));
+    }
+
+    /**
      * Acknowledges a delivery dispatch failure only after the grant has committed
      */
     #[DataProvider('resetFailureCases')]
@@ -238,7 +252,7 @@ final class PasswordManagementTest extends PostgresTestCase
     {
         [$app, $container] = $this->application();
         $email = EmailAddress::fromString('reset-failure-fixture@example.test');
-        $container->get(InviteFirstAdmin::class)->invite($email);
+        self::inviteFixture($container, $email);
         $user = $container->get(PostgresUsers::class)->getByEmail($email);
         self::assertNotNull($user);
         $userId = $user->getId();

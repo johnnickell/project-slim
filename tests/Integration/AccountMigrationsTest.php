@@ -37,7 +37,8 @@ final class AccountMigrationsTest extends TestCase
     private const string VERSION_PREFIX = 'App\\Adapter\\Persistence\\Migration\\Version0000';
 
     private const array SQL = [
-        'account', 'account-ready', 'catalog', 'custom-roles', 'role-audit', 'users-directory', 'account-audit'
+        'account', 'account-ready', 'catalog', 'custom-roles', 'role-audit', 'users-directory', 'account-audit',
+        'bootstrap'
     ];
     private Connection $admin;
     private Connection $connection;
@@ -86,13 +87,100 @@ final class AccountMigrationsTest extends TestCase
         $process = $this->prepare();
         self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
         $history = $this->history();
-        $versions = array_map(static fn (int $version): string => self::VERSION_PREFIX.$version, range(1, 6));
+        $versions = array_map(static fn (int $version): string => self::VERSION_PREFIX.$version, range(1, 7));
         self::assertSame($versions, array_column($history, 'version'));
         $opened = AccountDatabase::configured($this->url)->open();
-        self::assertSame(6, $opened->fetchOne('SELECT version FROM account_schema'));
+        self::assertSame(7, $opened->fetchOne('SELECT version FROM account_schema'));
         $opened->close();
         self::assertSame(0, $this->prepare()->getExitCode());
         self::assertSame($history, $this->history());
+    }
+
+    /**
+     * Prepares, inspects and delivers exactly one local invitation and keeps setup closed after deletion
+     */
+    public function testNativeBootstrapCommitsBeforeDeliveryAndPermanentlyClosesSetup(): void
+    {
+        self::assertSame(0, $this->prepare()->getExitCode());
+        $email = 'admin@example.com';
+        $invalidInputs = [
+            [[$email], 'requires --confirm'],
+            [['--confirm'], 'give one mailbox'],
+            [[$email, 'another@example.test', '--confirm'], 'give one mailbox'],
+            [['not-a-mailbox', '--confirm'], 'Enter a valid mailbox address.']
+        ];
+        foreach ($invalidInputs as [$arguments, $guidance]) {
+            $refused = $this->console('access:bootstrap:admin', ...$arguments);
+            $message = $refused->getOutput().$refused->getErrorOutput();
+            self::assertSame(2, $refused->getExitCode());
+            self::assertStringContainsString($guidance, $message);
+            self::assertStringNotContainsString($email, $message);
+            self::assertStringNotContainsString('another@example.test', $message);
+            self::assertStringNotContainsString('not-a-mailbox', $message);
+        }
+        self::assertSame(0, $this->connection->fetchOne('SELECT count(*) FROM account_user'));
+        self::assertSame(0, $this->connection->fetchOne('SELECT count(*) FROM account_bootstrap_evidence'));
+
+        $setup = $this->console('access:bootstrap:admin', $email, '--confirm');
+        self::assertSame(0, $setup->getExitCode(), $setup->getOutput());
+        self::assertStringContainsString('Pending Super Admin prepared.', $setup->getOutput());
+        self::assertStringNotContainsString($email, $setup->getOutput());
+        $evidence = $this->connection->fetchAssociative('SELECT * FROM account_bootstrap_evidence');
+        self::assertIsArray($evidence);
+        $user = $evidence['user_id'];
+        $delivery = $evidence['activation_delivery_id'];
+        self::assertIsString($user);
+        self::assertIsString($delivery);
+        self::assertStringContainsString('Bootstrap User ID: '.$user, $setup->getOutput());
+        self::assertSame('00000000-0000-0000-0000-000000000000', $evidence['system_id']);
+        self::assertSame(['ROLE_SUPER_ADMIN', 'ROLE_USER'], $this->connection->fetchFirstColumn(
+            'SELECT r.name FROM account_user u JOIN account_role r ON r.id IN (u.role_id, u.additional_role_id)
+             WHERE u.id = ? AND u.state = ? AND r.managed ORDER BY r.name',
+            [$user, 'pending_activation']
+        ));
+        self::assertSame(1, $this->connection->fetchOne(
+            'SELECT count(*) FROM account_activation_grant WHERE user_id = ? AND delivery_id = ? AND bootstrap = 1
+             AND expires_at::timestamptz - due_at::timestamptz = interval \'7 days\'',
+            [$user, $delivery]
+        ));
+        self::assertSame([], glob($this->directory.'/*.eml'));
+
+        foreach ([$email, 'another@example.test'] as $refusedEmail) {
+            $again = $this->console('access:bootstrap:admin', $refusedEmail, '--confirm');
+            self::assertSame(1, $again->getExitCode());
+            self::assertStringContainsString('bootstrap refused', $again->getOutput());
+            self::assertStringNotContainsString($refusedEmail, $again->getOutput());
+        }
+        $status = $this->console('access:bootstrap:status', $user);
+        self::assertSame(0, $status->getExitCode(), $status->getOutput());
+        self::assertStringContainsString('Delivery ID: '.$delivery, $status->getOutput());
+        self::assertStringContainsString('Delivery status: pending', $status->getOutput());
+        self::assertStringNotContainsString($email, $status->getOutput());
+        $stale = $this->console('access:bootstrap:deliver', $user, UserId::generate()->toString());
+        self::assertSame(1, $stale->getExitCode());
+        self::assertSame([], glob($this->directory.'/*.eml'));
+
+        $deliver = $this->console('access:bootstrap:deliver', $user, $delivery);
+        self::assertSame(0, $deliver->getExitCode(), $deliver->getOutput());
+        $status = $this->console('access:bootstrap:status', $user);
+        self::assertStringContainsString('Delivery status: delivered', $status->getOutput());
+        $capture = $this->directory.'/'.$delivery.'.eml';
+        self::assertSame([$capture], glob($this->directory.'/*.eml'));
+        self::assertSame(0600, fileperms($capture) & 0777);
+        self::assertSame(1, $this->connection->fetchOne('SELECT count(*) FROM account_activation_grant'));
+
+        $dependentTables = [
+            'account_owned_session_permission', 'account_catalog_read_grant', 'account_role_write_grant',
+            'account_activation_grant'
+        ];
+        foreach ($dependentTables as $table) {
+            $this->connection->delete($table, ['user_id' => $user]);
+        }
+        $this->connection->delete('account_user', ['id' => $user]);
+        $this->connection->executeStatement('DELETE FROM account_role');
+        self::assertSame(1, $this->console('access:bootstrap:admin', $email, '--confirm')->getExitCode());
+        self::assertSame($evidence, $this->connection->fetchAssociative('SELECT * FROM account_bootstrap_evidence'));
+        self::assertSame(0, $this->connection->fetchOne('SELECT count(*) FROM account_user'));
     }
 
     /**
@@ -133,11 +221,14 @@ final class AccountMigrationsTest extends TestCase
         $process = $tracked ? $this->prepare() : $this->prepare('--baseline');
         self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
         self::assertSame($table, $this->connection->fetchOne("SELECT 'account_user'::regclass::oid"));
+        $before[1][0]['additional_role_id'] = null;
+        $before[4][0]['bootstrap'] = 0;
         self::assertSame($before, $this->accountRows());
+        self::assertSame(0, $this->connection->fetchOne('SELECT count(*) FROM account_bootstrap_evidence'));
         self::assertSame($previous, $this->connection->fetchOne(
             'SELECT count(*) FROM doctrine_migration_versions WHERE execution_time IS NULL'
         ));
-        self::assertCount(6, $this->history());
+        self::assertCount(7, $this->history());
         if (isset($auditBefore, $auditOid)) {
             self::assertSame($auditOid, $this->connection->fetchOne("SELECT 'account_audit'::regclass::oid"));
             self::assertSame($auditBefore, $this->connection->fetchAllAssociative('SELECT * FROM account_audit'));
@@ -157,7 +248,8 @@ final class AccountMigrationsTest extends TestCase
         yield 'upgrade schema 4' => [4];
         yield 'upgrade untracked schema 5' => [5];
         yield 'upgrade tracked schema 5' => [5, true];
-        yield 'stamp current schema 6' => [6];
+        yield 'upgrade untracked schema 6' => [6];
+        yield 'upgrade tracked schema 6' => [6, true];
     }
 
     /**
@@ -420,6 +512,24 @@ final class AccountMigrationsTest extends TestCase
     private function history(): array
     {
         return $this->connection->fetchAllAssociative('SELECT * FROM doctrine_migration_versions ORDER BY version');
+    }
+
+    /**
+     * Runs the native account console against the same private store with file delivery
+     */
+    private function console(string ...$arguments): Process
+    {
+        $process = new Process(['./bin/console', ...$arguments], dirname(__DIR__, 2), [
+            'DATABASE_URL'             => $this->url,
+            'ACCOUNT_PRIVATE_DIR'      => $this->directory,
+            'ACCOUNT_MAIL_CAPTURE_DIR' => $this->directory,
+            'MAILER_DSN'               => false,
+            'PROJECT_SLIM_TASK'        => false,
+            'TEST_DATABASE_URL'        => false
+        ]);
+        $process->run();
+
+        return $process;
     }
 
     /**

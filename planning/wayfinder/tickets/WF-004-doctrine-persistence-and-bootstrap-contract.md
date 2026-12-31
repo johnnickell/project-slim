@@ -105,7 +105,7 @@ to revisit once the seeding process is defined.
 
 ### Bootstrap failure walkthrough
 
-[Today's setup](../../../src/Application/Account/InviteFirstAdmin.php) commits its claim, grant and assignment
+[The previous setup](https://github.com/johnnickell/project-slim/blob/fc22dacfd686710e7ec35adaed377beb5fb33eab/src/Application/Account/InviteFirstAdmin.php) commits its claim, grant and assignment
 together; [schema preparation](../../../src/Adapter/Persistence/Account/AccountDatabase.php) installs a trigger for
 later first-admin session grants. Neither proves the split flow. Preserve existing grants on upgrade and verify
 that the old claim path cannot implicitly change authority in the replacement flow.

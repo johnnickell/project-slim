@@ -25,6 +25,10 @@ final class StoredUser extends User
     {
         $row = new AccountRow($record);
         $hash = $row->nullableText('password_hash');
+        $roleIds = [RoleId::fromString($row->text('role_id'))];
+        if (($additional = $row->nullableText('additional_role_id')) !== null) {
+            $roleIds[] = RoleId::fromString($additional);
+        }
 
         return new self(
             UserId::fromString($row->text('id')),
@@ -35,7 +39,7 @@ final class StoredUser extends User
             $hash === null ? null : PasswordHash::fromString($hash),
             $row->number('authentication_version'),
             $row->number('authentication_revision'),
-            [RoleId::fromString($row->text('role_id'))],
+            $roleIds,
             $row->number('assignment_revision'),
             null,
             0,

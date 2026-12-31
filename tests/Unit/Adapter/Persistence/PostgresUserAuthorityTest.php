@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Adapter\Persistence;
 
-use App\Adapter\Persistence\Account\PostgresFirstAdminRole;
 use App\Adapter\Persistence\Account\PostgresRefreshSessions;
+use App\Adapter\Persistence\Account\PostgresRoleRepository;
 use App\Adapter\Persistence\Account\PostgresUsers;
 use App\Adapter\Persistence\Account\StoredUser;
 use Closure;
@@ -51,11 +51,18 @@ final class PostgresUserAuthorityTest extends TestCase
         );
         $connection = $this->createMock(Connection::class);
         $connection->method('isTransactionActive')->willReturn(true);
-        $connection->method('fetchAssociative')->willReturnCallback(
-            static fn (string $sql, array $params): array|false => $params === [self::ROLE] ? [
-                'name' => 'ROLE_SUPER_ADMIN', 'created_at' => self::NOW, 'updated_at' => self::NOW,
-                'revision' => $current ? $role->getRevision()->toString() : '1a000000-0000-4000-8000-000000000003:2'
-            ] : false
+        $connection->method('fetchAssociative')->willReturn(false);
+        $revision = $current ? $role->getRevision()->toString() : '1a000000-0000-4000-8000-000000000003:2';
+        $connection->method('fetchAllAssociative')->willReturnCallback(
+            static fn (string $sql, array $params): array => $params === [self::ROLE] ? [[
+                'id'            => self::ROLE,
+                'permission_id' => null,
+                'is_managed'    => 1,
+                'name'          => 'ROLE_SUPER_ADMIN',
+                'created_at'    => self::NOW,
+                'updated_at'    => self::NOW,
+                'revision'      => $revision
+            ]] : []
         );
         $connection->expects($current ? self::once() : self::never())->method('insert')->with(
             'account_user',
@@ -205,13 +212,18 @@ final class PostgresUserAuthorityTest extends TestCase
         $role = RoleId::fromString(self::ROLE);
         $connection = $this->createMock(Connection::class);
         $connection->method('isTransactionActive')->willReturn(true);
-        $connection->expects(self::once())->method('fetchOne')->with(self::stringContains('role_id = ?'), [self::ROLE])
-            ->willReturn(false);
-        $connection->method('fetchAssociative')->willReturnCallback(static fn (string $sql, array $params): array|false =>
-            $params === [self::ROLE] ? [
-                'name' => 'ROLE_SUPER_ADMIN', 'created_at' => self::NOW, 'updated_at' => self::NOW,
-                'revision' => '1a000000-0000-4000-8000-000000000003:1'
-            ] : false);
+        $connection->expects(self::once())->method('fetchOne')
+            ->with(self::stringContains('additional_role_id'), [self::ROLE])->willReturn(false);
+        $connection->method('fetchAllAssociative')->willReturnCallback(static fn (string $sql, array $params): array =>
+            $params === [self::ROLE] ? [[
+                'id'            => self::ROLE,
+                'permission_id' => null,
+                'is_managed'    => 1,
+                'name'          => 'ROLE_SUPER_ADMIN',
+                'created_at'    => self::NOW,
+                'updated_at'    => self::NOW,
+                'revision'      => '1a000000-0000-4000-8000-000000000003:1'
+            ]] : []);
         $users = $this->users($connection);
 
         self::assertTrue($users->validateRoleAssignmentReference($role));
@@ -233,38 +245,29 @@ final class PostgresUserAuthorityTest extends TestCase
     }
 
     /**
-     * Does not store a custom Role as the managed bootstrap Role
+     * Refuses to discard an unsupported third Role from a new User
      */
-    public function testCustomRoleCannotBecomeTheBootstrapRole(): void
-    {
-        $connection = $this->createMock(Connection::class);
-        $connection->method('isTransactionActive')->willReturn(true);
-        $connection->expects(self::never())->method('insert');
-        $this->expectException(LogicException::class);
-        $role = Role::define(RoleId::generate(), RoleName::fromString('ROLE_AUDITOR'), [], new DateTimeImmutable(self::NOW));
-
-        new PostgresFirstAdminRole($connection)->add($role);
-    }
-
-    /**
-     * Refuses to silently drop a second Role from a new User
-     */
-    public function testNewUserCannotDiscardAdditionalRole(): void
+    public function testNewUserCannotDiscardThirdRole(): void
     {
         $user = $this->pending();
-        $user->assignRole(RoleId::generate(), new DateTimeImmutable(self::NOW));
+        $at = new DateTimeImmutable(self::NOW);
+        $expected = [Role::defineManaged(
+            RoleId::fromString(self::ROLE),
+            RoleName::fromString(Role::SUPER_ADMIN_NAME),
+            [],
+            $at
+        )];
+        foreach (['ROLE_USER', 'ROLE_AUDITOR'] as $name) {
+            $role = Role::define(RoleId::generate(), RoleName::fromString($name), [], $at);
+            $user->assignRole($role->getId(), $at);
+            $expected[] = $role;
+        }
         $connection = $this->createMock(Connection::class);
         $connection->method('isTransactionActive')->willReturn(true);
-        $connection->method('fetchAssociative')->willReturnCallback(static fn (string $sql): array|false =>
-            str_contains($sql, 'account_role') ? [
-                'name' => 'ROLE_SUPER_ADMIN', 'created_at' => self::NOW, 'updated_at' => self::NOW,
-                'revision' => '1a000000-0000-4000-8000-000000000003:1'
-            ] : false);
+        $connection->expects(self::never())->method('fetchAllAssociative');
         $connection->expects(self::never())->method('insert');
-        $this->expectExceptionMessage('This User repository is scoped to first access.');
-        $this->expectException(LogicException::class);
 
-        $this->users($connection)->add($user);
+        self::assertFalse($this->users($connection)->addWithRoleAssignments($user, $expected));
     }
 
     /**
@@ -370,7 +373,11 @@ final class PostgresUserAuthorityTest extends TestCase
      */
     private function users(Connection $connection): PostgresUsers
     {
-        return new PostgresUsers($connection, new PostgresFirstAdminRole($connection), new PostgresRefreshSessions($connection));
+        return new PostgresUsers(
+            $connection,
+            new PostgresRoleRepository($connection),
+            new PostgresRefreshSessions($connection)
+        );
     }
 
     /**
@@ -393,10 +400,18 @@ final class PostgresUserAuthorityTest extends TestCase
     private function pendingRow(): array
     {
         return [
-            'id' => self::USER, 'email' => self::EMAIL, 'role_id' => self::ROLE,
-            'state' => 'pending_activation', 'password_hash' => null,
-            'created_at' => self::NOW, 'updated_at' => self::NOW, 'authentication_version' => 1,
-            'authentication_revision' => 0, 'assignment_revision' => 1, 'canonical_email_revision' => 0
+            'id'                       => self::USER,
+            'email'                    => self::EMAIL,
+            'role_id'                  => self::ROLE,
+            'additional_role_id'       => null,
+            'state'                    => 'pending_activation',
+            'password_hash'            => null,
+            'created_at'               => self::NOW,
+            'updated_at'               => self::NOW,
+            'authentication_version'   => 1,
+            'authentication_revision'  => 0,
+            'assignment_revision'      => 1,
+            'canonical_email_revision' => 0
         ];
     }
 }

@@ -95,9 +95,17 @@ final class LegacySqliteImportTest extends PostgresTestCase
             ] as $table => $order) {
                 $columns = $table === 'account_role' ? 'id, name, revision, created_at, updated_at' : '*';
                 $sql = 'SELECT '.$columns.' FROM '.$table.' ORDER BY '.$order;
-                self::assertTrue($source->query($sql)->fetchAll(PDO::FETCH_ASSOC) === $target->fetchAllAssociative($sql), $table);
+                $expected = $source->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+                $defaults = match ($table) {
+                    'account_user' => ['additional_role_id' => null],
+                    'account_activation_grant' => ['bootstrap' => 0],
+                    default => []
+                };
+                $expected = array_map(static fn (array $row): array => $row + $defaults, $expected);
+                self::assertTrue($expected === $target->fetchAllAssociative($sql), $table);
             }
             self::assertSame(1, $target->fetchOne('SELECT COUNT(*) FROM account_role WHERE managed'));
+            self::assertSame(0, $target->fetchOne('SELECT COUNT(*) FROM account_bootstrap_evidence'));
             $attempts = 'SELECT * FROM attempt ORDER BY bucket, at';
             self::assertTrue(new PDO('sqlite:'.$admission)->query($attempts)->fetchAll(PDO::FETCH_ASSOC)
                 === $target->fetchAllAssociative($attempts), 'Admission attempts must match the snapshot exactly.');

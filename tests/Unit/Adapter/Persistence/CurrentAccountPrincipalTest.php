@@ -17,8 +17,8 @@ use App\Adapter\Http\Responder\Api\V1\Auth\AuthResponder;
 use App\Adapter\Http\Responder\Api\V1\Me\OwnedSessionsResponder;
 use App\Adapter\Persistence\Account\CurrentAccountPrincipal;
 use App\Adapter\Persistence\Account\PostgresAccountUnitOfWork;
-use App\Adapter\Persistence\Account\PostgresFirstAdminRole;
 use App\Adapter\Persistence\Account\PostgresRefreshSessions;
+use App\Adapter\Persistence\Account\PostgresRoleRepository;
 use App\Adapter\Persistence\Account\PostgresUsers;
 use App\Application\Account\AccountPrincipal;
 use Closure;
@@ -488,7 +488,14 @@ final class CurrentAccountPrincipalTest extends TestCase
             static fn (string $query, array $parameters): array|false => $snapshot[$parameters[0]] ?? false
         );
         $sessions = new PostgresRefreshSessions($connection);
-        $roles = new PostgresFirstAdminRole($connection);
+        $connection->method('fetchAllAssociative')->willReturnCallback(
+            static function (string $query, array $parameters) use ($snapshot): array {
+                $row = $snapshot[$parameters[0]] ?? null;
+
+                return $row === null ? [] : [$row];
+            }
+        );
+        $roles = new PostgresRoleRepository($connection);
 
         return new CurrentAccountPrincipal($decoder, $clock, $connection, new PostgresUsers($connection, $roles, $sessions), $sessions, $roles);
     }
@@ -502,10 +509,18 @@ final class CurrentAccountPrincipalTest extends TestCase
     {
         return [
             self::USER    => [
-                'id' => self::USER, 'email' => 'synthetic@example.test', 'role_id' => self::ROLE,
-                'state' => 'active', 'password_hash' => password_hash('synthetic fixture', PASSWORD_BCRYPT, ['cost' => 4]),
-                'created_at' => self::CREATED, 'updated_at' => self::CREATED, 'authentication_version' => 1,
-                'authentication_revision' => 1, 'assignment_revision' => 0, 'canonical_email_revision' => 0
+                'id'                       => self::USER,
+                'email'                    => 'synthetic@example.test',
+                'role_id'                  => self::ROLE,
+                'additional_role_id'       => null,
+                'state'                    => 'active',
+                'password_hash'            => password_hash('synthetic fixture', PASSWORD_BCRYPT, ['cost' => 4]),
+                'created_at'               => self::CREATED,
+                'updated_at'               => self::CREATED,
+                'authentication_version'   => 1,
+                'authentication_revision'  => 1,
+                'assignment_revision'      => 0,
+                'canonical_email_revision' => 0
             ],
             self::SESSION => [
                 'id' => self::SESSION, 'user_id' => self::USER, 'digest' => str_repeat('c', 64), 'history' => '[]',
@@ -514,8 +529,13 @@ final class CurrentAccountPrincipalTest extends TestCase
                 'authentication_version' => 1, 'remembered' => 0, 'revision' => 0, 'revoked' => 0
             ],
             self::ROLE    => [
-                'name' => 'ROLE_SUPER_ADMIN', 'revision' => '1a000000-0000-4000-8000-000000000004:1',
-                'created_at' => self::CREATED, 'updated_at' => self::CREATED
+                'id'            => self::ROLE,
+                'permission_id' => null,
+                'is_managed'    => 1,
+                'name'          => 'ROLE_SUPER_ADMIN',
+                'revision'      => '1a000000-0000-4000-8000-000000000004:1',
+                'created_at'    => self::CREATED,
+                'updated_at'    => self::CREATED
             ]
         ];
     }

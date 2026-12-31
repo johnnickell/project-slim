@@ -24,7 +24,7 @@ Dependency history is distinct from unfinished blockers; requirement blockers ar
 | — | [TICKET-00017 — Manage Roles and inspect Permissions](00017-TICKET.md) | [EPIC-00004](../epics/00004-EPIC.md) | done | [TICKET-00016](00016-TICKET.md) | — | live |
 | — | [TICKET-00018 — Invite and administer users](00018-TICKET.md) | [EPIC-00004](../epics/00004-EPIC.md) | done | [TICKET-00016](00016-TICKET.md), [TICKET-00017](00017-TICKET.md) | — | live |
 | — | [TICKET-00019 — Run the isolated local starter](00019-TICKET.md) | [EPIC-00005](../epics/00005-EPIC.md) | wontfix | — | — | live |
-| — | [TICKET-00020 — Safely prepare PostgreSQL and invite the first administrator](00020-TICKET.md) | [EPIC-00005](../epics/00005-EPIC.md) | ready-for-agent | — | — | live |
+| — | [TICKET-00020 — Safely prepare PostgreSQL and invite the first administrator](00020-TICKET.md) | [EPIC-00005](../epics/00005-EPIC.md) | done | — | — | live |
 | — | [TICKET-00021 — Audit sensitive account changes and limit reset requests](00021-TICKET.md) | [EPIC-00005](../epics/00005-EPIC.md) | done | — | — | live |
 | — | [TICKET-00022 — Generate and serve the private API contract](00022-TICKET.md) | [EPIC-00005](../epics/00005-EPIC.md) | wontfix | — | — | live |
 | — | [TICKET-00023 — Recover pending credential delivery](00023-TICKET.md) | [EPIC-00005](../epics/00005-EPIC.md) | wontfix | — | — | live |
