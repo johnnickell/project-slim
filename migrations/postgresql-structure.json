@@ -49,6 +49,16 @@
         "sequences": "c6ca4fe434bcdfb778368f7fe92a8e4ff263e631f4553b41533b0354a16d1bf8",
         "triggers": "9adbd5a29177d79cdb312ea6ac5dcb611e676e24a6b567f8a3a391c0fc2f9425"
     },
+    "6": {
+        "columns": "117a95a43004b2eecec1308abb8b82f45b5c700f26b806a43d367c45910c5760",
+        "constraint triggers": "fed10354d2056b5c834cf0bef5c1d6030cc06704d1fe49b36e33238e3c914690",
+        "constraints": "a78db11134f9e2214c0b65842a75ea1d9a85ebedd1041ec7253a41a58611e981",
+        "functions": "64d7d826d07f674754989d2c637228154a98cf4d85c2582a548a94c2b23f512b",
+        "indexes": "60b976ce41d231c4ea804e76284377aaab167d9173a4c0ff96113846eb1234ff",
+        "relations": "d1d58fd0bfb573320cb48d47a792377ca8183bb28412032e8a328ed7ca423fb2",
+        "sequences": "c6ca4fe434bcdfb778368f7fe92a8e4ff263e631f4553b41533b0354a16d1bf8",
+        "triggers": "9adbd5a29177d79cdb312ea6ac5dcb611e676e24a6b567f8a3a391c0fc2f9425"
+    },
     "history": {
         "history columns": "7a659e3d36d7279eaf76adc102fa1dd563e76f7bd1f3526bd60bec95a296c988",
         "history constraints": "ca2a1ec35e54db6e84e36e15655da5ba1fa670668c9cb5cfc6ba3a54dc272960",

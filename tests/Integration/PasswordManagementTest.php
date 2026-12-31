@@ -8,19 +8,24 @@ use App\Adapter\Http\Account\AccountCookies;
 use App\Adapter\Mail\Account\PasswordResetMail;
 use App\Adapter\Persistence\Account\AccountDatabase;
 use App\Adapter\Persistence\Account\AccountSettings;
-use App\Adapter\Persistence\Account\SodiumInvitationCipher;
 use App\Adapter\Persistence\Account\PostgresActivationGrants;
 use App\Adapter\Persistence\Account\PostgresPasswordResetGrants;
 use App\Adapter\Persistence\Account\PostgresUsers;
+use App\Adapter\Persistence\Account\SodiumInvitationCipher;
 use App\Application\Account\InviteFirstAdmin;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryProvider;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\DeliverPasswordResetHandler;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
+use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetDeliveryId;
+use Fight\AccessControl\Domain\AccessControl\User\Event\PasswordChanged;
+use Fight\AccessControl\Domain\AccessControl\User\Event\PasswordResetCompleted;
+use Fight\AccessControl\Domain\AccessControl\User\Event\UserActivated;
 use Fight\Common\Application\Messaging\Command\CommandHandler;
 use Fight\Common\Application\Service\Container;
+use Fight\Common\Domain\Utility\ClassName;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\ServerRequestInterface;
@@ -76,12 +81,35 @@ final class PasswordManagementTest extends PostgresTestCase
         $grant = $container->get(PostgresActivationGrants::class)->getLatestByUserId($userId);
         $material = $grant?->getDelivery()->getEncryptedMaterial();
         self::assertNotNull($material);
-        $authentication = $container->get(UserAuthentication::class);
-        $first = $authentication->activate($userId, $container->get(SodiumInvitationCipher::class)->decrypt($material), $old);
-        $second = $authentication->login($email->canonical(), $old);
-        $bearer = 'Bearer '.$second->getAccessToken()->toString();
         /** @var Connection $connection */
         $connection = $container->get(Connection::class);
+        $events = [];
+        foreach ([UserActivated::class, PasswordResetCompleted::class, PasswordChanged::class] as $event) {
+            $container->get('messaging.event.dispatcher')->addHandler(
+                ClassName::underscore($event),
+                static function () use (&$events, $connection, $event): void {
+                    $events[] = [$event, $connection->isTransactionActive()];
+                }
+            );
+        }
+        $activation = $this->mutation($app, 'activate', [
+            'user_id'               => $userId->toString(),
+            'credential'            => $container->get(SodiumInvitationCipher::class)->decrypt($material),
+            'password'              => $old,
+            'password_confirmation' => $old
+        ]);
+        $this->assertAuditFailureRollsBack($app, $activation, $connection);
+        self::assertSame([], $events);
+        $activated = $app->handle($activation);
+        self::assertSame(200, $activated->getStatusCode());
+        $refreshCookie = array_find(
+            $activated->getHeader('Set-Cookie'),
+            static fn (string $cookie): bool => str_starts_with($cookie, AccountCookies::REFRESH.'=')
+        );
+        self::assertTrue(is_string($refreshCookie), 'Activation must return a refresh cookie.');
+        $authentication = $container->get(UserAuthentication::class);
+        $second = $authentication->login($email->canonical(), $old);
+        $bearer = 'Bearer '.$second->getAccessToken()->toString();
         $link = '';
         $container->set(PasswordResetMail::class, static function (Container $c) use ($connection, &$link): PasswordResetMail {
             return new PasswordResetMail(
@@ -116,11 +144,15 @@ final class PasswordManagementTest extends PostgresTestCase
         $complete = $this->mutation($app, 'password-reset/complete', $fields);
         self::assertSame(403, $app->handle($complete->withoutHeader('Origin'))->getStatusCode());
         self::assertSame(0, $connection->fetchOne('SELECT count(*) FROM account_refresh_session WHERE revoked = 1'));
+        $this->assertAuditFailureRollsBack($app, $complete, $connection);
+        self::assertSame([[UserActivated::class, false]], $events);
         self::assertSame(200, $app->handle($complete)->getStatusCode());
         self::assertSame(2, $connection->fetchOne('SELECT count(*) FROM account_refresh_session WHERE revoked = 1'));
         $refresh = $this->mutation($app, 'refresh', []);
-        $refresh = $refresh->withHeader('Cookie', $refresh->getHeaderLine('Cookie').'; '
-            .AccountCookies::REFRESH.'='.$first->getRefreshCredential()->toString());
+        $refresh = $refresh->withHeader(
+            'Cookie',
+            $refresh->getHeaderLine('Cookie').'; '.explode(';', $refreshCookie, 2)[0]
+        );
         self::assertSame(401, $app->handle($refresh)->getStatusCode());
         $complete->getBody()->rewind();
         self::assertSame(401, $app->handle($complete)->getStatusCode());
@@ -137,10 +169,65 @@ final class PasswordManagementTest extends PostgresTestCase
         $request->getBody()->rewind();
         $pending = $app->handle($request);
         self::assertSame(200, $pending->getStatusCode());
+        $this->assertAuditFailureRollsBack($app, $change, $connection);
+        self::assertSame([[UserActivated::class, false], [PasswordResetCompleted::class, false]], $events);
         self::assertSame(200, $app->handle($change)->getStatusCode());
         self::assertSame(3, $connection->fetchOne('SELECT count(*) FROM account_refresh_session WHERE revoked = 1'));
         self::assertTrue($container->get(PostgresPasswordResetGrants::class)->getLatestByUserId($userId)?->isRevoked());
         self::assertNotNull($authentication->login($email->canonical(), $changed)->getRefreshSessionId());
+        self::assertSame([
+            [UserActivated::class, false], [PasswordResetCompleted::class, false], [PasswordChanged::class, false]
+        ], $events);
+
+        $rows = $connection->fetchAllKeyValue("SELECT evidence->>'action', evidence FROM account_audit");
+        self::assertSame(3, $connection->fetchOne('SELECT count(*) FROM account_audit'));
+        $actorKinds = [
+            'user.activated'                => 'anonymous',
+            'user.password_reset_completed' => 'anonymous',
+            'user.password_changed'         => 'user'
+        ];
+        foreach ($actorKinds as $action => $actorKind) {
+            self::assertArrayHasKey($action, $rows);
+            $fact = json_decode($rows[$action], true, flags: JSON_THROW_ON_ERROR);
+            self::assertEquals($fact, AuditEvidence::fromArray($fact)->toArray());
+            self::assertEquals(['kind' => 'user', 'id' => $userId->toString()], $fact['subject']);
+            self::assertSame($actorKind, $fact['actor']['kind']);
+            if ($actorKind === 'anonymous') {
+                self::assertNotSame($userId->toString(), $fact['actor']['id']);
+            } else {
+                self::assertSame($userId->toString(), $fact['actor']['id']);
+            }
+        }
+    }
+
+    /**
+     * Rejects only new audit inserts and compares all affected row families without printing private values
+     */
+    private function assertAuditFailureRollsBack(
+        App $app,
+        ServerRequestInterface $request,
+        Connection $connection
+    ): void {
+        $state = static fn (): array => array_map(
+            static fn (string $table): array => $connection->fetchAllAssociative('SELECT * FROM '.$table.' ORDER BY 1'),
+            [
+                'account_user', 'account_refresh_session', 'account_activation_grant',
+                'account_password_reset', 'account_audit'
+            ]
+        );
+        $before = $state();
+        $admission = $connection->fetchOne('SELECT count(*) FROM attempt');
+        $connection->executeStatement(
+            'ALTER TABLE account_audit ADD CONSTRAINT audit_fixture_failure CHECK (false) NOT VALID'
+        );
+        $failure = $app->handle($request);
+        self::assertSame(500, $failure->getStatusCode());
+        self::assertSame('Internal server error.', json_decode((string) $failure->getBody(), true)['message']);
+        self::assertSame([], $failure->getHeader('Set-Cookie'));
+        self::assertTrue($before === $state(), 'Audit failure must not change persisted account or audit rows.');
+        self::assertSame($admission + 1, $connection->fetchOne('SELECT count(*) FROM attempt'));
+        $connection->executeStatement('ALTER TABLE account_audit DROP CONSTRAINT audit_fixture_failure');
+        $request->getBody()->rewind();
     }
 
     /**

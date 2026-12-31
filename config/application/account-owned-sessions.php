@@ -12,6 +12,7 @@ use Fight\AccessControl\Application\AccessControl\RefreshSession\CommandHandler\
 use Fight\AccessControl\Application\AccessControl\RefreshSession\QueryHandler\ListActiveSessionsHandler;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\SessionAdministrationAuthorization;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
+use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Exception\SessionAdministrationAuthorizationException;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
@@ -46,7 +47,8 @@ return static function (Container $container): void {
             $container->get(Clock::class),
             $selfOnly,
             $container->get(PostgresAccountUnitOfWork::class),
-            $container->get(EventDispatcher::class)
+            $container->get(EventDispatcher::class),
+            $container->get(AuditEvidenceRepository::class)
         ));
     $container->set(OwnedSessionsResponder::class, static fn (Container $container): OwnedSessionsResponder =>
         new OwnedSessionsResponder(

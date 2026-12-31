@@ -117,10 +117,10 @@ private settings and HTTPS origin. Then, from the selected checkout, run:
 ./bin/exec php scripts/prepare-account.php https://your-original-origin --baseline
 ```
 
-Use `--baseline` only for a shipped PostgreSQL account schema (versions 1–5) **without** Doctrine history. Slim
+Use `--baseline` only for a shipped PostgreSQL account schema (versions 1–6) **without** Doctrine history. Slim
 compares the live tables, columns, constraints, indexes, sequences, functions and triggers with the shipped version.
 It refuses unexpected drift, even if the version marker matches. It stamps the verified prefix in
-`doctrine_migration_versions` and runs only pending migrations, if any. A version 5 store receives history only.
+`doctrine_migration_versions` and runs only pending migrations, if any. A version 6 store receives history only.
 Adopted rows have no execution time; the command did not run their DDL. Existing User, Role, grant and session rows
 and effective permissions are preserved. In particular, adoption does not fill in missing first-admin grants.
 
@@ -440,11 +440,8 @@ Browser -> Slim: Origin, matched Role write
         <- Slim safe JSend response (a lost response does not prove rollback)
 ```
 
-[Composition](../../config/application/account-custom-roles.php) binds the package audit port and writer unit of
-work to the same connection. [PostgresAuditEvidenceRepository::add](../../src/Adapter/Persistence/Account/PostgresAuditEvidenceRepository.php)
-appends complete package evidence, including the actor, target, action, trusted time, correlation and revision
-facts, without a separate commit. [Schema 4](../../migrations/postgresql-role-audit.sql) keeps this evidence
-private in PostgreSQL even after the Role is removed; it does not backfill earlier changes. No API exposes it.
+Role changes use the same [required audit store](#required-account-audit) as account changes. Evidence stays
+private in PostgreSQL even after the Role is removed.
 
 Responses use the same no-store JSend, safe error messages, and correlation headers as catalog reads. Missing or
 stale authentication yields `401` with `WWW-Authenticate: Bearer`; missing grants, wrong Origin or disallowed
@@ -454,6 +451,28 @@ assigned Roles, ineligible Permission grants, reserved or duplicate names and st
 Unexpected failures use a safe `500` without database or audit details. Refresh the current Role or catalog
 and obtain fresh intent after a conflict or unconfirmed write; never replay a stale edit. A transport or event
 failure can occur after commit, so an error is not proof of rollback. No permission-definition write is exposed.
+
+## Required account audit
+
+[Schema 6](../../migrations/postgresql-account-audit.sql) renames the existing audit table to `account_audit`.
+It preserves all prior Role evidence without rewriting account grants or sessions. No API exposes the rows, and
+migration does not backfill earlier operations. Run the explicit account preparation command before startup;
+for a store with Doctrine history, omit `--baseline`.
+
+Activation, password change, reset completion and explicit own-session revocation append typed AccessControl
+facts. Activation and reset completion use a server-generated anonymous actor ID: the validated grant identifies
+the affected user, not an authenticated caller. Password change and own-session revocation take the actor from
+live authenticated authority; revocation records the target session ID and internal command message ID. The
+synchronous activation and password services do not supply message IDs. Login, refresh, logout, reset request and
+routine reads do not add audit through this wiring.
+
+[Account composition](../../config/application/account.php) binds one
+[`PostgresAuditEvidenceRepository`](../../src/Adapter/Persistence/Account/PostgresAuditEvidenceRepository.php)
+to the same PostgreSQL connection used by account writers. The owning operation appends inside its write
+transaction, before commit, and reports success events only after commit. An audit insert failure rolls back the
+account write and returns a generic error; independently committed admission attempts are not refunded. Do not
+add audit in HTTP responders, post-commit subscribers or a separate transaction. [First-admin bootstrap](../../planning/tasks/00038-TASK.md)
+and later write owners should reuse the same repository and append at their own write boundary.
 
 ## Locked PHP contracts
 

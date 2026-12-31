@@ -8,6 +8,7 @@ use App\Adapter\Http\Account\AccountBodyRules;
 use App\Adapter\Http\Account\AccountInput;
 use App\Adapter\Http\Responder\Api\V1\Auth\AuthResponder;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
+use Fight\AccessControl\Domain\AccessControl\Audit\AnonymousId;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Attribute\Validation;
 use Psr\Http\Message\ResponseInterface;
@@ -37,7 +38,8 @@ final readonly class ActivateAction
         return $this->authResponder->session($this->authentication->activate(
             UserId::fromString($input['user_id']),
             $input['credential'],
-            $input['password']
+            $input['password'],
+            actorId: AnonymousId::generate()
         ), true);
     }
 }

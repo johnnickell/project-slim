@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 use App\Adapter\Persistence\Account\AccountDatabase;
 use App\Adapter\Persistence\Account\AccountSettings;
-use App\Adapter\Persistence\Account\RandomRefreshCredential;
 use App\Adapter\Persistence\Account\PostgresAccountUnitOfWork;
 use App\Adapter\Persistence\Account\PostgresActivationGrants;
 use App\Adapter\Persistence\Account\PostgresLoginThrottle;
 use App\Adapter\Persistence\Account\PostgresRefreshSessions;
 use App\Adapter\Persistence\Account\PostgresUsers;
+use App\Adapter\Persistence\Account\RandomRefreshCredential;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\RefreshCredentialGenerator;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\SessionRevocationService;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\SessionLifecycle;
@@ -17,6 +17,7 @@ use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\TokenIssuer;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
 use Fight\AccessControl\Application\AccessControl\User\Security\AuthenticationTokenPolicy;
+use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
 use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\Common\Adapter\Auth\Security\JwtDecoder;
 use Fight\Common\Adapter\Auth\Security\JwtEncoder;
@@ -50,19 +51,30 @@ return static function (Container $container): void {
         new JwtEncoder($c->get('account.jwt_key')),
         $c->get(AuthenticationTokenPolicy::class)
     ));
-    $container->set(UserAuthentication::class, static fn (Container $c): UserAuthentication => new UserAuthentication(
-        $c->get(PostgresUsers::class),
-        $c->get(PostgresActivationGrants::class),
-        $c->get(PostgresAccountUnitOfWork::class),
-        $c->get(Clock::class),
-        $c->get(PostgresLoginThrottle::class),
-        $c->get(RefreshCredentialGenerator::class),
-        $c->get(PasswordHasher::class),
-        $c->get(PasswordValidator::class),
-        $c->get(TokenIssuer::class),
-        PasswordHash::fromString($c->get(PasswordHasher::class)->hash(bin2hex(random_bytes(32)))),
-        $c->get(EventDispatcher::class)
-    ));
+    $authentication = static function (
+        Container $container,
+        ?AuditEvidenceRepository $auditEvidenceRepository
+    ): UserAuthentication {
+        return new UserAuthentication(
+            $container->get(PostgresUsers::class),
+            $container->get(PostgresActivationGrants::class),
+            $container->get(PostgresAccountUnitOfWork::class),
+            $container->get(Clock::class),
+            $container->get(PostgresLoginThrottle::class),
+            $container->get(RefreshCredentialGenerator::class),
+            $container->get(PasswordHasher::class),
+            $container->get(PasswordValidator::class),
+            $container->get(TokenIssuer::class),
+            PasswordHash::fromString($container->get(PasswordHasher::class)->hash(bin2hex(random_bytes(32)))),
+            $container->get(EventDispatcher::class),
+            $auditEvidenceRepository
+        );
+    };
+    // The package audits login too when a repository is supplied; Slim requires audit only for activation here.
+    $container->set('account.activation', static fn (Container $container): UserAuthentication =>
+        $authentication($container, $container->get(AuditEvidenceRepository::class)));
+    $container->set(UserAuthentication::class, static fn (Container $container): UserAuthentication =>
+        $authentication($container, null));
     $container->set(SessionLifecycle::class, static fn (Container $c): SessionLifecycle => new SessionLifecycle(
         $c->get(PostgresUsers::class),
         $c->get(PostgresRefreshSessions::class),

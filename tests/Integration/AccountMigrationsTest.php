@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Tests\Integration;
 
 use App\Adapter\Persistence\Account\AccountDatabase;
+use App\Adapter\Persistence\Account\AccountMigrations;
 use App\Adapter\Persistence\Account\AccountRow;
 use App\Adapter\Persistence\Account\AccountSettings;
+use App\Adapter\Persistence\Migration\PostgresMigrations;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
@@ -35,7 +37,7 @@ final class AccountMigrationsTest extends TestCase
     private const string VERSION_PREFIX = 'App\\Adapter\\Persistence\\Migration\\Version0000';
 
     private const array SQL = [
-        'account', 'account-ready', 'catalog', 'custom-roles', 'role-audit', 'users-directory'
+        'account', 'account-ready', 'catalog', 'custom-roles', 'role-audit', 'users-directory', 'account-audit'
     ];
     private Connection $admin;
     private Connection $connection;
@@ -84,10 +86,10 @@ final class AccountMigrationsTest extends TestCase
         $process = $this->prepare();
         self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
         $history = $this->history();
-        $versions = array_map(static fn (int $version): string => self::VERSION_PREFIX.$version, range(1, 5));
+        $versions = array_map(static fn (int $version): string => self::VERSION_PREFIX.$version, range(1, 6));
         self::assertSame($versions, array_column($history, 'version'));
         $opened = AccountDatabase::configured($this->url)->open();
-        self::assertSame(5, $opened->fetchOne('SELECT version FROM account_schema'));
+        self::assertSame(6, $opened->fetchOne('SELECT version FROM account_schema'));
         $opened->close();
         self::assertSame(0, $this->prepare()->getExitCode());
         self::assertSame($history, $this->history());
@@ -97,7 +99,7 @@ final class AccountMigrationsTest extends TestCase
      * Adopts shipped schemas, keeps prior table identities, and never fills missing grants
      */
     #[DataProvider('priorVersions')]
-    public function testAdoptionPreservesPersistedAuthority(int $previous): void
+    public function testAdoptionPreservesPersistedAuthority(int $previous, bool $tracked = false): void
     {
         $this->legacy($previous);
         $user = UserId::generate()->toString();
@@ -107,30 +109,55 @@ final class AccountMigrationsTest extends TestCase
         $this->seed($user, $role, $session, $now);
         $before = $this->accountRows();
         $table = $this->connection->fetchOne("SELECT 'account_user'::regclass::oid");
-        self::assertSame(1, $this->prepare()->getExitCode());
-        $this->assertNoHistory();
+        if ($previous >= 4) {
+            $auditTable = $previous === 6 ? 'account_audit' : 'account_role_audit';
+            $auditId = UserId::generate()->toString();
+            $this->connection->insert($auditTable, [
+                'id' => $auditId, 'evidence' => json_encode(['id' => $auditId], JSON_THROW_ON_ERROR)
+            ]);
+            $auditBefore = $this->connection->fetchAllAssociative('SELECT * FROM '.$auditTable);
+            $auditOid = $this->connection->fetchOne('SELECT ?::regclass::oid', [$auditTable]);
+        }
+        if ($tracked) {
+            $storage = PostgresMigrations::forConnection($this->connection)->getMetadataStorage();
+            $storage->ensureInitialized();
+            for ($version = 1; $version <= $previous; ++$version) {
+                $this->connection->insert('doctrine_migration_versions', ['version' => self::VERSION_PREFIX.$version]);
+            }
+            self::assertFalse(AccountMigrations::isCurrent($this->connection));
+        } else {
+            self::assertSame(1, $this->prepare()->getExitCode());
+            $this->assertNoHistory();
+        }
 
-        $process = $this->prepare('--baseline');
+        $process = $tracked ? $this->prepare() : $this->prepare('--baseline');
         self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
         self::assertSame($table, $this->connection->fetchOne("SELECT 'account_user'::regclass::oid"));
         self::assertSame($before, $this->accountRows());
         self::assertSame($previous, $this->connection->fetchOne(
             'SELECT count(*) FROM doctrine_migration_versions WHERE execution_time IS NULL'
         ));
-        self::assertCount(5, $this->history());
+        self::assertCount(6, $this->history());
+        if (isset($auditBefore, $auditOid)) {
+            self::assertSame($auditOid, $this->connection->fetchOne("SELECT 'account_audit'::regclass::oid"));
+            self::assertSame($auditBefore, $this->connection->fetchAllAssociative('SELECT * FROM account_audit'));
+            self::assertNull($this->connection->fetchOne("SELECT to_regclass('account_role_audit')"));
+        }
         $this->assertAuthority($user, $session, $now);
     }
 
     /**
      * Lists released schemas with catalog and Role grants
      *
-     * @return iterable<array{int}>
+     * @return iterable<array{0: int, 1?: bool}>
      */
     public static function priorVersions(): iterable
     {
         yield 'upgrade schema 3' => [3];
         yield 'upgrade schema 4' => [4];
-        yield 'stamp current schema 5' => [5];
+        yield 'upgrade untracked schema 5' => [5];
+        yield 'upgrade tracked schema 5' => [5, true];
+        yield 'stamp current schema 6' => [6];
     }
 
     /**
@@ -248,7 +275,7 @@ final class AccountMigrationsTest extends TestCase
      */
     public function testStartupDoesNotAdoptStorage(): void
     {
-        $this->legacy(5);
+        $this->legacy(6);
         try {
             AccountDatabase::configured($this->url)->open()->close();
             self::fail('Startup must not accept unrecorded history.');
@@ -256,7 +283,7 @@ final class AccountMigrationsTest extends TestCase
             self::assertStringContainsString('not prepared', $failure->getMessage());
         }
 
-        self::assertSame(5, $this->connection->fetchOne('SELECT version FROM account_schema'));
+        self::assertSame(6, $this->connection->fetchOne('SELECT version FROM account_schema'));
         $this->assertNoHistory();
     }
 

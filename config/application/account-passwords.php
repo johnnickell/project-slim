@@ -24,6 +24,7 @@ use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\Service\Pas
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\SessionRevocationService;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Application\AccessControl\User\PasswordManagement;
+use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\Common\Adapter\Messaging\Command\Sync\Routing\ServiceAwareCommandRouter;
@@ -112,7 +113,8 @@ return static function (Container $container): void {
             $container->get(PasswordHasher::class),
             $container->get(PasswordValidator::class),
             PasswordHash::fromString($container->get(PasswordHasher::class)->hash(bin2hex(random_bytes(32)))),
-            $container->get(EventDispatcher::class)
+            $container->get(EventDispatcher::class),
+            $container->get(AuditEvidenceRepository::class)
         );
     $container->set(CompletePasswordResetAction::class, static fn (Container $container): CompletePasswordResetAction =>
         new CompletePasswordResetAction(

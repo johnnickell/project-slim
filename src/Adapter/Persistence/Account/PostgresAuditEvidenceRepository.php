@@ -28,16 +28,16 @@ final readonly class PostgresAuditEvidenceRepository implements AuditEvidenceRep
     public function add(AuditEvidence $evidence): void
     {
         if (!$this->connection->isTransactionActive()) {
-            throw new LogicException('Role audit requires an enclosing transaction.');
+            throw new LogicException('Account audit requires an enclosing transaction.');
         }
 
         $payload = $evidence->toArray();
-        $inserted = $this->connection->insert('account_role_audit', [
+        $inserted = $this->connection->insert('account_audit', [
             'id'       => $payload['id'],
             'evidence' => json_encode($payload, JSON_THROW_ON_ERROR)
         ]);
         if ($inserted !== 1) {
-            throw new RuntimeException('Role audit insert did not add a record.');
+            throw new RuntimeException('Account audit insert did not add a record.');
         }
     }
 }
