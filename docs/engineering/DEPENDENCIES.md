@@ -2,7 +2,8 @@
 
 ## First local account profile
 
-The [account guide](LOCAL_ACCOUNT.md#locked-php-contracts) records Common v1.5.1 and AccessControl v0.12.0.
+See the [locked PHP contracts in the account guide](LOCAL_ACCOUNT.md#locked-php-contracts) for the current Common
+and AccessControl versions and exact source references.
 The browser uses React Foundation 0.4.0. The earlier qualification is history, not evidence for these locks or
 for production use.
 
