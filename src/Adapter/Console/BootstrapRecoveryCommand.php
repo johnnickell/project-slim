@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Adapter\Console;
 
+use Closure;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUserInvitation;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\ResendInvitationDelivery;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\RetryInvitationDelivery;
@@ -21,6 +23,7 @@ use Fight\Common\Application\Messaging\Query\QueryBus;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Throwable;
 
@@ -34,19 +37,33 @@ final class BootstrapRecoveryCommand extends Command
     /**
      * Constructs BootstrapRecoveryCommand
      *
-     * @param 'status'|'deliver'|'retry'|'resend' $operation
+     * @phpstan-param 'invitation'|'deliver' $entry
+     * @phpstan-param Closure(): ActivationGrantRepository $openActivationGrants
      */
     public function __construct(
-        private readonly string $operation,
+        private readonly string $entry,
         private readonly SynchronousCommandBus $commandBus,
         private readonly QueryBus $queryBus,
+        private readonly Closure $openActivationGrants,
         private readonly SystemId $systemId
     ) {
-        parent::__construct('access:bootstrap:'.$operation);
-        $this->addArgument('user-id', InputArgument::REQUIRED, 'Original Bootstrap User ID');
-        if ($operation !== 'status') {
-            $this->addArgument('delivery-id', InputArgument::REQUIRED, 'Exact invitation delivery ID');
+        parent::__construct('access:bootstrap:'.$entry);
+        $this->addOption('confirm', null, InputOption::VALUE_NONE, 'Confirm an invitation write');
+        if ($entry === 'deliver') {
+            $this->setDescription('Attempt delivery of the exact current bootstrap invitation')
+                ->addArgument('delivery-id', InputArgument::REQUIRED, 'Exact current invitation delivery ID')
+                ->addUsage('DELIVERY_ID --confirm');
+
+            return;
         }
+
+        $this->setDescription('Inspect or recover the original User’s current bootstrap invitation')
+            ->addArgument('user-id', InputArgument::REQUIRED, 'Original Bootstrap User ID')
+            ->addArgument('operation', InputArgument::OPTIONAL, 'retry or resend (omit to inspect)')
+            ->addArgument('delivery-id', InputArgument::OPTIONAL, 'Exact current invitation delivery ID')
+            ->addUsage('USER_ID')
+            ->addUsage('USER_ID retry DELIVERY_ID --confirm')
+            ->addUsage('USER_ID resend DELIVERY_ID --confirm');
     }
 
     /**
@@ -55,20 +72,37 @@ final class BootstrapRecoveryCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $write = $output->writeln(...);
-        $user = $input->getArgument('user-id');
-        $delivery = $this->operation === 'status' ? null : $input->getArgument('delivery-id');
-        try {
-            $userId = UserId::fromString(is_string($user) ? $user : '');
-            $deliveryId = $delivery === null ? null : ActivationDeliveryId::fromString(
-                is_string($delivery) ? $delivery : ''
-            );
-        } catch (Throwable) {
-            $write('Use valid User and delivery IDs from bootstrap inspection.');
+        $operation = $this->entry === 'deliver' ? 'deliver' : $input->getArgument('operation');
+        $delivery = $input->getArgument('delivery-id');
+        $confirm = $input->getOption('confirm') === true;
+        $validOperation = $this->entry === 'deliver' || in_array($operation, [null, 'retry', 'resend'], true);
+        $validArguments = $operation === null ? $delivery === null && !$confirm : is_string($delivery) && $confirm;
+        if (!$validOperation || !$validArguments) {
+            $write('See command help for inspection syntax. Invitation writes require a delivery ID and --confirm.');
 
-            return 2;
+            return self::INVALID;
         }
 
         try {
+            $user = $this->entry === 'invitation' ? $input->getArgument('user-id') : null;
+            $userId = $this->entry === 'invitation' ? UserId::fromString(is_string($user) ? $user : '') : null;
+            $deliveryId = is_string($delivery) ? ActivationDeliveryId::fromString($delivery) : null;
+        } catch (Throwable) {
+            $write('Use valid User and delivery IDs from bootstrap inspection.');
+
+            return self::INVALID;
+        }
+
+        try {
+            if ($userId === null && $deliveryId !== null) {
+                $userId = ($this->openActivationGrants)()->getByDeliveryId($deliveryId)?->getUserId();
+            }
+            if ($userId === null) {
+                $write('No current bootstrap invitation was confirmed. Absence does not prove rollback.');
+
+                return self::FAILURE;
+            }
+
             $user = $this->queryBus->fetch(new GetUserById($userId));
             $invitation = $this->queryBus->fetch(new FindInvitationDeliveryStatus($userId));
             if (
@@ -78,7 +112,7 @@ final class BootstrapRecoveryCommand extends Command
             ) {
                 $write('No current bootstrap invitation was confirmed. Absence does not prove rollback.');
 
-                return 1;
+                return self::FAILURE;
             }
 
             if ($deliveryId === null) {
@@ -87,8 +121,9 @@ final class BootstrapRecoveryCommand extends Command
                 $write('Delivery ID: '.$invitation->getActivationDeliveryId()->toString());
                 $write('Delivery status: '.$invitation->getStatus()->value);
                 $write('Expires: '.$invitation->getExpiresAt()->format(DATE_ATOM));
+                $write('This is current state, not a historical bootstrap receipt.');
 
-                return 0;
+                return self::SUCCESS;
             }
 
             if (
@@ -97,10 +132,10 @@ final class BootstrapRecoveryCommand extends Command
             ) {
                 $write('Recovery refused. Inspect the pending User and exact invitation generation.');
 
-                return 1;
+                return self::FAILURE;
             }
 
-            $this->commandBus->execute(match ($this->operation) {
+            $this->commandBus->execute(match ($operation) {
                 'deliver' => new DeliverUserInvitation($this->systemId, $userId, $deliveryId),
                 'retry' => new RetryInvitationDelivery($this->systemId, $userId, $deliveryId),
                 'resend' => new ResendInvitationDelivery($this->systemId, $userId, $deliveryId)
@@ -108,15 +143,16 @@ final class BootstrapRecoveryCommand extends Command
         } catch (StateConflict) {
             $write('Recovery refused for this invitation. Inspect its current state before retrying.');
 
-            return 1;
+            return self::FAILURE;
         } catch (Throwable) {
-            $write('Could not confirm the operation. Inspect this User and invitation before retrying.');
+            $write('Could not confirm the operation. Inspect the original User and invitation before retrying.');
+            $write('Absence or a failed read does not prove rollback.');
 
-            return 1;
+            return self::FAILURE;
         }
 
         $write('Recovery command finished. Inspect the current invitation status; this is not proof of delivery.');
 
-        return 0;
+        return self::SUCCESS;
     }
 }

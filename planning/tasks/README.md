@@ -21,7 +21,7 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | 1 | [TASK-00064 — Let Slim finish beside a missing unrelated Docker bind](archive/00064-TASK.md) | Standalone bug | wontfix | — | — | archived |
 | 1 | [TASK-00066 — Adopt shared PHP tools and verified Docker retirement in Slim](archive/00066-TASK.md) | Standalone chore | done | — | — | archived |
 | 1 | [TASK-00067 — Require PHP 8.5.14 for the Slim starter](archive/00067-TASK.md) | Standalone chore | done | — | — | archived |
-| 1 | [TASK-00073 — Restrict Slim bootstrap to the first User and align recovery](00073-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
+| 1 | [TASK-00073 — Restrict Slim bootstrap to the first User and align recovery](00073-TASK.md) | Standalone chore | done | — | — | live |
 | 2 | [TASK-00002 — Generate Planning Views Safely](archive/00002-TASK.md) | [TICKET-00007](../tickets/archive/00007-TICKET.md) | done | [TASK-00001](archive/00001-TASK.md) | — | archived |
 | 2 | [TASK-00049 — Align Slim's HTTP Action and Responder layout](archive/00049-TASK.md) | Standalone chore | done | [TASK-00032](archive/00032-TASK.md), [TASK-00050](archive/00050-TASK.md) | — | archived |
 | 2 | [TASK-00050 — Use the shared CommandBus for Role writes](archive/00050-TASK.md) | Standalone chore | done | [TASK-00023](archive/00023-TASK.md) | — | archived |

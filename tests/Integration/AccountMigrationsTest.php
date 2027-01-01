@@ -16,6 +16,7 @@ use Doctrine\DBAL\Tools\DsnParser;
 use Doctrine\Migrations\Configuration\Connection\ExistingConnection;
 use Doctrine\Migrations\Configuration\Migration\ConfigurationArray;
 use Doctrine\Migrations\DependencyFactory;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
@@ -97,6 +98,67 @@ final class AccountMigrationsTest extends TestCase
     }
 
     /**
+     * Closes setup without changing a lone ordinary User or creating bootstrap records
+     */
+    public function testNativeBootstrapRefusesAnExistingOrdinaryUser(): void
+    {
+        self::assertSame(0, $this->prepare()->getExitCode());
+        $role = RoleId::generate()->toString();
+        $now = AccountRow::encodeTime(new DateTimeImmutable());
+        $this->connection->executeStatement(
+            'INSERT INTO account_role (id, name, revision, created_at, updated_at, managed)
+             VALUES (?, ?, ?, ?, ?, FALSE)',
+            [$role, 'ROLE_ORDINARY', RoleRevision::initial()->toString(), $now, $now]
+        );
+        $this->connection->executeStatement(
+            'INSERT INTO account_user (id, email, canonical_email, state, created_at, updated_at, password_hash,
+                 authentication_version, authentication_revision, assignment_revision, canonical_email_revision,
+                 role_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, 0, 0, ?)',
+            [
+                UserId::generate()->toString(), 'ordinary@example.test', 'ordinary@example.test', 'active',
+                $now, $now, password_hash('synthetic fixture', PASSWORD_DEFAULT), $role
+            ]
+        );
+        $before = $this->accountRows();
+
+        $refused = $this->console('access:bootstrap:admin', 'admin@example.test', '--confirm');
+
+        self::assertSame(1, $refused->getExitCode(), $refused->getOutput().$refused->getErrorOutput());
+        self::assertStringContainsString('Bootstrap setup is closed.', $refused->getOutput());
+        self::assertSame($before, $this->accountRows());
+        self::assertSame(0, $this->connection->fetchOne('SELECT count(*) FROM account_bootstrap_evidence'));
+    }
+
+    /**
+     * Lists commands and shows their syntax without database configuration
+     */
+    public function testNativeBootstrapHelpShowsOperatorSyntaxWithoutDatabase(): void
+    {
+        $console = static fn (string ...$arguments): Process => new Process(
+            ['./bin/console', ...$arguments],
+            dirname(__DIR__, 2),
+            ['DATABASE_URL' => false]
+        );
+        $list = $console('list');
+        self::assertSame(0, $list->run(), $list->getErrorOutput());
+        $usages = [
+            'admin'      => ['EMAIL --confirm'],
+            'invitation' => ['USER_ID', 'USER_ID retry DELIVERY_ID --confirm', 'USER_ID resend DELIVERY_ID --confirm'],
+            'deliver'    => ['DELIVERY_ID --confirm']
+        ];
+        foreach ($usages as $entry => $examples) {
+            $command = 'access:bootstrap:'.$entry;
+            self::assertStringContainsString($command, $list->getOutput());
+            $help = $console('help', $command);
+            self::assertSame(0, $help->run(), $help->getErrorOutput());
+            foreach ($examples as $example) {
+                self::assertStringContainsString($command.' '.$example."\n", $help->getOutput());
+            }
+        }
+    }
+
+    /**
      * Prepares, inspects and delivers exactly one local invitation and keeps setup closed after deletion
      */
     public function testNativeBootstrapCommitsBeforeDeliveryAndPermanentlyClosesSetup(): void
@@ -148,21 +210,27 @@ final class AccountMigrationsTest extends TestCase
         foreach ([$email, 'another@example.test'] as $refusedEmail) {
             $again = $this->console('access:bootstrap:admin', $refusedEmail, '--confirm');
             self::assertSame(1, $again->getExitCode());
-            self::assertStringContainsString('bootstrap refused', $again->getOutput());
+            self::assertStringContainsString('Bootstrap setup is closed.', $again->getOutput());
             self::assertStringNotContainsString($refusedEmail, $again->getOutput());
         }
-        $status = $this->console('access:bootstrap:status', $user);
+        $status = $this->console('access:bootstrap:invitation', $user);
         self::assertSame(0, $status->getExitCode(), $status->getOutput());
         self::assertStringContainsString('Delivery ID: '.$delivery, $status->getOutput());
         self::assertStringContainsString('Delivery status: pending', $status->getOutput());
+        self::assertStringContainsString('not a historical bootstrap receipt', $status->getOutput());
         self::assertStringNotContainsString($email, $status->getOutput());
-        $stale = $this->console('access:bootstrap:deliver', $user, UserId::generate()->toString());
+        $staleId = ActivationDeliveryId::generate()->toString();
+        $stale = $this->console('access:bootstrap:deliver', $staleId, '--confirm');
         self::assertSame(1, $stale->getExitCode());
+        $stale = $this->console('access:bootstrap:invitation', $user, 'retry', $staleId, '--confirm');
+        self::assertSame(1, $stale->getExitCode());
+        self::assertStringContainsString('exact invitation generation', $stale->getOutput());
+        self::assertSame(2, $this->console('access:bootstrap:deliver', $delivery)->getExitCode());
         self::assertSame([], glob($this->directory.'/*.eml'));
 
-        $deliver = $this->console('access:bootstrap:deliver', $user, $delivery);
+        $deliver = $this->console('access:bootstrap:deliver', $delivery, '--confirm');
         self::assertSame(0, $deliver->getExitCode(), $deliver->getOutput());
-        $status = $this->console('access:bootstrap:status', $user);
+        $status = $this->console('access:bootstrap:invitation', $user);
         self::assertStringContainsString('Delivery status: delivered', $status->getOutput());
         $capture = $this->directory.'/'.$delivery.'.eml';
         self::assertSame([$capture], glob($this->directory.'/*.eml'));

@@ -30,7 +30,8 @@ final class BootstrapAdminCommand extends Command
     public function __construct(private readonly SynchronousCommandBus $commandBus, private readonly SystemId $systemId)
     {
         parent::__construct('access:bootstrap:admin');
-        $this->setDescription('Prepare the pending first Super Admin')
+        $this->setDescription('Prepare the installation’s first User as a pending Super Admin')
+            ->addUsage('EMAIL --confirm')
             ->addArgument('email', InputArgument::REQUIRED, 'Mailbox for the first Super Admin')
             ->addOption('confirm', null, InputOption::VALUE_NONE, 'Confirm initial account setup');
     }
@@ -62,7 +63,7 @@ final class BootstrapAdminCommand extends Command
         try {
             $this->commandBus->execute(new BootstrapSuperAdmin($this->systemId, $userId, $email));
         } catch (StateConflict) {
-            $output->writeln('Super Admin bootstrap refused. Check installation eligibility and the managed catalog.');
+            $output->writeln('Bootstrap setup is closed. Check installation eligibility and the managed catalog.');
 
             return self::FAILURE;
         } catch (Throwable) {

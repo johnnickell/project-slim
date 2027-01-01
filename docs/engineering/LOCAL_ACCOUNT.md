@@ -19,7 +19,7 @@ URL or mail DSN to diagnose a failure. MySQL, other drivers and deployment are n
 
 ## First Super Admin setup
 
-The local console uses AccessControl's [atomic bootstrap operation](https://github.com/johnnickell/fight-access-control/blob/af3d08573fd7f1e3c6347c667d1df8c0023b729f/docs/super-admin-bootstrap.md).
+The local console uses AccessControl's [atomic bootstrap operation](https://github.com/johnnickell/fight-access-control/blob/eef8126801a07964c0da89761d4846fb0c68031e/docs/super-admin-bootstrap.md).
 From the root of an already prepared installation, run:
 
 ```sh
@@ -28,9 +28,10 @@ From the root of an already prepared installation, run:
 
 Use the intended mailbox and give `--confirm` once. The console needs no other arguments, bootstrap switches or
 files. It uses the installation's configured account resources and System actor. Run it only on a fresh PostgreSQL
-installation with a verified history. Existing accounts and legacy setup claims keep their current authority and
-are not eligible for another bootstrap. There is no HTTP or remote setup and no conversion of unfinished legacy
-attempts. Follow the [restore hold](#adopt-an-existing-postgresql-store) if the store's history is uncertain.
+installation with a verified history. Any existing User closes setup, regardless of Role or status, and is never promoted.
+A permanent setup record or unfinished setup attempt keeps setup closed even when no Users remain. There is no HTTP
+or remote setup and no conversion of unfinished legacy attempts. Follow the [restore hold](#adopt-an-existing-postgresql-store)
+if the store's history is uncertain.
 
 ## Local HTTPS and private capture
 
@@ -87,12 +88,12 @@ it is not part of bootstrap's input. Use a synthetic mailbox here:
 ```
 
 Save the **Bootstrap User ID** printed by the command. Then inspect the pending account and deliver its exact
-invitation. Replace `USER_ID` with the saved ID and `DELIVERY_ID` with the one printed by status:
+invitation. Replace `USER_ID` with the saved ID and `DELIVERY_ID` with the one printed by inspection:
 
 ```sh
-./bin/exec ./bin/console access:bootstrap:status USER_ID
-./bin/exec ./bin/console access:bootstrap:deliver USER_ID DELIVERY_ID
-./bin/exec ./bin/console access:bootstrap:status USER_ID
+./bin/exec ./bin/console access:bootstrap:invitation USER_ID
+./bin/exec ./bin/console access:bootstrap:deliver DELIVERY_ID --confirm
+./bin/exec ./bin/console access:bootstrap:invitation USER_ID
 ```
 
 Open the invitation from the one captured `.eml` in the configured sink. Do not print or
@@ -109,14 +110,15 @@ after commit. SMTP acceptance does not prove inbox delivery; an uncertain SMTP r
 
 Use the original User ID and inspect the current invitation before acting. Never run setup again to recover delivery,
 even for the same address. A different address cannot claim the installation or replace the original invitation.
-If setup may have committed, retain the printed ID and inspect it before retrying. Status reads current User and
+If setup may have committed, retain the printed ID and inspect it before retrying. Inspection reads current User and
 invitation state, not a historical receipt; a missing account, missing invitation or read failure does not prove rollback.
 
-- For a pending delivery that is due, use `access:bootstrap:deliver USER_ID DELIVERY_ID`.
-- For a recorded retryable failure, fix the cause, then use `access:bootstrap:retry USER_ID DELIVERY_ID` to make
-  that unexpired invitation due. Inspect it and run `deliver` for the same ID.
-- For a recorded permanent failure before expiry, use `access:bootstrap:resend USER_ID DELIVERY_ID` to replace
-  that invitation. Inspect and use the new delivery ID. It gets its own seven-day lifetime; the original User,
+- For a pending delivery that is due, use `access:bootstrap:deliver DELIVERY_ID --confirm`.
+- For a recorded retryable failure, fix the cause, then use
+  `access:bootstrap:invitation USER_ID retry DELIVERY_ID --confirm` to make that unexpired invitation due. Inspect it
+  and run `deliver` for the same ID.
+- For a recorded permanent failure before expiry, use `access:bootstrap:invitation USER_ID resend DELIVERY_ID --confirm`
+  to replace that invitation. Inspect and use the new delivery ID. It gets its own seven-day lifetime; the original User,
   address and Roles do not change.
 
 Run these commands with `./bin/console` in the prepared runtime, or prefix it with `./bin/exec` for the local service. A stale ID is refused, never silently retargeted.
