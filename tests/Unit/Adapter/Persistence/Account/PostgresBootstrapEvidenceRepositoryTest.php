@@ -12,7 +12,6 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryI
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\Bootstrap\BootstrapEligibility;
 use Fight\AccessControl\Domain\AccessControl\Bootstrap\BootstrapEvidence;
-use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -39,7 +38,7 @@ final class PostgresBootstrapEvidenceRepositoryTest extends TestCase
             str_contains($query, 'account_schema') ? [$prepared ? 7 : 6] : PostgresMigrations::VERSIONS);
         $connection->method('fetchOne')->willReturnCallback(static fn (string $query): int|false =>
             $occupiedIn !== '' && str_contains($query, $occupiedIn) ? 1 : false);
-        $repository = new PostgresBootstrapEvidenceRepository($connection, RoleId::generate());
+        $repository = new PostgresBootstrapEvidenceRepository($connection);
 
         self::assertSame($expected, $repository->getEligibilityUnderGuard());
     }
@@ -56,7 +55,7 @@ final class PostgresBootstrapEvidenceRepositoryTest extends TestCase
         yield 'committed' => [true, true, 'account_bootstrap_evidence', BootstrapEligibility::COMMITTED];
         yield 'legacy attempt' => [true, true, 'account_first_admin', BootstrapEligibility::PENDING];
         yield 'marked invitation' => [true, true, 'account_activation_grant', BootstrapEligibility::PENDING];
-        yield 'existing assignment' => [true, true, 'account_user', BootstrapEligibility::OCCUPIED];
+        yield 'existing User' => [true, true, 'account_user', BootstrapEligibility::OCCUPIED];
         yield 'eligible' => [true, true, '', BootstrapEligibility::ELIGIBLE];
     }
 
@@ -84,7 +83,7 @@ final class PostgresBootstrapEvidenceRepositoryTest extends TestCase
                 'occurred_at'            => '2030-01-01T01:00:00.000000Z'
             ]
         )->willReturn($count);
-        $repository = new PostgresBootstrapEvidenceRepository($connection, RoleId::generate());
+        $repository = new PostgresBootstrapEvidenceRepository($connection);
         if (!$transaction || $count !== 1) {
             $this->expectException(LogicException::class);
         }

@@ -51,7 +51,7 @@ return static function (Container $container): void {
     $container->set(
         BootstrapEvidenceRepository::class,
         static fn (Container $container): BootstrapEvidenceRepository =>
-            new PostgresBootstrapEvidenceRepository($container->get(Connection::class), $superAdminId)
+            new PostgresBootstrapEvidenceRepository($container->get(Connection::class))
     );
     $container->set(
         ActivationCredentialGenerator::class,
@@ -103,7 +103,7 @@ return static function (Container $container): void {
             $container->get(SynchronousCommandBus::class),
             $container->get('account.bootstrap.system_id')
         ));
-    $recoveryOperations = ['status', 'deliver', 'retry', 'resend'];
+    $recoveryOperations = ['invitation', 'deliver'];
     foreach ($recoveryOperations as $operation) {
         $container->set(
             'account.bootstrap.console.'.$operation,
@@ -111,6 +111,7 @@ return static function (Container $container): void {
                 $operation,
                 $container->get(SynchronousCommandBus::class),
                 $container->get(QueryBus::class),
+                $container->get(PostgresActivationGrants::class),
                 $container->get('account.bootstrap.system_id')
             )
         );

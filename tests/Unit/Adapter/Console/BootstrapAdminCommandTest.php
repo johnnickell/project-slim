@@ -58,7 +58,7 @@ final class BootstrapAdminCommandTest extends TestCase
     {
         yield 'committed' => ['ok', 0, 'Pending Super Admin prepared. Delivery is handled separately.'];
         yield 'refused' => [
-            'refused', 1, 'Super Admin bootstrap refused. Check installation eligibility and the managed catalog.'
+            'refused', 1, 'Bootstrap setup is closed. Check installation eligibility and the managed catalog.'
         ];
         yield 'uncertain' => ['uncertain', 1, 'Bootstrap may have committed. Inspect this attempt before retrying.'];
     }

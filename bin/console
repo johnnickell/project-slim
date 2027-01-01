@@ -29,7 +29,7 @@ try {
         exit($console->run());
     } catch (ExceptionInterface) {
         fwrite(STDERR, "Invalid console input. For setup, give one mailbox followed by --confirm.\n");
-        fwrite(STDERR, "Run ./bin/console list for available commands.\n");
+        fwrite(STDERR, "Run ./bin/console list for commands or ./bin/console help COMMAND for syntax.\n");
         exit(Command::INVALID);
     }
 } catch (Throwable) {

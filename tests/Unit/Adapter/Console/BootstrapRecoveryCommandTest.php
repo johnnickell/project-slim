@@ -6,7 +6,10 @@ namespace Tests\Unit\Adapter\Console;
 
 use App\Adapter\Console\BootstrapRecoveryCommand;
 use DateTimeImmutable;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationCredential;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUserInvitation;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\ResendInvitationDelivery;
@@ -36,19 +39,43 @@ use Throwable;
 final class BootstrapRecoveryCommandTest extends TestCase
 {
     /**
-     * Rejects an invalid ID before reading or writing account state
+     * Rejects invalid input before reading or writing account state
+     *
+     * @phpstan-param 'invitation'|'deliver' $entry
+     * @phpstan-param list<string> $arguments
      */
-    public function testInvalidIdDoesNotTouchAccountState(): void
+    #[DataProvider('invalidInputs')]
+    public function testInvalidInputDoesNotTouchAccountState(string $entry, array $arguments, string $guidance): void
     {
         $commands = $this->createMock(SynchronousCommandBus::class);
         $commands->expects(self::never())->method('execute');
         $queries = $this->createMock(QueryBus::class);
         $queries->expects(self::never())->method('fetch');
-        $command = new BootstrapRecoveryCommand('status', $commands, $queries, SystemId::generate());
+        $grants = $this->createMock(ActivationGrantRepository::class);
+        $grants->expects(self::never())->method('getByDeliveryId');
+        $command = new BootstrapRecoveryCommand($entry, $commands, $queries, $grants, SystemId::generate());
         $output = new BufferedOutput();
 
-        self::assertSame(2, $command->run(new ArgvInput(['./bin/console', 'bad-id']), $output));
-        self::assertStringStartsWith('Use valid User and delivery IDs', $output->fetch());
+        self::assertSame(2, $command->run(new ArgvInput(['./bin/console', ...$arguments]), $output));
+        self::assertStringContainsString($guidance, $output->fetch());
+    }
+
+    /**
+     * Supplies invalid IDs and incomplete or unsupported console syntax
+     *
+     * @return iterable<string, array{'invitation'|'deliver', list<string>, string}>
+     */
+    public static function invalidInputs(): iterable
+    {
+        $user = UserId::generate()->toString();
+        $delivery = ActivationDeliveryId::generate()->toString();
+        yield 'invalid User ID' => ['invitation', ['bad-id'], 'Use valid User and delivery IDs'];
+        yield 'invalid delivery ID' => ['deliver', ['bad-id', '--confirm'], 'Use valid User and delivery IDs'];
+        yield 'unconfirmed direct delivery' => ['deliver', [$delivery], 'require a delivery ID and --confirm'];
+        yield 'unconfirmed retry' => ['invitation', [$user, 'retry', $delivery], 'require a delivery ID and --confirm'];
+        yield 'missing delivery ID' => ['invitation', [$user, 'resend', '--confirm'], 'require a delivery ID'];
+        yield 'unsupported verb' => ['invitation', [$user, 'deliver', $delivery, '--confirm'], 'command help'];
+        yield 'inspection with confirmation' => ['invitation', [$user, '--confirm'], 'command help'];
     }
 
     /**
@@ -68,9 +95,20 @@ final class BootstrapRecoveryCommandTest extends TestCase
         string $message
     ): void {
         $userId = UserId::generate();
-        $deliveryId = ActivationDeliveryId::generate();
         $at = new DateTimeImmutable('2030-01-01T01:00:00Z');
         $email = EmailAddress::fromString('fixture@example.test');
+        $grant = ActivationGrant::issue(
+            ActivationOrigin::PRIVATE_INVITATION,
+            $userId,
+            ActivationCredential::fromString(str_repeat('a', 64)),
+            $at,
+            $at->modify('+1 day'),
+            $email,
+            'synthetic encrypted material',
+            $marked
+        );
+        $deliveryId = $grant->getDelivery()->getId();
+        $requested = $match ? $deliveryId : ActivationDeliveryId::generate();
         $user = new UserView($userId, $email, UserState::PENDING_ACTIVATION, [], $at, $at);
         $invitation = new InvitationDeliveryStatusView(
             $userId,
@@ -111,11 +149,18 @@ final class BootstrapRecoveryCommandTest extends TestCase
             });
         }
 
-        $command = new BootstrapRecoveryCommand($operation, $commands, $queries, SystemId::generate());
-        $arguments = ['./bin/console', $userId->toString()];
-        if ($operation !== 'status') {
-            $arguments[] = ($match ? $deliveryId : ActivationDeliveryId::generate())->toString();
+        $grants = $this->createMock(ActivationGrantRepository::class);
+        $lookup = $grants->expects($operation === 'deliver' ? self::once() : self::never())->method('getByDeliveryId');
+        if ($operation === 'deliver') {
+            $lookup->with($requested)->willReturn($match ? $grant : null);
         }
+        $entry = $operation === 'deliver' ? 'deliver' : 'invitation';
+        $command = new BootstrapRecoveryCommand($entry, $commands, $queries, $grants, SystemId::generate());
+        $arguments = match ($operation) {
+            'status' => ['./bin/console', $userId->toString()],
+            'deliver' => ['./bin/console', $requested->toString(), '--confirm'],
+            default => ['./bin/console', $userId->toString(), $operation, $requested->toString(), '--confirm']
+        };
 
         $output = new BufferedOutput();
         self::assertSame($exit, $command->run(new ArgvInput($arguments), $output));
@@ -135,7 +180,9 @@ final class BootstrapRecoveryCommandTest extends TestCase
     {
         yield 'status' => ['status', null, true, true, null, 0, 'Delivery status: pending'];
         yield 'ordinary invitation' => ['status', null, false, true, null, 1, 'Absence does not prove rollback.'];
-        yield 'stale generation' => ['deliver', null, true, false, null, 1, 'Recovery refused.'];
+        yield 'stale generation' => ['retry', null, true, false, null, 1, 'Recovery refused.'];
+        yield 'unknown delivery' => ['deliver', null, true, false, null, 1, 'Absence does not prove rollback.'];
+        yield 'non-bootstrap delivery' => ['deliver', null, false, true, null, 1, 'No current bootstrap invitation'];
         yield 'deliver' => ['deliver', DeliverUserInvitation::class, true, true, null, 0, 'not proof of delivery'];
         yield 'retry' => ['retry', RetryInvitationDelivery::class, true, true, null, 0, 'not proof of delivery'];
         yield 'resend' => ['resend', ResendInvitationDelivery::class, true, true, null, 0, 'not proof of delivery'];
