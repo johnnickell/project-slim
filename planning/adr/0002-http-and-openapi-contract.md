@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Decision owner: Slim maintainer
-- Context: [WF-003](../wayfinder/tickets/WF-003-slim-adr-and-openapi-contract.md), [Agent OS wire reference and Slim prototype](../wayfinder/research/wf-003-agent-os-wire-baseline-research.md)
+- Context: [WF-003](../wayfinder/archive/tickets/WF-003-slim-adr-and-openapi-contract.md), [Agent OS wire reference and Slim prototype](../wayfinder/archive/research/wf-003-agent-os-wire-baseline-research.md)
 
 ## Context
 
@@ -50,7 +50,7 @@ reusable behavior. This ADR defines how to document and extend that boundary, no
 ## Consequences
 
 - Existing account routes and the client do not migrate. Exact additional routes, operation IDs, schemas and any Swagger
-  live-request allowlist belong to [WF-008](../wayfinder/tickets/WF-008-complete-operation-matrix.md). Persistence and
+  live-request allowlist belong to [WF-008](../wayfinder/archive/tickets/WF-008-complete-operation-matrix.md). Persistence and
   final token, session and authority policy belong to their own decisions.
 - The disposable prototype proved generation and reference resolution for one operation, not full OpenAPI 3.1
   validation or runtime parity. The owning work must verify its actual 3.1 tooling and compare representative responses

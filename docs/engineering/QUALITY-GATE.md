@@ -6,7 +6,7 @@ The full gate needs the [managed Fight PHP tooling](LOCAL_TOOLING.md#offline-pla
 a POSIX shell and Docker/Compose. For planning-only changes,
 `./bin/verify BASE` checks the comparison and runs offline without the application prerequisites.
 Run these commands from the root of your registered feature worktree to prepare its
-[checkout-owned runtime](../../README.md#development-runtime):
+[checkout-owned runtime](../../docs/engineering/LOCAL_TOOLING.md):
 
 ```sh
 ./bin/exec composer validate --strict

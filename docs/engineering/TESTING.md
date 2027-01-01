@@ -2,7 +2,7 @@
 
 ## Run and inspect
 
-Use the released `composer.lock` and the [development runtime](../../README.md#development-runtime):
+Use the released `composer.lock` and the [development runtime](../../docs/engineering/LOCAL_TOOLING.md):
 
 ```sh
 ./bin/up                         # Registered main only; use the bound up for a TASK
@@ -75,7 +75,7 @@ Functional hits do not prove every branch: the unit status-boundary cases additi
 range guard. No absent business layer, upstream package implementation or composition line is counted as owned
 unit behavior. Full line coverage is neither protocol, security, real-provider delivery nor correctness proof.
 This table and the inventory below describe the TASK-00008 snapshot before error hardening. See the current
-[HTTP contract](HTTP.md) and [TASK-00010 verification](../../planning/tasks/00010-TASK.md#completion-notes)
+[HTTP contract](HTTP.md) and [TASK-00010 verification](../../planning/tasks/archive/00010-TASK.md#completion-notes)
 for the changed errors and test evidence.
 
 ## Test disposition inventory

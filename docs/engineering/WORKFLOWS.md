@@ -18,11 +18,11 @@ Local accepted requirements and gates prevail over provider application examples
 | Shared reference | Slim authority |
 | --- | --- |
 | Target instructions/profile/context | `AGENTS.md`, this binding, `planning/CONVENTIONS.md`, `planning/agents/` |
-| Board | `planning/tickets/BOARD.md`, not `planning/tasks/BOARD.md` |
+| Board | `planning/tasks/BOARD.md`, not `planning/tasks/BOARD.md` |
 | Foundation | `ARCHITECTURE.md` and `planning/epics/00001-EPIC.md`; no required `planning/FOUNDATION.md` |
 | Technical standards/ownership | `docs/engineering/STANDARDS.md` and `planning/adr/0001-application-ownership-and-orchestration.md` |
 | Record templates and ID allocation | Target `planning/{epics,tickets,tasks}/` templates, live/archive inventory and `planning/MIGRATION.md` |
-| Planning refresh and delivery | Offline `./bin/planning-check --write` completes eligible parents and refreshes views; default check rejects drift. Land owns [publication closeout](../../planning/CONVENTIONS.md#publication-closeout), exact live subject validation and eligible resource retirement without a persistent delivery queue. The Board remains `planning/tickets/BOARD.md` |
+| Planning refresh and delivery | Offline `./bin/planning-check --write` completes eligible parents and refreshes views; default check rejects drift. Land owns [publication closeout](../../planning/CONVENTIONS.md#publication-closeout), exact live subject validation and eligible resource retirement without a persistent delivery queue. The Board remains `planning/tasks/BOARD.md` |
 | Parent completion | Apply local bottom-up automatic parent completion in the same change; preserve terminal/archived parents and historical dependency edges |
 | Branch and checkout | Selected checkout, `feature/<description>` from `develop`; preserve an authorized existing branch and path. Work, Build and Sync use [Slim's declared layout](LOCAL_TOOLING.md#worktree-layout-support) only for new allocations. Land retires from the canonical base using the exact bound path. |
 | Runtime/gates | Use `fight-project project-slim <action> TASK-NNNNN` for TASK lifecycle. Use Slim's `./bin/*` wrappers and `./bin/build` for app checks, not the provider's app, database or frontend checks. |

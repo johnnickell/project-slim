@@ -33,8 +33,8 @@ $planningPaths = <<<'REGEX'
     ~\Aplanning/(?:
         ROADMAP\.md
         |epics/(?:README\.md|(?:archive/)?[0-9]{5}-EPIC\.md)
-        |tickets/(?:BOARD\.md|README\.md|(?:archive/)?[0-9]{5}-TICKET\.md)
-        |tasks/(?:README\.md|(?:archive/)?[0-9]{5}-TASK\.md)
+        |tickets/(?:README\.md|(?:archive/)?[0-9]{5}-TICKET\.md)
+        |tasks/(?:BOARD\.md|README\.md|(?:archive/)?[0-9]{5}-TASK\.md)
         |wayfinder/(?:README\.md|(?:archive/)?[a-z0-9]+(?:-[a-z0-9]+)*-map\.md
             |(?:archive/)?tickets/WF-[0-9]{3}-[a-z0-9-]+\.md)
     )\z~x
