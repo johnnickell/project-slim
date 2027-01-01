@@ -90,21 +90,25 @@ final class PlanningViews
             }
         }
 
-        $groups = array_fill_keys(['active', 'ready', 'waiting', 'info', 'closed'], []);
+        $groups = array_fill_keys(['active', 'ready', 'waiting', 'info'], []);
         foreach (array_filter($byType['TASK'], PlanningPortfolio::live(...)) as $task) {
+            if (PlanningPortfolio::terminal($task)) {
+                continue;
+            }
             $group = match ($task['status']) {
                 'in-progress' => 'active',
                 'ready-for-agent' => self::unfinished($task, $records) === [] ? 'ready' : 'waiting',
-                'done', 'wontfix' => 'closed',
                 default => 'info'
             };
             $groups[$group][] = $task;
         }
-        $board = 'planning/tickets/BOARD.md';
-        foreach ($groups as $name => $tasks) {
-            $project($board, $name, $rows($tasks, $board));
+        $board = 'planning/tasks/BOARD.md';
+        $sections = [];
+        $headings = ['active' => 'Active Work', 'ready' => 'Ready Frontier', 'waiting' => 'Waiting', 'info' => 'Needs Info'];
+        foreach (array_filter($groups) as $name => $tasks) {
+            $sections[] = "## $headings[$name]\n\n".$rows($tasks, $board);
         }
-        $project($board, 'next', self::summary($groups, $records, $board));
+        $project($board, 'board', $sections === [] ? 'No open TASKs.' : implode("\n\n", $sections));
         $roadmap = 'planning/ROADMAP.md';
         $project($roadmap, 'execution', self::summary($groups, $records, $roadmap));
         $activeEpics = array_filter(

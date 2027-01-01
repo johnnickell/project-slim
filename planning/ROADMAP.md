@@ -2,22 +2,12 @@
 
 ## Current release priority
 
-[TASK-00038](tasks/00038-TASK.md) completed Slim's atomic bootstrap cutover with Common v2.2.0 and AccessControl
-v0.13.0. Slim qualified its own native command after Symfony. Bootstrap records permanent evidence in its own table,
-separate from the [transactional audit store](tasks/00039-TASK.md). Existing database and authorization boundaries
-still apply.
+Follow the [Board](tasks/BOARD.md) for priority and blockers. Align first-user bootstrap and recovery
+across the starters, then implement invitations and activation. Follow the
+[AccessControl use cases](https://github.com/johnnickell/fight-access-control/blob/develop/planning/epics/00022-EPIC.md)
+one at a time toward v1.0.0.
 
-The [shared validation exporter](tasks/00072-TASK.md) for existing account forms has passed independent
-Review and QA. The [TASK Board](tickets/BOARD.md) owns execution order.
-
-Follow the [AccessControl feature sequence](https://github.com/johnnickell/fight-access-control/blob/develop/planning/epics/00022-EPIC.md)
-one operation at a time through v1.0.0. Next come invitations and activation. Create work only for a real gap.
-
-[Previous release plan and decisions](https://github.com/johnnickell/project-slim/blob/e2934fc37fa2920e3ad030a69a02d2485ba375e4/planning/ROADMAP.md)
-
-## Access Control adoption sequence
-
-Use the [current release priority](#current-release-priority).
+[Earlier roadmap](https://github.com/johnnickell/project-slim/blob/b161e0ad0398d50b42f4fa00777581c1c9728934/planning/ROADMAP.md)
 
 ## Current execution
 
@@ -38,9 +28,9 @@ None.
 <!-- planning:closed-epics:start -->
 | Epic | Target | Status | Location |
 | --- | --- | --- | --- |
-| [EPIC-00001 — Align Engineering and Delivery](epics/00001-EPIC.md) | unversioned | done | live |
-| [EPIC-00002 — Governed Slim Starter Foundation](epics/00002-EPIC.md) | Historical foundation; no release target | done | live |
-| [EPIC-00003 — Fight Common Adoption Continuity](epics/00003-EPIC.md) | Qualify Common 2 with AccessControl | done | live |
-| [EPIC-00004 — Adopt the shared React account and administration frontend](epics/00004-EPIC.md) | Slim-local human accounts and administration | done | live |
-| [EPIC-00005 — Complete Slim's local AccessControl starter](epics/00005-EPIC.md) | Complete local AccessControl starter | done | live |
+| [EPIC-00001 — Align Engineering and Delivery](epics/archive/00001-EPIC.md) | unversioned | done | archived |
+| [EPIC-00002 — Governed Slim Starter Foundation](epics/archive/00002-EPIC.md) | Historical foundation; no release target | done | archived |
+| [EPIC-00003 — Fight Common Adoption Continuity](epics/archive/00003-EPIC.md) | Qualify Common 2 with AccessControl | done | archived |
+| [EPIC-00004 — Adopt the shared React account and administration frontend](epics/archive/00004-EPIC.md) | Slim-local human accounts and administration | done | archived |
+| [EPIC-00005 — Complete Slim's local AccessControl starter](epics/archive/00005-EPIC.md) | Complete local AccessControl starter | done | archived |
 <!-- planning:closed-epics:end -->

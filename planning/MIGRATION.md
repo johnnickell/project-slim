@@ -21,15 +21,15 @@ Statuses here describe migration inputs only. Current status belongs to each des
 
 | Source ID and path | Destination | Parent after migration | Input status |
 | --- | --- | --- | --- |
-| PRD-00001 — `planning/specs/00001-PRD.md` | [TICKET-00013](tickets/00013-TICKET.md) | [EPIC-00002](epics/00002-EPIC.md) | done |
-| PRD-00002 — `planning/specs/00002-PRD.md` | [TICKET-00014](tickets/00014-TICKET.md) | [EPIC-00003](epics/00003-EPIC.md) | in-progress |
-| PRD-00003 — `planning/specs/00003-PRD.md` | [TICKET-00015](tickets/00015-TICKET.md) | [EPIC-00001](epics/00001-EPIC.md) | wontfix |
-| T-00001 — `planning/tickets/00001-TICKET.md` | [TASK-00011](tasks/00011-TASK.md) | TICKET-00013 | done |
-| T-00002 — `planning/tickets/00002-TICKET.md` | [TASK-00012](tasks/00012-TASK.md) | TICKET-00014 | done |
-| T-00003 — `planning/tickets/00003-TICKET.md` | [TASK-00013](tasks/00013-TASK.md) | TICKET-00014 | needs-info |
-| T-00005 — `planning/tickets/00005-TICKET.md` | [TASK-00014](tasks/00014-TASK.md) | TICKET-00014 | done |
-| T-00006 (uncommitted bootstrap proposal) — `planning/tickets/00006-TICKET.md` | [TASK-00015](tasks/00015-TASK.md) | TICKET-00015 | wontfix |
-| T-00006 (lean gate, commit `b8ea885`) — `planning/tickets/00006-TICKET.md` | [TASK-00016](tasks/00016-TASK.md) | TICKET-00014 | ready-for-agent |
+| PRD-00001 — `planning/specs/00001-PRD.md` | [TICKET-00013](tickets/archive/00013-TICKET.md) | [EPIC-00002](epics/archive/00002-EPIC.md) | done |
+| PRD-00002 — `planning/specs/00002-PRD.md` | [TICKET-00014](tickets/archive/00014-TICKET.md) | [EPIC-00003](epics/archive/00003-EPIC.md) | in-progress |
+| PRD-00003 — `planning/specs/00003-PRD.md` | [TICKET-00015](tickets/archive/00015-TICKET.md) | [EPIC-00001](epics/archive/00001-EPIC.md) | wontfix |
+| T-00001 — `planning/tickets/00001-TICKET.md` | [TASK-00011](tasks/archive/00011-TASK.md) | TICKET-00013 | done |
+| T-00002 — `planning/tickets/00002-TICKET.md` | [TASK-00012](tasks/archive/00012-TASK.md) | TICKET-00014 | done |
+| T-00003 — `planning/tickets/00003-TICKET.md` | [TASK-00013](tasks/archive/00013-TASK.md) | TICKET-00014 | needs-info |
+| T-00005 — `planning/tickets/00005-TICKET.md` | [TASK-00014](tasks/archive/00014-TASK.md) | TICKET-00014 | done |
+| T-00006 (uncommitted bootstrap proposal) — `planning/tickets/00006-TICKET.md` | [TASK-00015](tasks/archive/00015-TASK.md) | TICKET-00015 | wontfix |
+| T-00006 (lean gate, commit `b8ea885`) — `planning/tickets/00006-TICKET.md` | [TASK-00016](tasks/archive/00016-TASK.md) | TICKET-00014 | ready-for-agent |
 
 EPIC-00002 groups the already-completed starter foundation. EPIC-00003 groups existing Common adoption evidence and
 its unresolved 2.0 preparation. These are migration-only containers inferred directly from their sole source
@@ -97,4 +97,4 @@ mapping to resolve an ID. Archive execution is disabled pending TASK-00002; no a
 
 Generated views, `--write`, archive implementation, and review/delivery walkthroughs remain separate TASKs. The Board
 and indexes stay manually maintained and truthfully distinguish implementation status from independent acceptance.
-Fresh verification and any remaining limitations belong in [TASK-00001](tasks/00001-TASK.md).
+Fresh verification and any remaining limitations belong in [TASK-00001](tasks/archive/00001-TASK.md).
