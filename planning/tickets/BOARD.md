@@ -22,9 +22,9 @@ Requirements are not executable work; see the [requirement index](README.md). [M
 ## Current TASK Routing
 
 <!-- planning:next:start -->
-None.
-
-No TASK is currently executable; unresolved work may remain.
+| Route | TASK | Status | Unfinished blockers |
+| --- | --- | --- | --- |
+| Ready Frontier | [TASK-00073 — Restrict Slim bootstrap to the first User and align recovery](../tasks/00073-TASK.md) | ready-for-agent | — |
 <!-- planning:next:end -->
 
 ## Now
@@ -52,7 +52,9 @@ Existing TASK priorities are unchanged.
 Completed edges remain history, not blockers. Readiness never grants execution authority automatically.
 
 <!-- planning:ready:start -->
-None.
+| Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | [TASK-00073 — Restrict Slim bootstrap to the first User and align recovery](../tasks/00073-TASK.md) | Standalone chore | ready-for-agent | — | — | live |
 <!-- planning:ready:end -->
 
 ## Waiting
