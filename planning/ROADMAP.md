@@ -22,9 +22,9 @@ Use the [current release priority](#current-release-priority).
 ## Current execution
 
 <!-- planning:execution:start -->
-None.
-
-No TASK is currently executable; unresolved work may remain.
+| Route | TASK | Status | Unfinished blockers |
+| --- | --- | --- | --- |
+| Ready Frontier | [TASK-00073 — Restrict Slim bootstrap to the first User and align recovery](tasks/00073-TASK.md) | ready-for-agent | — |
 <!-- planning:execution:end -->
 
 ## In progress
