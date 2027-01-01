@@ -111,7 +111,7 @@ and resume only outstanding effects. Clean up only owned disposable resources.
 These Slim substitutions apply to shared Work/planning/Land, including accepted-candidate closeout resumed after
 acceptance. They preserve independent review/QA, the A→B contract, accurate hosted status and publication authority.
 
-1. Land closes the independently accepted TASK, eligible parents and applicable authored current Board/Roadmap/
+1. Land closes the independently accepted TASK, eligible parents and applicable authored current Roadmap/
    README handoffs during delivery. Preserve historical acceptance/publication checkpoints and independent reports.
    Refresh views offline and inspect the administrative diff; no persistent delivery marker/table or pending-merge queue.
 2. At intake, before publication and final handoff, verify the exact live own PR repository/subject/title, bound

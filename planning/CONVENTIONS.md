@@ -107,7 +107,7 @@ statement, not a release assertion. Nonempty `pr` must be an HTTP(S) URL.
 
 ### Publication closeout
 
-Land closes independently accepted TASKs, eligible parents and applicable current Board/Roadmap/README handoffs
+Land closes independently accepted TASKs, eligible parents and applicable current Roadmap/README handoffs
 during delivery under the [workflow binding](../docs/engineering/WORKFLOWS.md#delivery-pre-submit-and-final-handoff).
 Validate exact live repository/own PR/default/base/head/remote candidate and required delivery evidence; missing
 or conflicting identity holds the affected effect. Human merge remains separate; preserve open-PR remote heads.
@@ -170,9 +170,7 @@ Use the local map template, in this order:
 5. nontrivial blocking relationships; and
 6. one explicit Frontier, remaining fog, and out-of-scope boundaries.
 
-`planning/wayfinder/README.md` remains the continuity index. The Board may name one Wayfinder Review candidate only
-when an active map has a concrete unblocked frontier suitable for review. Link the map and frontier decision; do not
-invent a candidate when none exists. This pointer never overrides the TASK frontier or the map's decision authority.
+Use the [Wayfinder index](wayfinder/README.md) to find the active map and its next decision.
 
 ## Archive: Explicit Requests Only
 
