@@ -111,7 +111,7 @@ return static function (Container $container): void {
                 $operation,
                 $container->get(SynchronousCommandBus::class),
                 $container->get(QueryBus::class),
-                $container->get(PostgresActivationGrants::class),
+                static fn (): PostgresActivationGrants => $container->get(PostgresActivationGrants::class),
                 $container->get('account.bootstrap.system_id')
             )
         );

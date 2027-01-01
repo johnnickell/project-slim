@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Console;
 
+use Closure;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUserInvitation;
@@ -36,13 +37,14 @@ final class BootstrapRecoveryCommand extends Command
     /**
      * Constructs BootstrapRecoveryCommand
      *
-     * @param 'invitation'|'deliver' $entry
+     * @phpstan-param 'invitation'|'deliver' $entry
+     * @phpstan-param Closure(): ActivationGrantRepository $openActivationGrants
      */
     public function __construct(
         private readonly string $entry,
         private readonly SynchronousCommandBus $commandBus,
         private readonly QueryBus $queryBus,
-        private readonly ActivationGrantRepository $activationGrants,
+        private readonly Closure $openActivationGrants,
         private readonly SystemId $systemId
     ) {
         parent::__construct('access:bootstrap:'.$entry);
@@ -93,7 +95,7 @@ final class BootstrapRecoveryCommand extends Command
 
         try {
             if ($userId === null && $deliveryId !== null) {
-                $userId = $this->activationGrants->getByDeliveryId($deliveryId)?->getUserId();
+                $userId = ($this->openActivationGrants)()->getByDeliveryId($deliveryId)?->getUserId();
             }
             if ($userId === null) {
                 $write('No current bootstrap invitation was confirmed. Absence does not prove rollback.');

@@ -53,7 +53,13 @@ final class BootstrapRecoveryCommandTest extends TestCase
         $queries->expects(self::never())->method('fetch');
         $grants = $this->createMock(ActivationGrantRepository::class);
         $grants->expects(self::never())->method('getByDeliveryId');
-        $command = new BootstrapRecoveryCommand($entry, $commands, $queries, $grants, SystemId::generate());
+        $command = new BootstrapRecoveryCommand(
+            $entry,
+            $commands,
+            $queries,
+            static fn (): ActivationGrantRepository => $grants,
+            SystemId::generate()
+        );
         $output = new BufferedOutput();
 
         self::assertSame(2, $command->run(new ArgvInput(['./bin/console', ...$arguments]), $output));
@@ -155,7 +161,13 @@ final class BootstrapRecoveryCommandTest extends TestCase
             $lookup->with($requested)->willReturn($match ? $grant : null);
         }
         $entry = $operation === 'deliver' ? 'deliver' : 'invitation';
-        $command = new BootstrapRecoveryCommand($entry, $commands, $queries, $grants, SystemId::generate());
+        $command = new BootstrapRecoveryCommand(
+            $entry,
+            $commands,
+            $queries,
+            static fn (): ActivationGrantRepository => $grants,
+            SystemId::generate()
+        );
         $arguments = match ($operation) {
             'status' => ['./bin/console', $userId->toString()],
             'deliver' => ['./bin/console', $requested->toString(), '--confirm'],

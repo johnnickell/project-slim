@@ -131,11 +131,17 @@ final class AccountMigrationsTest extends TestCase
     }
 
     /**
-     * Shows the supported syntax in the native console help
+     * Lists commands and shows their syntax without database configuration
      */
-    public function testNativeBootstrapHelpShowsOperatorSyntax(): void
+    public function testNativeBootstrapHelpShowsOperatorSyntaxWithoutDatabase(): void
     {
-        self::assertSame(0, $this->prepare()->getExitCode());
+        $console = static fn (string ...$arguments): Process => new Process(
+            ['./bin/console', ...$arguments],
+            dirname(__DIR__, 2),
+            ['DATABASE_URL' => false]
+        );
+        $list = $console('list');
+        self::assertSame(0, $list->run(), $list->getErrorOutput());
         $usages = [
             'admin'      => ['EMAIL --confirm'],
             'invitation' => ['USER_ID', 'USER_ID retry DELIVERY_ID --confirm', 'USER_ID resend DELIVERY_ID --confirm'],
@@ -143,8 +149,9 @@ final class AccountMigrationsTest extends TestCase
         ];
         foreach ($usages as $entry => $examples) {
             $command = 'access:bootstrap:'.$entry;
-            $help = $this->console('help', $command);
-            self::assertSame(0, $help->getExitCode(), $help->getErrorOutput());
+            self::assertStringContainsString($command, $list->getOutput());
+            $help = $console('help', $command);
+            self::assertSame(0, $help->run(), $help->getErrorOutput());
             foreach ($examples as $example) {
                 self::assertStringContainsString($command.' '.$example."\n", $help->getOutput());
             }
