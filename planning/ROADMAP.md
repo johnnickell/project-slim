@@ -2,8 +2,9 @@
 
 ## Current release priority
 
-Follow the [Board](tasks/BOARD.md) for priority and blockers. Align first-user bootstrap and recovery
-across the starters, then implement invitations and activation. Follow the
+Follow the [Board](tasks/BOARD.md) for priority and blockers. Slim's
+[first-user bootstrap and recovery](tasks/00073-TASK.md) is implemented.
+For remaining cross-starter alignment, then invitations and activation, follow the
 [AccessControl use cases](https://github.com/johnnickell/fight-access-control/blob/develop/planning/epics/00022-EPIC.md)
 one at a time toward v1.0.0.
 
@@ -12,9 +13,9 @@ one at a time toward v1.0.0.
 ## Current execution
 
 <!-- planning:execution:start -->
-| Route | TASK | Status | Unfinished blockers |
-| --- | --- | --- | --- |
-| Ready Frontier | [TASK-00073 — Restrict Slim bootstrap to the first User and align recovery](tasks/00073-TASK.md) | ready-for-agent | — |
+None.
+
+No TASK is currently executable; unresolved work may remain.
 <!-- planning:execution:end -->
 
 ## In progress
