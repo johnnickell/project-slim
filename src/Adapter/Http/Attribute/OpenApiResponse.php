@@ -31,11 +31,57 @@ final readonly class OpenApiResponse
      * @phpstan-param array<int, array<string, mixed>> $failureData Additional data schema by failure status
      */
     public function __construct(
-        public string $operationId,
-        public int $status,
-        public array $successData,
-        public array $failures,
-        public array $failureData = []
+        private string $operationId,
+        private int $status,
+        private array $successData,
+        private array $failures,
+        private array $failureData = []
     ) {
+    }
+
+    /**
+     * Returns the identifier of the operation this response describes
+     */
+    public function operationId(): string
+    {
+        return $this->operationId;
+    }
+
+    /**
+     * Returns the success HTTP status
+     */
+    public function status(): int
+    {
+        return $this->status;
+    }
+
+    /**
+     * Returns the success data schema
+     *
+     * @phpstan-return array<string, mixed>
+     */
+    public function successData(): array
+    {
+        return $this->successData;
+    }
+
+    /**
+     * Returns the failure descriptions by HTTP status
+     *
+     * @phpstan-return array<int, string>
+     */
+    public function failures(): array
+    {
+        return $this->failures;
+    }
+
+    /**
+     * Returns additional failure data schemas by HTTP status
+     *
+     * @phpstan-return array<int, array<string, mixed>>
+     */
+    public function failureData(): array
+    {
+        return $this->failureData;
     }
 }

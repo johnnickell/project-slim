@@ -250,22 +250,22 @@ final class CatalogActionTest extends TestCase
         self::assertCount(1, $attributes);
         $operation = $attributes[0]->newInstance();
         $list = $action === ListUsersAction::class;
-        self::assertSame('bearer', $operation->security);
-        self::assertSame([], $operation->bodyProperties);
-        self::assertSame($list ? [] : ['userId'], $operation->uuidPathParameters);
-        self::assertSame($list ? ['page', 'per_page', 'sort', 'order'] : [], array_keys($operation->queryParameters));
+        self::assertSame('bearer', $operation->security());
+        self::assertSame([], $operation->bodyProperties());
+        self::assertSame($list ? [] : ['userId'], $operation->uuidPathParameters());
+        self::assertSame($list ? ['page', 'per_page', 'sort', 'order'] : [], array_keys($operation->queryParameters()));
         $matches = [];
-        $responder = new ReflectionMethod($operation->responder, 'respond');
+        $responder = new ReflectionMethod($operation->responder(), 'respond');
         foreach ($responder->getAttributes(OpenApiResponse::class) as $item) {
             $description = $item->newInstance();
-            if ($description->operationId === $operation->operationId) {
+            if ($description->operationId() === $operation->operationId()) {
                 $matches[] = $description;
             }
         }
         self::assertCount(1, $matches);
-        self::assertSame($status, $matches[0]->status);
-        self::assertSame(array_keys($data), $matches[0]->successData['required']);
-        self::assertStringContainsString('WWW-Authenticate: Bearer', $matches[0]->failures[401]);
+        self::assertSame($status, $matches[0]->status());
+        self::assertSame(array_keys($data), $matches[0]->successData()['required']);
+        self::assertStringContainsString('WWW-Authenticate: Bearer', $matches[0]->failures()[401]);
     }
 
     /**

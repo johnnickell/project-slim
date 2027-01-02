@@ -208,15 +208,15 @@ final class InvitationIssuanceTest extends PostgresTestCase
         self::assertSame(['INVITE_USERS'], ActionAccess::inspect($callable));
         [$action, $method] = explode(':', $callable);
         $operation = new ReflectionMethod($action, $method)->getAttributes(OpenApiOperation::class)[0]->newInstance();
-        self::assertSame('bearer', $operation->security);
-        self::assertSame(['email'], array_keys($operation->bodyProperties));
-        self::assertSame('email', $operation->bodyProperties['email']['format']);
-        $response = new ReflectionMethod($operation->responder, 'respond')
+        self::assertSame('bearer', $operation->security());
+        self::assertSame(['email'], array_keys($operation->bodyProperties()));
+        self::assertSame('email', $operation->bodyProperties()['email']['format']);
+        $response = new ReflectionMethod($operation->responder(), 'respond')
             ->getAttributes(OpenApiResponse::class)[0]->newInstance();
-        self::assertSame($operation->operationId, $response->operationId);
-        self::assertSame(202, $response->status);
-        self::assertSame(['user_id'], $response->successData['required']);
-        self::assertSame($response->successData, $response->failureData[503]);
+        self::assertSame($operation->operationId(), $response->operationId());
+        self::assertSame(202, $response->status());
+        self::assertSame(['user_id'], $response->successData()['required']);
+        self::assertSame($response->successData(), $response->failureData()[503]);
     }
 
     /**

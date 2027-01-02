@@ -393,8 +393,8 @@ final class CurrentAccountPrincipalTest extends TestCase
         $handler->expects($allowed ? self::once() : self::never())->method('handle')->willReturnCallback(
             static function (ServerRequestInterface $request): ResponseInterface {
                 $principal = AccountActionSecurity::principal($request);
-                self::assertSame(self::USER, $principal->userId->toString());
-                self::assertSame(self::SESSION, $principal->sessionId->toString());
+                self::assertSame(self::USER, $principal->userId()->toString());
+                self::assertSame(self::SESSION, $principal->sessionId()->toString());
 
                 return new ResponseFactory()->createResponse(200);
             }

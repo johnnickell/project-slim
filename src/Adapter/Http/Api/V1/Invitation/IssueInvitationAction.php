@@ -43,7 +43,7 @@ final readonly class IssueInvitationAction
     #[Validation(rules: [AccountBodyRules::EMAIL, AccountBodyRules::EMAIL_WITHOUT_NULL_BYTE])]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $actor = AccountActionSecurity::principal($request)->userId;
+        $actor = AccountActionSecurity::principal($request)->userId();
         /** @var array{email: string} $input */
         $input = $request->getAttribute(AccountInput::class);
         try {

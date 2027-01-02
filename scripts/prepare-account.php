@@ -29,7 +29,7 @@ try {
     $database = $container->get(AccountDatabase::class);
     $directory = AccountSettings::privateDirectory($container['account.private_dir']);
     if ($import || $baseline) {
-        if (AccountSettings::open($directory)->origin !== AccountSettings::httpsOrigin($argv[1])) {
+        if (AccountSettings::open($directory)->origin() !== AccountSettings::httpsOrigin($argv[1])) {
             throw new RuntimeException('Use the original account origin and private settings.');
         }
     } else {

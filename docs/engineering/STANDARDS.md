@@ -95,8 +95,8 @@ not `$repo`. Name concrete repositories for the storage and the repository contr
 `PostgresRoleRepository`, `PostgresPermissionRepository` and `PostgresAuditEvidenceRepository`. Do not call a read
 projection a repository unless it implements that contract.
 
-Prefer private properties with getters and readonly properties and value objects where appropriate, with justified
-Doctrine entity exceptions. Preserve public APIs, including named arguments. Name messages for intent/fact and
+Do not declare public properties in Slim-owned PHP. Prefer private properties with scoped accessors and use
+readonly properties and value objects where appropriate. Preserve public APIs, including named arguments. Name messages for intent/fact and
 handlers with Handler. Reuse Fight types and import applicable namespaced helpers with `use function`; do not
 hide contracts. Multiline docblocks use capitalized active-verb summaries without terminal periods; constructors
 say `Constructs ClassName`, and inherited behavior uses multiline `@inheritDoc`.

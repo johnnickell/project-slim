@@ -48,7 +48,7 @@ final readonly class ActionAccess
 
             $permissions = [];
             foreach ($declarations as $declaration) {
-                $permission = $declaration->newInstance()->name;
+                $permission = $declaration->newInstance()->name();
                 if (!in_array($permission, self::PERMISSIONS, true)) {
                     throw new LogicException();
                 }

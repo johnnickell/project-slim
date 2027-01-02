@@ -35,6 +35,7 @@ use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Application\Service\Container;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Fixture\MutableClock;
 
 /**
  * Class PostgresInvitationDeliveryTest
@@ -159,16 +160,7 @@ final class PostgresInvitationDeliveryTest extends PostgresTestCase
         $unit = new PostgresAccountUnitOfWork($connection);
         $grants = new PostgresActivationGrants($connection);
         $cipher = new SodiumInvitationCipher(random_bytes(32));
-        $clock = new class(new DateTimeImmutable('2030-01-02T12:00:00.011223+04:00')) implements Clock {
-            public function __construct(public DateTimeImmutable $at)
-            {
-            }
-
-            public function now(): DateTimeImmutable
-            {
-                return $this->at;
-            }
-        };
+        $clock = new MutableClock(new DateTimeImmutable('2030-01-02T12:00:00.011223+04:00'));
         $secret = bin2hex(random_bytes(32));
         $grant = ActivationGrant::issue(
             ActivationOrigin::PRIVATE_INVITATION,
@@ -210,7 +202,7 @@ final class PostgresInvitationDeliveryTest extends PostgresTestCase
 
         chmod($mail, 0700);
         clearstatcache(true, $mail);
-        $clock->at = $clock->now()->modify('+1 hour');
+        $clock->setTime($clock->now()->modify('+1 hour'));
         $due = $reader->findDue($clock->now(), 1);
         self::assertCount(1, $due);
         self::assertTrue($delivery->equals($due[0]->getDeliveryId()));

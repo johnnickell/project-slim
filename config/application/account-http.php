@@ -35,7 +35,7 @@ return static function (Container $container): void {
                 $settings = $container->get(AccountSettings::class);
                 $container->get(Connection::class);
 
-                return $settings->origin;
+                return $settings->origin();
             } catch (RuntimeException | InvalidArgumentException | JsonException) {
                 // Invalid account resources disable account transport, not the public workspace.
                 return null;
@@ -44,7 +44,7 @@ return static function (Container $container): void {
         static fn (): array => is_file('/.dockerenv') ? (gethostbynamel('fight-preview-relay') ?: []) : []
     ));
     $container->set(BrowserCsrf::class, static fn (Container $container): BrowserCsrf => new BrowserCsrf(
-        hash_hkdf('sha256', $container->get(AccountSettings::class)->tokenKey, 32, 'slim/account/csrf/v1'),
+        hash_hkdf('sha256', $container->get(AccountSettings::class)->tokenKey(), 32, 'slim/account/csrf/v1'),
         $container->get(Clock::class)
     ));
     $container->set(AccountResponder::class, static fn (Container $container): AccountResponder =>

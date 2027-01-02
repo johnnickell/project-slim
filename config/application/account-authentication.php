@@ -28,16 +28,21 @@ use Fight\Common\Application\Service\Container;
 
 return static function (Container $container): void {
     $container->set('account.jwt_key', static fn (Container $c): string => bin2hex(hash_hkdf(
-        'sha256', $c->get(AccountSettings::class)->tokenKey, 32, 'slim/account/access-token/v1'
+        'sha256',
+        $c->get(AccountSettings::class)->tokenKey(),
+        32,
+        'slim/account/access-token/v1'
     )));
     $container->set('account.jwt_decoder', static fn (Container $c): JwtDecoder =>
         new JwtDecoder($c->get('account.jwt_key')));
-    $container->set(PostgresLoginThrottle::class, static fn (Container $c): PostgresLoginThrottle => new PostgresLoginThrottle(
-        $c->get(AccountDatabase::class)->open(...),
-        hash_hkdf('sha256', $c->get(AccountSettings::class)->tokenKey, 32, 'slim/account/admission/v1'),
-        $c->get(Clock::class)
-    ));
-    $container->set(RefreshCredentialGenerator::class, static fn (): RefreshCredentialGenerator => new RandomRefreshCredential());
+    $container->set(PostgresLoginThrottle::class, static fn (Container $c): PostgresLoginThrottle =>
+        new PostgresLoginThrottle(
+            $c->get(AccountDatabase::class)->open(...),
+            hash_hkdf('sha256', $c->get(AccountSettings::class)->tokenKey(), 32, 'slim/account/admission/v1'),
+            $c->get(Clock::class)
+        ));
+    $container->set(RefreshCredentialGenerator::class, static fn (): RefreshCredentialGenerator =>
+        new RandomRefreshCredential());
     $container->set(AuthenticationTokenPolicy::class, static fn (): AuthenticationTokenPolicy =>
         new AuthenticationTokenPolicy(
             new DateInterval('PT15M'),

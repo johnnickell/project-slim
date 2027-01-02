@@ -45,7 +45,7 @@ final readonly class CurrentAccountPrincipal
      */
     public function read(#[SensitiveParameter] string $access): array
     {
-        return $this->resolve($access)->view;
+        return $this->resolve($access)->view();
     }
 
     /**

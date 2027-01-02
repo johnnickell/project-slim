@@ -53,7 +53,7 @@ final readonly class RevokeRolePermissionAction
         /** @var array{expected_revision: string, confirm: true} $input */
         $input = $request->getAttribute(AccountInput::class);
         $command = new RevokePermissionFromCustomRole(
-            AccountActionSecurity::principal($request)->userId,
+            AccountActionSecurity::principal($request)->userId(),
             RoleId::fromString(CatalogInput::id($request, 'roleId')),
             PermissionId::fromString(CatalogInput::id($request, 'permissionId')),
             CatalogInput::roleRevision($input['expected_revision'])

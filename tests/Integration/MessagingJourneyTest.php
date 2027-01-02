@@ -27,15 +27,15 @@ final class MessagingJourneyTest extends TestCase
 
         $commandBus = $container->get(CommandBus::class);
         $commandBus->execute(new RecordJourneyCommand('command-ready'));
-        self::assertSame(['command-ready'], $container->get(RecordingCommandHandler::class)->handled);
-        self::assertSame([RecordJourneyCommand::class], $container->get(RecordingCommandFilter::class)->processed);
+        self::assertSame(['command-ready'], $container->get(RecordingCommandHandler::class)->handled());
+        self::assertSame([RecordJourneyCommand::class], $container->get(RecordingCommandFilter::class)->processed());
 
         $queryBus = $container->get(QueryBus::class);
         self::assertSame('answer:query-ready', $queryBus->fetch(new ReadJourneyQuery('query-ready')));
-        self::assertSame([ReadJourneyQuery::class], $container->get(RecordingQueryFilter::class)->processed);
+        self::assertSame([ReadJourneyQuery::class], $container->get(RecordingQueryFilter::class)->processed());
 
         $eventDispatcher = $container->get(EventDispatcher::class);
         $eventDispatcher->trigger(new JourneyRecorded('event-ready'));
-        self::assertSame(['event-ready'], $container->get(RecordingEventSubscriber::class)->received);
+        self::assertSame(['event-ready'], $container->get(RecordingEventSubscriber::class)->received());
     }
 }

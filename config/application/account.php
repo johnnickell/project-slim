@@ -43,12 +43,12 @@ return static function (Container $container): void {
         $c->get(PostgresPasswordResetGrants::class)
     ));
     $container->set(SodiumInvitationCipher::class, static fn (Container $c): SodiumInvitationCipher =>
-        new SodiumInvitationCipher($c->get(AccountSettings::class)->deliveryKey));
+        new SodiumInvitationCipher($c->get(AccountSettings::class)->deliveryKey()));
     $container->set(CredentialDeliveryProvider::class, static function (Container $c): CredentialDeliveryProvider {
         $capture = getenv('ACCOUNT_MAIL_CAPTURE_DIR');
         $useCapture = InvitationMail::usesCapture(getenv('MAILER_DSN'), $capture);
         $grants = $c->get(PostgresActivationGrants::class);
-        $origin = $c->get(AccountSettings::class)->origin;
+        $origin = $c->get(AccountSettings::class)->origin();
         if ($useCapture && $capture !== false) {
             $sink = new CapturedInvitationMail(AccountSettings::privateDirectory($capture));
 

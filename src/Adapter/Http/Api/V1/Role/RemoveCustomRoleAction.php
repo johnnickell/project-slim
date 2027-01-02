@@ -49,7 +49,7 @@ final readonly class RemoveCustomRoleAction
         /** @var array{expected_revision: string, confirm: true} $input */
         $input = $request->getAttribute(AccountInput::class);
         $command = new RemoveCustomRole(
-            AccountActionSecurity::principal($request)->userId,
+            AccountActionSecurity::principal($request)->userId(),
             RoleId::fromString(CatalogInput::id($request, 'roleId')),
             CatalogInput::roleRevision($input['expected_revision'])
         );

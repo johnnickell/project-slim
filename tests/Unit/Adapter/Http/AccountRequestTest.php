@@ -13,7 +13,6 @@ use App\Adapter\Http\Api\V1\Auth\ActivateAction;
 use App\Adapter\Http\Api\V1\Auth\LoginAction;
 use App\Adapter\Http\Api\V1\Auth\RefreshAction;
 use DateTimeImmutable;
-use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -26,6 +25,7 @@ use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
 use Slim\Psr7\Response;
+use Tests\Fixture\MutableClock;
 
 /**
  * Class AccountRequestTest
@@ -177,16 +177,7 @@ final class AccountRequestTest extends TestCase
      */
     public function testCsrfProofExpiresAtItsAdvertisedDeadline(): void
     {
-        $clock = new class(new DateTimeImmutable('2030-04-01T00:00:00Z')) implements Clock {
-            public function __construct(public DateTimeImmutable $at)
-            {
-            }
-
-            public function now(): DateTimeImmutable
-            {
-                return $this->at;
-            }
-        };
+        $clock = new MutableClock(new DateTimeImmutable('2030-04-01T00:00:00Z'));
         $csrf = new BrowserCsrf(str_repeat('k', 32), $clock);
         $nonce = str_repeat('a', 64);
         $issued = $csrf->issue($nonce);
@@ -195,7 +186,7 @@ final class AccountRequestTest extends TestCase
             ->withHeader('X-CSRF-Proof', $issued['proof']);
 
         self::assertTrue($csrf->accepts($request));
-        $clock->at = new DateTimeImmutable('@'.$issued['expires_at']);
+        $clock->setTime(new DateTimeImmutable('@'.$issued['expires_at']));
         self::assertFalse($csrf->accepts($request));
     }
 

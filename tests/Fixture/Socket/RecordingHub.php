@@ -12,12 +12,27 @@ use Symfony\Component\Mercure\Update;
 
 final class RecordingHub implements HubInterface
 {
-    /** @var Update[] */
-    public array $updates = [];
+    /** @var list<Update> */
+    private array $updates = [];
 
     public function getUrl(): string { return 'http://recording-hub/.well-known/mercure'; }
     public function getPublicUrl(): string { return $this->getUrl(); }
     public function getProvider(): TokenProviderInterface { return new StaticTokenProvider('test'); }
     public function getFactory(): ?TokenFactoryInterface { return null; }
-    public function publish(Update $update): string { $this->updates[] = $update; return 'recorded'; }
+    public function publish(Update $update): string
+    {
+        $this->updates[] = $update;
+
+        return 'recorded';
+    }
+
+    /**
+     * Returns the updates published to this hub
+     *
+     * @return list<Update>
+     */
+    public function updates(): array
+    {
+        return $this->updates;
+    }
 }

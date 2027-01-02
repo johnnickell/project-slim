@@ -8,13 +8,21 @@ use Fight\Common\Domain\Messaging\Command\Command;
 
 final readonly class RecordJourneyCommand implements Command
 {
-    public function __construct(public string $value)
+    public function __construct(private string $value)
     {
     }
 
     public static function fromArray(array $data): static
     {
         return new self((string) $data['value']);
+    }
+
+    /**
+     * Returns the value to record
+     */
+    public function value(): string
+    {
+        return $this->value;
     }
 
     public function toArray(): array

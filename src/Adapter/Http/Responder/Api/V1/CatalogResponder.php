@@ -48,9 +48,9 @@ final readonly class CatalogResponder
     {
         if ($view instanceof RoleMembership) {
             return $this->response->respond([
-                'role_id'     => $view->roleId->toString(),
-                'revision'    => $view->revision->toString(),
-                'permissions' => array_map(self::record(...), $view->permissions)
+                'role_id'     => $view->roleId()->toString(),
+                'revision'    => $view->revision()->toString(),
+                'permissions' => array_map(self::record(...), $view->permissions())
             ]);
         }
 

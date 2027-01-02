@@ -55,7 +55,12 @@ final readonly class RevokeOwnedSessionAction
         $targetId = RefreshSessionId::fromString($targetArgument);
 
         try {
-            $this->commandBus->execute(new RevokeSession($principal->userId, $principal->sessionId, $targetId, null));
+            $this->commandBus->execute(new RevokeSession(
+                $principal->userId(),
+                $principal->sessionId(),
+                $targetId,
+                null
+            ));
         } catch (ResourceNotFound | PermissionDenied) {
             throw new StateConflict();
         } catch (RuleViolation) {

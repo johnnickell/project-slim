@@ -92,8 +92,8 @@ final class AccountSettingsTest extends TestCase
 
         $settings = AccountSettings::prepare($path, self::ORIGIN, $publication);
 
-        self::assertSame(str_repeat('a', 32), $settings->tokenKey);
-        self::assertSame(str_repeat('b', 32), $settings->deliveryKey);
+        self::assertSame(str_repeat('a', 32), $settings->tokenKey());
+        self::assertSame(str_repeat('b', 32), $settings->deliveryKey());
         self::assertSame(self::settings(), file_get_contents($path.'/settings.json'));
         self::assertFalse(file_exists($path.'/.staged'));
         $this->expectExceptionMessage('These account settings already have a different origin.');

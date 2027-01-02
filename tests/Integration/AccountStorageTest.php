@@ -56,9 +56,9 @@ final class AccountStorageTest extends PostgresTestCase
         $first = AccountSettings::prepare($this->directory, 'https://task.example.test');
         $again = AccountSettings::prepare($this->directory, 'https://task.example.test');
 
-        self::assertTrue(hash_equals($first->tokenKey, $again->tokenKey));
-        self::assertTrue(hash_equals($first->deliveryKey, $again->deliveryKey));
-        self::assertFalse(hash_equals($first->tokenKey, $first->deliveryKey));
+        self::assertTrue(hash_equals($first->tokenKey(), $again->tokenKey()));
+        self::assertTrue(hash_equals($first->deliveryKey(), $again->deliveryKey()));
+        self::assertFalse(hash_equals($first->tokenKey(), $first->deliveryKey()));
     }
 
     /**

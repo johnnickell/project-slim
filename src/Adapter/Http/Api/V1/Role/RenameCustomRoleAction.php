@@ -54,7 +54,7 @@ final readonly class RenameCustomRoleAction
         $input = $request->getAttribute(AccountInput::class);
         $roleId = RoleId::fromString(CatalogInput::id($request, 'roleId'));
         $command = new RenameCustomRole(
-            AccountActionSecurity::principal($request)->userId,
+            AccountActionSecurity::principal($request)->userId(),
             $roleId,
             CatalogInput::roleName($input['name']),
             CatalogInput::roleRevision($input['expected_revision'])
