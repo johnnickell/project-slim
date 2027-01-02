@@ -436,6 +436,33 @@ conflict. If intake cannot be confirmed, JSend `503` includes the original `data
 An independently authorized operator must inspect that exact record through restricted storage access. This route
 grants no inspection, retry, resend, directory or Role administration access.
 
+### Ordinary invitation runtime flow
+
+![Ordinary invitation runtime flow: live admission and one issuance command, fenced commit, then configured delivery and confirmed intake. An unconfirmed outcome returns the original ID without replay.](http-api/ordinary-invitation-flow.png)
+
+[Editable SVG](http-api/ordinary-invitation-flow.svg). From `docs/engineering/http-api`, render with
+`sips -s format png ordinary-invitation-flow.svg --out ordinary-invitation-flow.png`.
+This source trace describes existing implementation `2993d746e91e9af4fc10e6eca67bf6b8572feb27`.
+Numbers show runtime order, not static dependencies. Only ordinary issuance is shown; global transport, activation
+and bootstrap recovery are outside the view.
+
+| Step | Source trace |
+| --- | --- |
+| 1. Match → admit → validate | [Invitation route](../../config/routes/04-invitations.php) adds `AccountActionSecurity` last so it runs first. [`process()`](../../src/Adapter/Http/Account/AccountActionSecurity.php) uses the [live principal](../../src/Adapter/Persistence/Account/CurrentAccountPrincipal.php) and the matched Action’s `INVITE_USERS` declaration before [`AccountInput::process()`](../../src/Adapter/Http/Account/AccountInput.php) reads bounded JSON against the Action’s rules. |
+| 2. Dispatch → bind → route | [`IssueInvitationAction::handle()`](../../src/Adapter/Http/Api/V1/Invitation/IssueInvitationAction.php) allocates the User ID and dispatches `InvitePendingUser` once with the admitted actor. [Common bus wiring](../../config/common/command.php) routes indirectly through `CommandPipeline` and `RoutingCommandBus`. [Invitation composition](../../config/application/account-invitations.php) adds [`PostgresInvitationAdmission::process()`](../../src/Adapter/Persistence/Account/PostgresInvitationAdmission.php) to bind the actor from the actual command while forwarding the original message to the registered handler. |
+| 3. Fence → write → commit | [`PostgresAccountUnitOfWork::commitTransactional()`](../../src/Adapter/Persistence/Account/PostgresAccountUnitOfWork.php) wraps [Common’s DBAL transaction](https://github.com/johnnickell/fight-common/blob/7c13915cdd69eec4224d43891fee9eed09033e46/src/Adapter/Persistence/Doctrine/DbalTransactionalUnitOfWork.php). Before package writes, it takes the writer fence on the same connection and calls `admit()` to recheck the active command actor and lock that User’s explicit grant. AccessControl’s [`InvitePendingUserHandler::handle()`](https://github.com/johnnickell/fight-access-control/blob/675b87c41db1f826328d0a12390cf3fc5616b794/src/Application/AccessControl/User/CommandHandler/InvitePendingUserHandler.php) resolves managed `ROLE_USER`, uses the [Role-reference check](../../src/Adapter/Persistence/Account/PostgresUsers.php) in `addWithRoleAssignments()`, then adds the activation grant with queued delivery and the `USER_INVITED` audit. [Account composition](../../config/application/account.php) shares the Doctrine Database Abstraction Layer (DBAL) connection for these stores. |
+| 4. Commit → event → delivery | The handler emits `UserInvited` only after commit returns. [Invitation composition](../../config/application/account-invitations.php) registers the callback on Common’s [synchronous event dispatcher](../../config/common/event.php). [`InvitationDeliverySubscriber::onUserInvited()`](https://github.com/johnnickell/fight-access-control/blob/675b87c41db1f826328d0a12390cf3fc5616b794/src/Application/AccessControl/ActivationGrant/EventSubscriber/InvitationDeliverySubscriber.php) dispatches the distinct `DeliverUserInvitation` command. [Account composition](../../config/application/account.php) routes it to [`DeliverUserInvitationHandler`](https://github.com/johnnickell/fight-access-control/blob/675b87c41db1f826328d0a12390cf3fc5616b794/src/Application/AccessControl/ActivationGrant/CommandHandler/DeliverUserInvitationHandler.php), which claims the exact delivery, invokes configured [`InvitationMail`](../../src/Adapter/Mail/Account/InvitationMail.php) outside the claim transaction, and records its outcome separately. |
+| 5. Result or uncertainty | [`InvitationResponder::respond()`](../../src/Adapter/Http/Responder/Api/V1/Invitation/InvitationResponder.php) formats no-store `202` once issuance returns, or `503` when the Action catches `DbalTransactionOutcomeUncertain`. Both use the allocated ID. The uncertain branch skips `UserInvited` and is not proof of rollback; the caller must not replay issuance. A delivery failure does not undo a confirmed commit or make `202` a mail receipt. |
+
+The [Action test](../../tests/Unit/Adapter/Http/Api/V1/Invitation/IssueInvitationActionTest.php) supplies the typed
+uncertain outcome and checks the original ID without replay. No lost PostgreSQL acknowledgment was induced.
+The [PostgreSQL issuance test](../../tests/Integration/InvitationIssuanceTest.php) uses a **separate normal commit**
+to check exact-ID restricted inspection, invite-only read denial and committed effects before private capture.
+The [delivery failure test](../../tests/Integration/PostgresInvitationDeliveryTest.php) checks recovery of the same
+ordinary grant and delivery ID. AccessControl’s [locked package evidence](https://github.com/johnnickell/fight-access-control/blob/675b87c41db1f826328d0a12390cf3fc5616b794/planning/tasks/00269-TASK.md#completion-notes)
+models both uncertain outcomes without replay and late-write rollback. Local capture is not inbox receipt;
+this view does not verify production transport or activation.
+
 ## Custom Role definitions and permissions
 
 [The Role routes](../../config/routes/03-catalog.php) declare exact write grants separately from catalog reads.
@@ -536,7 +563,7 @@ bootstrap eligibility or closure.
 ## Locked PHP contracts
 
 [Composer's lock](../../composer.lock) selects Common **v2.2.0** (`7c13915cdd69eec4224d43891fee9eed09033e46`)
-and AccessControl **v0.13.0** (`af3d08573fd7f1e3c6347c667d1df8c0023b729f`). Slim uses Common's configured
+and AccessControl **v0.14.0** (`675b87c41db1f826328d0a12390cf3fc5616b794`). Slim uses Common's configured
 bus, transactional port, password/JWT adapters and safe HTTP policy; AccessControl supplies the aggregate transitions,
 activation and reset delivery workers, synchronous `UserAuthentication`, `PasswordManagement`, `SessionLifecycle`,
 `TokenIssuer` and repository

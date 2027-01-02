@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="867" viewBox="0 0 1100 867" role="img" aria-labelledby="title desc">
+  <title id="title">Ordinary invitation issuance in Slim</title>
+  <desc id="desc">The matched POST checks live Bearer authority before bounded email input. One typed issuance command reaches the AccessControl handler through the Common pipeline, which binds the admitted actor for the fenced grant check. The pending User, managed membership, activation grant with queued delivery, and audit commit together. Confirmed commit permits the configured delivery attempt and a 202 intake response. A typed unconfirmed outcome yields 503 with the original User ID for independently authorized inspection, without replay.</desc>
+  <rect width="1100" height="867" fill="#f7f9fc"/>
+  <g font-family="Arial, sans-serif" fill="#14243b" font-size="16">
+    <text x="28" y="36" font-size="26" font-weight="bold">Ordinary invitation issuance in Slim</text>
+    <text x="28" y="61">Existing implementation · 2993d746e91e9af4fc10e6eca67bf6b8572feb27</text>
+    <path d="M28 81H65" fill="none" stroke="#435d76" stroke-width="2" stroke-dasharray="3 4"/>
+    <path d="M62 76L70 81L62 86Z" fill="#435d76"/>
+    <text x="79" y="86">Runtime order and outcome branches, not static dependencies</text>
+
+    <rect x="28" y="104" width="718" height="91" rx="8" fill="#e1eaf5"/>
+    <text x="45" y="128" font-size="18" font-weight="bold">1 · Slim matches POST /api/v1/invitations</text>
+    <text x="45" y="153">AccountActionSecurity checks live Bearer authority for explicit INVITE_USERS.</text>
+    <text x="45" y="176">AccountInput then applies bounded JSON and the Action’s email-only rules.</text>
+    <rect x="789" y="104" width="283" height="91" rx="8" fill="#f3e8de"/>
+    <text x="805" y="130" font-weight="bold">Admission or input refused</text>
+    <text x="805" y="154">Safe error; no dispatch or</text>
+    <text x="805" y="176">invitation writes.</text>
+
+    <rect x="28" y="209" width="718" height="112" rx="8" fill="#e1eaf5"/>
+    <text x="45" y="233" font-size="18" font-weight="bold">2 · IssueInvitationAction dispatches InvitePendingUser once</text>
+    <text x="45" y="258">Use the admitted actor, one new User ID and the validated email.</text>
+    <text x="45" y="281">Indirect: Common CommandPipeline runs PostgresInvitationAdmission to bind</text>
+    <text x="45" y="304">the actual command actor; the Common router invokes InvitePendingUserHandler.</text>
+
+    <rect x="28" y="335" width="718" height="204" rx="8" fill="#e1eef3" stroke="#9bb6c3"/>
+    <text x="45" y="360" font-size="18" font-weight="bold">3 · One fenced issuance transaction · same DBAL connection</text>
+    <text x="45" y="386">Handler → PostgresAccountUnitOfWork → Common DBAL begins transaction.</text>
+    <text x="45" y="409">Take account_write_fence; admit() rechecks active actor and locks explicit grant.</text>
+    <text x="45" y="439">AccessControl resolves managed ROLE_USER, then persists in order:</text>
+    <text x="45" y="462">Pending User + membership via addWithRoleAssignments (Role-reference check)</text>
+    <text x="45" y="485">→ activation grant with queued delivery → actor-attributed USER_INVITED audit.</text>
+    <path d="M28 500H746" stroke="#9bb6c3"/>
+    <text x="45" y="524" font-weight="bold">Common DBAL commit · all issuance effects become durable together</text>
+
+    <rect x="789" y="335" width="283" height="85" rx="8" fill="#f3e8de"/>
+    <text x="805" y="361" font-weight="bold">Refusal or known rollback</text>
+    <text x="805" y="385">Safe error; no durable partial</text>
+    <text x="805" y="407">invitation or delivery attempt.</text>
+    <rect x="789" y="433" width="283" height="148" rx="8" fill="#f3e8de"/>
+    <text x="805" y="459" font-weight="bold">DBAL outcome unconfirmed</text>
+    <text x="805" y="483">Action catches typed outcome;</text>
+    <text x="805" y="505">safe no-store JSend 503 + original</text>
+    <text x="805" y="527">user_id. No success or replay.</text>
+    <text x="805" y="553">Independently authorized</text>
+    <text x="805" y="573">inspection of that exact ID only.</text>
+
+    <rect x="28" y="568" width="718" height="154" rx="8" fill="#e4efe5"/>
+    <text x="45" y="594" font-size="18" font-weight="bold">4 · After confirmed commit · delivery, not another issuance</text>
+    <text x="45" y="620">AccessControl emits UserInvited → Common event dispatcher →</text>
+    <text x="45" y="643">InvitationDeliverySubscriber dispatches DeliverUserInvitation via Common bus.</text>
+    <text x="45" y="666">DeliverUserInvitationHandler attempts the exact queued delivery via configured</text>
+    <text x="45" y="689">InvitationMail: private capture or SMTP. Failure leaves the same delivery record.</text>
+
+    <rect x="28" y="736" width="718" height="97" rx="8" fill="#e1eaf5"/>
+    <text x="45" y="762" font-size="18" font-weight="bold">5 · Issuance dispatch returns to Slim</text>
+    <text x="45" y="787">InvitationResponder: no-store JSend 202 + original user_id.</text>
+    <text x="45" y="810">Confirms intake, not inbox receipt or activation.</text>
+  </g>
+  <path d="M746 149H783 M387 195V203 M387 321V329 M746 380H783 M746 465H783 M387 539V562 M387 722V730"
+        fill="none" stroke="#435d76" stroke-width="2" stroke-dasharray="3 4"/>
+  <path d="M781 144L789 149L781 154Z M382 201L387 209L392 201Z M382 327L387 335L392 327Z
+           M781 375L789 380L781 385Z M781 460L789 465L781 470Z M382 560L387 568L392 560Z
+           M382 728L387 736L392 728Z" fill="#435d76"/>
+</svg>
