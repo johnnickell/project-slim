@@ -31,6 +31,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Slim\App;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
+use Tests\Fixture\MutableClock;
 
 /**
  * Class AccountAuthenticationTest
@@ -112,16 +113,7 @@ final class AccountAuthenticationTest extends PostgresTestCase
         $sessions = new PostgresRefreshSessions($connection);
         $roles = new PostgresRoleRepository($connection);
         $users = new PostgresUsers($connection, $roles, $sessions);
-        $clock = new class(new DateTimeImmutable('2030-01-02T12:00:00Z')) implements Clock {
-            public function __construct(public DateTimeImmutable $at)
-            {
-            }
-
-            public function now(): DateTimeImmutable
-            {
-                return $this->at;
-            }
-        };
+        $clock = new MutableClock(new DateTimeImmutable('2030-01-02T12:00:00Z'));
         AccountSettings::prepare($this->directory, 'https://preview.example.test');
         $container->set(Clock::class, static fn (): Clock => $clock);
 
@@ -177,7 +169,7 @@ final class AccountAuthenticationTest extends PostgresTestCase
         }
 
         $login = $authentication->login($email->canonical(), $password);
-        $clock->at = $clock->now()->modify('+10 seconds');
+        $clock->setTime($clock->now()->modify('+10 seconds'));
         $rotated = $lifecycle->refresh($login->getRefreshCredential()->toString());
         self::assertSame(RefreshOutcome::ROTATED, $rotated->getOutcome());
         $rotatedTokens = $rotated->getTokenSet();
@@ -199,7 +191,7 @@ final class AccountAuthenticationTest extends PostgresTestCase
         self::assertSame(403, $app->handle($request->withoutHeader('X-CSRF-Proof'))->getStatusCode());
         self::assertTrue($this->refreshState($connection) === $before, 'Invalid admission must not change session state');
 
-        $clock->at = $clock->now()->modify('+6 seconds');
+        $clock->setTime($clock->now()->modify('+6 seconds'));
         $terminal = $app->handle($this->refreshRequest($app, $stale));
         $this->assertSignedOut($terminal);
         [$expectedSessions, $expectedHistory] = $before;
@@ -218,13 +210,13 @@ final class AccountAuthenticationTest extends PostgresTestCase
 
         $otherAccess = $activation->getAccessToken()->toString();
         self::assertSame(200, $this->principal($app, $otherAccess)->getStatusCode());
-        $clock->at = $activation->getAccessTokenExpiresAt();
+        $clock->setTime($activation->getAccessTokenExpiresAt());
         $expired = $this->principal($app, $otherAccess);
         self::assertSame(401, $expired->getStatusCode());
         $this->assertRefusal($expired, 'Authentication required.');
 
         $before = $this->refreshState($connection);
-        $clock->at = $clock->now()->modify('+1 day');
+        $clock->setTime($clock->now()->modify('+1 day'));
         $this->assertSignedOut($app->handle($this->refreshRequest($app, $activation->getRefreshCredential()->toString())));
         self::assertTrue($this->refreshState($connection) === $before, 'Expiry must not rotate or revoke the session');
     }

@@ -74,7 +74,7 @@ final readonly class PostgresCatalogReads implements QueryHandler
             $query instanceof GetPermissionById => self::permission(
                 $this->permissionById($query->getPermissionId())
             ),
-            $query instanceof GetRoleMembership => $this->membership($query->roleId),
+            $query instanceof GetRoleMembership => $this->membership($query->roleId()),
             default => throw new LogicException('Unsupported catalog query.')
         };
     }

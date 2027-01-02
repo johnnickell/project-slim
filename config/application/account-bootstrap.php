@@ -47,6 +47,7 @@ return static function (Container $container): void {
         )
     ]);
 
+    $container->set(ManagedPolicy::class, static fn (): ManagedPolicy => $policy);
     $container->set('account.bootstrap.system_id', SystemId::generate(...));
     $container->set(
         BootstrapEvidenceRepository::class,
@@ -59,7 +60,7 @@ return static function (Container $container): void {
     );
     $container->set(BootstrapSuperAdminHandler::class, static fn (Container $container): BootstrapSuperAdminHandler =>
         new BootstrapSuperAdminHandler(
-            $policy,
+            $container->get(ManagedPolicy::class),
             $container->get(BootstrapEvidenceRepository::class),
             $container->get(PostgresUsers::class),
             $container->get(PostgresRoleRepository::class),

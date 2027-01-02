@@ -16,7 +16,7 @@ final readonly class GetRoleMembership implements Query
     /**
      * Constructs GetRoleMembership
      */
-    public function __construct(public RoleId $roleId)
+    public function __construct(private RoleId $roleId)
     {
     }
 
@@ -30,6 +30,14 @@ final readonly class GetRoleMembership implements Query
         }
 
         return new self(RoleId::fromString($data['role_id']));
+    }
+
+    /**
+     * Returns the requested Role identifier
+     */
+    public function roleId(): RoleId
+    {
+        return $this->roleId;
     }
 
     /**

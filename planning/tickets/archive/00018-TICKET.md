@@ -76,7 +76,7 @@ React and PostgreSQL parity checks. This TICKET does not authorize implementatio
 | Order | Record | Parent | Status | Dependency history | Unfinished blockers | Location |
 | --- | --- | --- | --- | --- | --- | --- |
 | — | [TASK-00024 — Browse the Users directory](../../tasks/archive/00024-TASK.md) | [TICKET-00018](00018-TICKET.md) | done | [TASK-00019](../../tasks/archive/00019-TASK.md), [TASK-00032](../../tasks/archive/00032-TASK.md) | — | archived |
-| — | [TASK-00074 — Issue an ordinary invitation through Slim HTTP](../../tasks/00074-TASK.md) | [TICKET-00018](00018-TICKET.md) | needs-info | — | — | live |
+| — | [TASK-00074 — Issue an ordinary invitation through Slim HTTP](../../tasks/00074-TASK.md) | [TICKET-00018](00018-TICKET.md) | done | — | — | live |
 <!-- planning:children:end -->
 
 ## Progress

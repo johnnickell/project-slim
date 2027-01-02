@@ -39,7 +39,7 @@ final class AccountMigrationsTest extends TestCase
 
     private const array SQL = [
         'account', 'account-ready', 'catalog', 'custom-roles', 'role-audit', 'users-directory', 'account-audit',
-        'bootstrap'
+        'bootstrap', 'invitation-admission'
     ];
     private Connection $admin;
     private Connection $connection;
@@ -88,10 +88,10 @@ final class AccountMigrationsTest extends TestCase
         $process = $this->prepare();
         self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
         $history = $this->history();
-        $versions = array_map(static fn (int $version): string => self::VERSION_PREFIX.$version, range(1, 7));
+        $versions = array_map(static fn (int $version): string => self::VERSION_PREFIX.$version, range(1, 8));
         self::assertSame($versions, array_column($history, 'version'));
         $opened = AccountDatabase::configured($this->url)->open();
-        self::assertSame(7, $opened->fetchOne('SELECT version FROM account_schema'));
+        self::assertSame(8, $opened->fetchOne('SELECT version FROM account_schema'));
         $opened->close();
         self::assertSame(0, $this->prepare()->getExitCode());
         self::assertSame($history, $this->history());
@@ -266,7 +266,7 @@ final class AccountMigrationsTest extends TestCase
         $before = $this->accountRows();
         $table = $this->connection->fetchOne("SELECT 'account_user'::regclass::oid");
         if ($previous >= 4) {
-            $auditTable = $previous === 6 ? 'account_audit' : 'account_role_audit';
+            $auditTable = $previous >= 6 ? 'account_audit' : 'account_role_audit';
             $auditId = UserId::generate()->toString();
             $this->connection->insert($auditTable, [
                 'id' => $auditId, 'evidence' => json_encode(['id' => $auditId], JSON_THROW_ON_ERROR)
@@ -296,7 +296,8 @@ final class AccountMigrationsTest extends TestCase
         self::assertSame($previous, $this->connection->fetchOne(
             'SELECT count(*) FROM doctrine_migration_versions WHERE execution_time IS NULL'
         ));
-        self::assertCount(7, $this->history());
+        self::assertCount(8, $this->history());
+        self::assertSame(0, $this->connection->fetchOne('SELECT count(*) FROM account_invitation_grant'));
         if (isset($auditBefore, $auditOid)) {
             self::assertSame($auditOid, $this->connection->fetchOne("SELECT 'account_audit'::regclass::oid"));
             self::assertSame($auditBefore, $this->connection->fetchAllAssociative('SELECT * FROM account_audit'));
@@ -318,6 +319,7 @@ final class AccountMigrationsTest extends TestCase
         yield 'upgrade tracked schema 5' => [5, true];
         yield 'upgrade untracked schema 6' => [6];
         yield 'upgrade tracked schema 6' => [6, true];
+        yield 'upgrade tracked schema 7' => [7, true];
     }
 
     /**

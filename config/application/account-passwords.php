@@ -39,14 +39,14 @@ return static function (Container $container): void {
     $container->set(PasswordResetDeliveryCipher::class, static fn (Container $container): PasswordResetDeliveryCipher =>
         new SodiumInvitationCipher(hash_hkdf(
             'sha256',
-            $container->get(AccountSettings::class)->deliveryKey,
+            $container->get(AccountSettings::class)->deliveryKey(),
             32,
             'slim/account/password-reset/v1'
         )));
     $container->set(PasswordResetMail::class, static fn (Container $container): PasswordResetMail =>
         new PasswordResetMail(
             $container->get(PostgresPasswordResetGrants::class),
-            $container->get(AccountSettings::class)->origin,
+            $container->get(AccountSettings::class)->origin(),
             static function (PasswordResetDeliveryId $id, string $email, #[SensitiveParameter] string $link): bool {
                 $capture = getenv('ACCOUNT_MAIL_CAPTURE_DIR');
                 if ($capture === false || getenv('MAILER_DSN') !== false) {

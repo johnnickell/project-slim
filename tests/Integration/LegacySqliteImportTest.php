@@ -276,7 +276,7 @@ final class LegacySqliteImportTest extends PostgresTestCase
 
         $attempts = new PDO('sqlite:'.$admission);
         $attempts->exec('CREATE TABLE attempt (bucket TEXT NOT NULL, at INTEGER NOT NULL) STRICT');
-        $key = hash_hkdf('sha256', $this->settings->tokenKey, 32, 'slim/account/admission/v1');
+        $key = hash_hkdf('sha256', $this->settings->tokenKey(), 32, 'slim/account/admission/v1');
         $bucket = hash_hmac('sha256', 'email:'.self::EMAIL, $key);
         $insert = $attempts->prepare('INSERT INTO attempt VALUES (?, ?)');
         for ($i = 1; $i <= 5; ++$i) {
@@ -295,7 +295,7 @@ final class LegacySqliteImportTest extends PostgresTestCase
                 ActivationDeliveryId::generate()->toString(), self::EMAIL, $created, $created, $created
             ]);
         $reset = bin2hex(random_bytes(32));
-        $key = hash_hkdf('sha256', $this->settings->deliveryKey, 32, 'slim/account/password-reset/v1');
+        $key = hash_hkdf('sha256', $this->settings->deliveryKey(), 32, 'slim/account/password-reset/v1');
         $source->prepare("INSERT INTO account_password_reset VALUES (9, ?, ?, 2, 5, ?, ?, NULL, NULL, 0, ?, ?, ?,
             'pending', ?, NULL, NULL, NULL, 0, NULL, NULL, NULL)")->execute([
                 PasswordResetGrantId::generate()->toString(), $this->user, hash('sha256', $reset), $expires,

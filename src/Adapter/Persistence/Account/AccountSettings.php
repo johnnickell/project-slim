@@ -19,9 +19,9 @@ final readonly class AccountSettings
      * Constructs AccountSettings
      */
     private function __construct(
-        public string $origin,
-        #[SensitiveParameter] public string $tokenKey,
-        #[SensitiveParameter] public string $deliveryKey
+        private string $origin,
+        #[SensitiveParameter] private string $tokenKey,
+        #[SensitiveParameter] private string $deliveryKey
     ) {
     }
 
@@ -117,6 +117,30 @@ final readonly class AccountSettings
         }
 
         return $value;
+    }
+
+    /**
+     * Returns the prepared HTTPS origin
+     */
+    public function origin(): string
+    {
+        return $this->origin;
+    }
+
+    /**
+     * Returns the binary token key
+     */
+    public function tokenKey(): string
+    {
+        return $this->tokenKey;
+    }
+
+    /**
+     * Returns the binary delivery key
+     */
+    public function deliveryKey(): string
+    {
+        return $this->deliveryKey;
     }
 
     /**

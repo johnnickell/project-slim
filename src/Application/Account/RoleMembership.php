@@ -18,7 +18,33 @@ final readonly class RoleMembership
      *
      * @phpstan-param list<PermissionView> $permissions
      */
-    public function __construct(public RoleId $roleId, public RoleRevision $revision, public array $permissions)
+    public function __construct(private RoleId $roleId, private RoleRevision $revision, private array $permissions)
     {
+    }
+
+    /**
+     * Returns the Role identifier
+     */
+    public function roleId(): RoleId
+    {
+        return $this->roleId;
+    }
+
+    /**
+     * Returns the Role revision for this membership snapshot
+     */
+    public function revision(): RoleRevision
+    {
+        return $this->revision;
+    }
+
+    /**
+     * Returns the assigned permissions
+     *
+     * @phpstan-return list<PermissionView>
+     */
+    public function permissions(): array
+    {
+        return $this->permissions;
     }
 }

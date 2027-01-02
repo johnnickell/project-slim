@@ -49,7 +49,7 @@ final readonly class AccountActionSecurity implements MiddlewareInterface
         $permissions = ActionAccess::inspect(RouteContext::fromRequest($request)->getRoute()?->getCallable());
         $principal = $this->principals->resolve(AccountInput::bearer($request));
         foreach ($permissions as $permission) {
-            if (!in_array($permission, $principal->view['permissions'], true)) {
+            if (!in_array($permission, $principal->view()['permissions'], true)) {
                 throw new PermissionDenied();
             }
         }

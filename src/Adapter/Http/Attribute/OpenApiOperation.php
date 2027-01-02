@@ -37,14 +37,86 @@ final readonly class OpenApiOperation
      * @phpstan-param array<string, array<string, mixed>> $queryParameters
      */
     public function __construct(
-        public string $operationId,
-        public string $summary,
-        public string $responder,
-        public array $bodyProperties,
-        public array $uuidPathParameters = [],
-        public string $security = 'bearer',
-        public string $origin = 'Exact same HTTPS Origin required',
-        public array $queryParameters = []
+        private string $operationId,
+        private string $summary,
+        private string $responder,
+        private array $bodyProperties,
+        private array $uuidPathParameters = [],
+        private string $security = 'bearer',
+        private string $origin = 'Exact same HTTPS Origin required',
+        private array $queryParameters = []
     ) {
+    }
+
+    /**
+     * Returns the operation identifier
+     */
+    public function operationId(): string
+    {
+        return $this->operationId;
+    }
+
+    /**
+     * Returns the operation summary
+     */
+    public function summary(): string
+    {
+        return $this->summary;
+    }
+
+    /**
+     * Returns the class that describes the operation response
+     *
+     * @phpstan-return class-string
+     */
+    public function responder(): string
+    {
+        return $this->responder;
+    }
+
+    /**
+     * Returns the required JSON body properties
+     *
+     * @phpstan-return array<string, array<string, mixed>>
+     */
+    public function bodyProperties(): array
+    {
+        return $this->bodyProperties;
+    }
+
+    /**
+     * Returns the names of required UUID path parameters
+     *
+     * @phpstan-return list<string>
+     */
+    public function uuidPathParameters(): array
+    {
+        return $this->uuidPathParameters;
+    }
+
+    /**
+     * Returns the security scheme
+     */
+    public function security(): string
+    {
+        return $this->security;
+    }
+
+    /**
+     * Returns the description of the Origin requirement
+     */
+    public function origin(): string
+    {
+        return $this->origin;
+    }
+
+    /**
+     * Returns the query parameter schemas
+     *
+     * @phpstan-return array<string, array<string, mixed>>
+     */
+    public function queryParameters(): array
+    {
+        return $this->queryParameters;
     }
 }

@@ -40,35 +40,35 @@ final class RoleWriteMetadataTest extends TestCase
         $operations = new ReflectionMethod($action, 'handle')->getAttributes(OpenApiOperation::class);
         self::assertCount(1, $operations);
         $operation = $operations[0]->newInstance();
-        self::assertSame($operationId, $operation->operationId);
-        self::assertSame('bearer', $operation->security);
-        self::assertSame($fields, array_keys($operation->bodyProperties));
-        self::assertSame($pathParameters, $operation->uuidPathParameters);
+        self::assertSame($operationId, $operation->operationId());
+        self::assertSame('bearer', $operation->security());
+        self::assertSame($fields, array_keys($operation->bodyProperties()));
+        self::assertSame($pathParameters, $operation->uuidPathParameters());
         if (in_array('confirm', $fields, true)) {
-            self::assertTrue($operation->bodyProperties['confirm']['const']);
+            self::assertTrue($operation->bodyProperties()['confirm']['const']);
         }
 
         $declared = [];
-        $responder = new ReflectionMethod($operation->responder, 'respond');
+        $responder = new ReflectionMethod($operation->responder(), 'respond');
         foreach ($responder->getAttributes(OpenApiResponse::class) as $entry) {
             $response = $entry->newInstance();
-            if ($response->operationId === $operationId) {
+            if ($response->operationId() === $operationId) {
                 $declared[] = $response;
             }
         }
         self::assertCount(1, $declared);
         $response = $declared[0];
-        self::assertSame($status, $response->status);
-        self::assertSame($successFields, $response->successData['required'] ?? []);
-        $errors = array_keys($response->failures);
+        self::assertSame($status, $response->status());
+        self::assertSame($successFields, $response->successData()['required'] ?? []);
+        $errors = array_keys($response->failures());
         sort($errors);
         $expectedErrors = $pathParameters === [] ? [400, 401, 403, 409, 413, 415, 500] : [
             400, 401, 403, 404, 409, 413, 415, 500
         ];
         self::assertSame($expectedErrors, $errors);
-        self::assertStringContainsString('WWW-Authenticate: Bearer', $response->failures[401]);
+        self::assertStringContainsString('WWW-Authenticate: Bearer', $response->failures()[401]);
         if ($operationId === 'account_role_grant') {
-            self::assertStringContainsString('ineligible Permission', $response->failures[409]);
+            self::assertStringContainsString('ineligible Permission', $response->failures()[409]);
         }
     }
 

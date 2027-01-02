@@ -29,6 +29,9 @@ passing its path to the same command. This is a diagnostic, not an extra gate:
 git ls-files -z -- '*.php' | xargs -0 ./bin/exec vendor/bin/phpcs --standard=phpcs.xml -s --report=summary
 ```
 
+The installed Slevomat public-property sniff also checks constructor promotion and asymmetric public read visibility.
+It runs on the existing PHPCS gate paths; pass other maintained paths explicitly for diagnosis.
+
 **Formatting gap:** this wider check reports existing drift in `config/common/command.php`,
 `config/routes/01-account.php` and `scripts/test.php`. Format those scopes in a follow-up before expanding the
 existing gate. Do not exclude maintained scaffolding or test fixtures from the rule. **Script-language exception:**
@@ -98,12 +101,10 @@ on a disposable store, not an active installation. An ordinary create entry stil
   uses canonical package messages and repositories with no forwarding aliases. Inspect imports for a meaningful
   Fight helper and require a `use function` import if one is used; neither sampled entry calls a namespaced helper.
   These traces are not a repository-wide SOLID or domain-model review.
-- **Layout and visibility gaps:** The owned `Application/Account` directory mixes catalog and bootstrap
-  responsibilities; `AccountPrincipal` exposes public
-  promoted fields consumed by account authorization and response code. Plan moves and visibility changes with
-  callers, autoloading and public use checked first. Slim's Users directory uses package Domain queries and has no
-  owned aggregate to assess.
-  Do not add a forwarding layer or invent a Slim aggregate to satisfy the layout.
+- **Layout gap:** The owned `Application/Account` directory mixes catalog and bootstrap responsibilities.
+  Plan moves with callers, autoloading and public use checked first. Slim's Users directory uses package Domain
+  queries and has no owned aggregate to assess. Do not add a forwarding layer or invent a Slim aggregate to
+  satisfy the layout.
 - **Coverage review:** For the [Home Action](../../src/Adapter/Http/Action/Web/HomeAction.php) and
   [Home Responder](../../src/Adapter/Http/Responder/Web/HomeResponder.php), compare the `summary.json` result with
   [`HomeActionTest`](../../tests/Unit/Adapter/Http/Action/Web/HomeActionTest.php). The tests check public vs. account

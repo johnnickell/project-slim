@@ -8,4 +8,10 @@
     <arg name="extensions" value="php"/>
     <arg name="ignore-annotations"/>
     <rule ref="./vendor/johnnickell/fight-common/src/Standards/Phpcs/ruleset.xml"/>
+    <rule ref="SlevomatCodingStandard.Classes.ForbiddenPublicProperty">
+        <properties>
+            <property name="allowNonPublicSet" value="false"/>
+            <property name="checkPromoted" value="true"/>
+        </properties>
+    </rule>
 </ruleset>

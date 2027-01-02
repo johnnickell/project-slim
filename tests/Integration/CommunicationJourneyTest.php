@@ -43,11 +43,19 @@ final class CommunicationJourneyTest extends TestCase
         putenv('MAILER_DSN=null://null');
         $container = (require sprintf('%s/bootstrap/app.php', dirname(__DIR__, 2)))->getContainer();
         $mailer = new class implements MailerInterface {
-            public array $messages = [];
+            private array $messages = [];
 
             public function send(RawMessage $message, ?Envelope $envelope = null): void
             {
                 $this->messages[] = $message->toString();
+            }
+
+            /**
+             * @return list<string>
+             */
+            public function messages(): array
+            {
+                return $this->messages;
             }
         };
         $container->set(MailerInterface::class, static fn (): MailerInterface => $mailer);
@@ -58,9 +66,10 @@ final class CommunicationJourneyTest extends TestCase
             ->addContent('safe local mailer', 'text/plain');
         $container->get(MailService::class)->send($message);
 
-        self::assertCount(1, $mailer->messages);
-        self::assertStringContainsString('Subject: Capability journey', $mailer->messages[0]);
-        self::assertStringContainsString('safe local mailer', $mailer->messages[0]);
+        $messages = $mailer->messages();
+        self::assertCount(1, $messages);
+        self::assertStringContainsString('Subject: Capability journey', $messages[0]);
+        self::assertStringContainsString('safe local mailer', $messages[0]);
     }
 
     public function test_publishers_preserve_public_and_private_update_payloads(): void
@@ -72,13 +81,14 @@ final class CommunicationJourneyTest extends TestCase
         $container->get(Publisher::class)->push('public-topic', 'public-message');
         $container->get(PrivatePublisher::class)->pushPrivate('private-topic', 'private-message');
 
-        self::assertCount(2, $recordingHub->updates);
-        self::assertFalse($recordingHub->updates[0]->isPrivate());
-        self::assertTrue($recordingHub->updates[1]->isPrivate());
-        self::assertSame(['public-topic'], $recordingHub->updates[0]->getTopics());
-        self::assertSame('public-message', $recordingHub->updates[0]->getData());
-        self::assertSame(['private-topic'], $recordingHub->updates[1]->getTopics());
-        self::assertSame('private-message', $recordingHub->updates[1]->getData());
+        $updates = $recordingHub->updates();
+        self::assertCount(2, $updates);
+        self::assertFalse($updates[0]->isPrivate());
+        self::assertTrue($updates[1]->isPrivate());
+        self::assertSame(['public-topic'], $updates[0]->getTopics());
+        self::assertSame('public-message', $updates[0]->getData());
+        self::assertSame(['private-topic'], $updates[1]->getTopics());
+        self::assertSame('private-message', $updates[1]->getData());
     }
 
     public function test_configured_mercure_hub_requires_an_explicit_jwt(): void

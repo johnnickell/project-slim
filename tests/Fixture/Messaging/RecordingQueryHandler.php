@@ -19,6 +19,6 @@ final class RecordingQueryHandler implements QueryHandler
         /** @var ReadJourneyQuery $query */
         $query = $queryMessage->payload();
 
-        return sprintf('answer:%s', $query->value);
+        return sprintf('answer:%s', $query->value());
     }
 }

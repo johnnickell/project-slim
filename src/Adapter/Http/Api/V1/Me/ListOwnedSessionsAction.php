@@ -44,9 +44,9 @@ final readonly class ListOwnedSessionsAction
         $pagination = $this->pagination($request->getUri()->getQuery());
         /** @var ResultSet<SessionView> $page */
         $page = $this->queryBus->fetch(new ListActiveSessions(
-            $principal->userId,
-            $principal->userId,
-            $principal->sessionId,
+            $principal->userId(),
+            $principal->userId(),
+            $principal->sessionId(),
             $pagination
         ));
 

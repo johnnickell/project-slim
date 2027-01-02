@@ -56,7 +56,7 @@ final readonly class RoleWriteSecurity implements MiddlewareInterface
                     // Fenced writers do not modify existing grant rows. Future grant editors must keep this order.
                     $grant = $this->connection->fetchOne(
                         'SELECT 1 FROM account_role_write_grant WHERE user_id = ? AND permission = ? FOR SHARE',
-                        [$principal->userId->toString(), $permissions[0]]
+                        [$principal->userId()->toString(), $permissions[0]]
                     );
                     if ($grant === false) {
                         throw new PermissionDenied();

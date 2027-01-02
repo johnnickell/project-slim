@@ -31,7 +31,7 @@ final readonly class JsonRequestBodyMiddleware implements MiddlewareInterface
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         $next = new class ($handler) implements RequestHandlerInterface {
-            public private(set) bool $entered = false;
+            private bool $entered = false;
 
             /**
              * Constructs the request-local handler boundary
@@ -49,12 +49,20 @@ final readonly class JsonRequestBodyMiddleware implements MiddlewareInterface
 
                 return $this->handler->handle($request);
             }
+
+            /**
+             * Reports whether the downstream handler was entered
+             */
+            public function wasEntered(): bool
+            {
+                return $this->entered;
+            }
         };
 
         try {
             return $this->parser->process($request, $next);
         } catch (JsonException $failure) {
-            if ($next->entered) {
+            if ($next->wasEntered()) {
                 throw $failure;
             }
 

@@ -140,8 +140,11 @@ final class PostgresCatalogReadsTest extends TestCase
 
         self::assertInstanceOf(RoleMembership::class, $view);
         self::assertSame([self::ROLE, self::REVISION, $ids], [
-            $view->roleId->toString(), $view->revision->toString(),
-            array_map(static fn (PermissionView $permission): string => $permission->getPermissionId()->toString(), $view->permissions)
+            $view->roleId()->toString(), $view->revision()->toString(),
+            array_map(
+                static fn (PermissionView $permission): string => $permission->getPermissionId()->toString(),
+                $view->permissions()
+            )
         ]);
     }
 

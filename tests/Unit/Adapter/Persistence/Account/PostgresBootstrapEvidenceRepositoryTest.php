@@ -35,7 +35,7 @@ final class PostgresBootstrapEvidenceRepositoryTest extends TestCase
         $connection = $this->createStub(Connection::class);
         $connection->method('isTransactionActive')->willReturn($transaction);
         $connection->method('fetchFirstColumn')->willReturnCallback(static fn (string $query): array =>
-            str_contains($query, 'account_schema') ? [$prepared ? 7 : 6] : PostgresMigrations::VERSIONS);
+            str_contains($query, 'account_schema') ? [$prepared ? 8 : 7] : PostgresMigrations::VERSIONS);
         $connection->method('fetchOne')->willReturnCallback(static fn (string $query): int|false =>
             $occupiedIn !== '' && str_contains($query, $occupiedIn) ? 1 : false);
         $repository = new PostgresBootstrapEvidenceRepository($connection);

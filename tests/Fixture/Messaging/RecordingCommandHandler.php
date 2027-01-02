@@ -10,7 +10,7 @@ use Fight\Common\Domain\Messaging\Command\CommandMessage;
 final class RecordingCommandHandler implements CommandHandler
 {
     /** @var list<string> */
-    public array $handled = [];
+    private array $handled = [];
 
     public static function commandRegistration(): string
     {
@@ -21,6 +21,16 @@ final class RecordingCommandHandler implements CommandHandler
     {
         /** @var RecordJourneyCommand $command */
         $command = $commandMessage->payload();
-        $this->handled[] = $command->value;
+        $this->handled[] = $command->value();
+    }
+
+    /**
+     * Returns the command values handled by this fixture
+     *
+     * @return list<string>
+     */
+    public function handled(): array
+    {
+        return $this->handled;
     }
 }

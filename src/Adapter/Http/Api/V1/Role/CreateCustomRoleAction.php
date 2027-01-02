@@ -49,7 +49,7 @@ final readonly class CreateCustomRoleAction
         $input = $request->getAttribute(AccountInput::class);
         $roleId = RoleId::generate();
         $command = new CreateCustomRole(
-            AccountActionSecurity::principal($request)->userId,
+            AccountActionSecurity::principal($request)->userId(),
             $roleId,
             CatalogInput::roleName($input['name'])
         );
