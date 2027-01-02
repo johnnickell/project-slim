@@ -14,9 +14,11 @@ use Fight\AccessControl\Domain\AccessControl\User\Command\InvitePendingUser;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
+use Fight\Common\Adapter\Persistence\Doctrine\Exception\DbalTransactionOutcomeUncertain;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
+use RuntimeException;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
@@ -69,17 +71,29 @@ final class IssueInvitationActionTest extends TestCase
      */
     public function testUncertainIntakeRendersOnlyTheRecordReference(): void
     {
-        $id = UserId::generate();
-        $response = $this->responder()->respond($id, uncertain: true);
+        $issued = null;
+        $bus = $this->createMock(CommandBus::class);
+        $bus->expects(self::once())->method('execute')->willReturnCallback(
+            static function (InvitePendingUser $command) use (&$issued): never {
+                $issued = $command->getUserId()->toString();
+                throw new DbalTransactionOutcomeUncertain(new RuntimeException('Internal transaction detail'));
+            }
+        );
+
+        $response = new IssueInvitationAction($bus, $this->responder())->handle(
+            $this->request(UserId::generate(), 'invitee@example.test')
+        );
 
         self::assertSame(503, $response->getStatusCode());
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
         self::assertFalse($response->hasHeader('Retry-After'));
-        $body = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
-        self::assertSame(['status', 'message', 'data'], array_keys($body));
-        self::assertSame('error', $body['status']);
-        self::assertStringContainsString('Do not retry issuance.', $body['message']);
-        self::assertSame(['user_id' => $id->toString()], $body['data']);
+        self::assertNotNull($issued);
+        $message = 'Intake unconfirmed. Do not retry issuance. Use the original User ID for authorized inspection.';
+        self::assertSame([
+            'status'  => 'error',
+            'message' => $message,
+            'data'    => ['user_id' => $issued]
+        ], json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR));
     }
 
     /**

@@ -18,12 +18,16 @@ use Fight\AccessControl\Domain\AccessControl\Audit\AuditAction;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
+use Fight\AccessControl\Domain\AccessControl\User\Command\InvitePendingUser;
 use Fight\AccessControl\Domain\AccessControl\User\Event\UserInvited;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Application\Error\Exception\PermissionDenied;
+use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Event\SynchronousEventDispatcher;
 use Fight\Common\Application\Service\Container;
 use Fight\Common\Domain\Messaging\Event\EventMessage;
 use Fight\Common\Domain\Utility\ClassName;
+use Fight\Common\Domain\Value\Internet\EmailAddress;
 use ReflectionMethod;
 use SensitiveParameter;
 use Slim\App;
@@ -68,6 +72,17 @@ final class InvitationIssuanceTest extends PostgresTestCase
 
             $this->request($app, 401, $body);
             $this->request($app, 403, $body, $bearer);
+            try {
+                $container->get(CommandBus::class)->execute(new InvitePendingUser(
+                    UserId::fromString($actor),
+                    UserId::generate(),
+                    EmailAddress::fromString($body['email'])
+                ));
+                self::fail('The invitation write admitted an actor without a grant.');
+            } catch (PermissionDenied) {
+                self::assertSame([1, 0, 0], $this->counts($reader));
+                self::assertSame([], glob($directory.'/*.eml'));
+            }
             $connection->delete('account_owned_session_permission', ['user_id' => $actor]);
             $connection->insert('account_invitation_grant', ['user_id' => $actor]);
             $this->request($app, 401, $body, cookie: $tokens->getRefreshCredential()->toString());
@@ -106,9 +121,10 @@ final class InvitationIssuanceTest extends PostgresTestCase
             self::assertSame(['user_id'], array_keys($intake['data']));
             $user = UserId::fromString($intake['data']['user_id']);
             self::assertSame([['pending_activation', CredentialDeliveryStatus::PENDING, 1]], $committedAtEvent);
-            self::assertSame(['ROLE_USER'], $reader->fetchFirstColumn(
-                'SELECT r.name FROM account_user u JOIN account_role r ON r.id IN (u.role_id, u.additional_role_id)
-                 WHERE u.id = ? AND r.managed',
+            $this->request($app, 403, [], $bearer, method: 'GET', path: '/api/v1/users/'.$user->toString());
+            self::assertSame(['pending_activation', 'ROLE_USER'], $reader->fetchNumeric(
+                'SELECT u.state, r.name FROM account_user u JOIN account_role r ON r.id = u.role_id
+                 WHERE u.id = ? AND u.additional_role_id IS NULL AND r.managed',
                 [$user->toString()]
             ));
             $grant = $grants->getLatestByUserId($user);

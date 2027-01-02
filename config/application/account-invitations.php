@@ -7,6 +7,7 @@ use App\Adapter\Http\Responder\Api\V1\AccountResponder;
 use App\Adapter\Http\Responder\Api\V1\Invitation\InvitationResponder;
 use App\Adapter\Persistence\Account\PostgresAccountUnitOfWork;
 use App\Adapter\Persistence\Account\PostgresActivationGrants;
+use App\Adapter\Persistence\Account\PostgresInvitationAdmission;
 use App\Adapter\Persistence\Account\PostgresRoleRepository;
 use App\Adapter\Persistence\Account\PostgresUsers;
 use App\Adapter\Persistence\Account\SodiumInvitationCipher;
@@ -19,6 +20,7 @@ use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\User\Event\UserInvited;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
+use Fight\Common\Adapter\Messaging\Command\Sync\CommandPipeline;
 use Fight\Common\Adapter\Messaging\Command\Sync\Routing\ServiceAwareCommandRouter;
 use Fight\Common\Adapter\Messaging\Event\Sync\ServiceAwareEventDispatcher;
 use Fight\Common\Adapter\Persistence\Doctrine\DbalTransactionalUnitOfWork;
@@ -29,13 +31,23 @@ use Fight\Common\Domain\Messaging\Event\EventMessage;
 use Fight\Common\Domain\Utility\ClassName;
 
 return static function (Container $container): void {
-    $container->set(InvitePendingUserHandler::class, static function (Container $container): InvitePendingUserHandler {
+    $admission = new PostgresInvitationAdmission();
+    /** @var CommandPipeline $pipeline */
+    $pipeline = $container->get('messaging.command.bus');
+    $pipeline->addFilter($admission);
+    $container->set(InvitePendingUserHandler::class, static function (Container $container) use (
+        $admission
+    ): InvitePendingUserHandler {
         $connection = $container->get(Connection::class);
 
         return new InvitePendingUserHandler(
             $container->get(PostgresUsers::class),
             $container->get(PostgresActivationGrants::class),
-            new PostgresAccountUnitOfWork($connection, transaction: new DbalTransactionalUnitOfWork($connection)),
+            new PostgresAccountUnitOfWork(
+                $connection,
+                static fn () => $admission->admit($connection),
+                new DbalTransactionalUnitOfWork($connection)
+            ),
             $container->get(ActivationCredentialGenerator::class),
             $container->get(SodiumInvitationCipher::class),
             $container->get(Clock::class),
