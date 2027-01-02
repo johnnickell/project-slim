@@ -250,6 +250,8 @@ final class CatalogActionTest extends TestCase
         self::assertCount(1, $attributes);
         $operation = $attributes[0]->newInstance();
         $list = $action === ListUsersAction::class;
+        self::assertSame($list ? 'List Users' : 'Read User details', $operation->summary());
+        self::assertSame('Configured HTTPS transport; Origin, if sent, must match', $operation->origin());
         self::assertSame('bearer', $operation->security());
         self::assertSame([], $operation->bodyProperties());
         self::assertSame($list ? [] : ['userId'], $operation->uuidPathParameters());

@@ -6,6 +6,8 @@ namespace Tests\Unit\Adapter\Http\Api\V1\Invitation;
 
 use App\Adapter\Http\Account\AccountInput;
 use App\Adapter\Http\Api\V1\Invitation\IssueInvitationAction;
+use App\Adapter\Http\Attribute\OpenApiOperation;
+use App\Adapter\Http\Attribute\OpenApiResponse;
 use App\Adapter\Http\Responder\Api\V1\AccountResponder;
 use App\Adapter\Http\Responder\Api\V1\Invitation\InvitationResponder;
 use App\Application\Account\AccountPrincipal;
@@ -18,6 +20,7 @@ use Fight\Common\Adapter\Persistence\Doctrine\Exception\DbalTransactionOutcomeUn
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
+use ReflectionMethod;
 use RuntimeException;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -94,6 +97,21 @@ final class IssueInvitationActionTest extends TestCase
             'message' => $message,
             'data'    => ['user_id' => $issued]
         ], json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR));
+
+        $operations = new ReflectionMethod(IssueInvitationAction::class, 'handle')
+            ->getAttributes(OpenApiOperation::class);
+        self::assertCount(1, $operations);
+        $operation = $operations[0]->newInstance();
+        self::assertSame('Exact same HTTPS Origin required', $operation->origin());
+
+        $responses = new ReflectionMethod($operation->responder(), 'respond')->getAttributes(OpenApiResponse::class);
+        self::assertCount(1, $responses);
+        self::assertSame([503 => [
+            'type'                 => 'object',
+            'required'             => ['user_id'],
+            'properties'           => ['user_id' => OpenApiOperation::UUID],
+            'additionalProperties' => false
+        ]], $responses[0]->newInstance()->failureData());
     }
 
     /**
