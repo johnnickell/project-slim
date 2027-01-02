@@ -15,9 +15,7 @@ one at a time toward v1.0.0.
 <!-- planning:execution:start -->
 | Route | TASK | Status | Unfinished blockers |
 | --- | --- | --- | --- |
-| Needs Info / Human Action | [TASK-00074 — Issue an ordinary invitation through Slim HTTP](tasks/00074-TASK.md) | needs-info | — |
-
-No TASK is currently executable; unresolved work may remain.
+| Active Work | [TASK-00074 — Issue an ordinary invitation through Slim HTTP](tasks/00074-TASK.md) | in-progress | — |
 <!-- planning:execution:end -->
 
 ## In progress

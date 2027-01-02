@@ -19,8 +19,11 @@ final readonly class PostgresAccountUnitOfWork implements TransactionalUnitOfWor
     /**
      * Constructs PostgresAccountUnitOfWork
      */
-    public function __construct(private Connection $connection, private ?Closure $admit = null)
-    {
+    public function __construct(
+        private Connection $connection,
+        private ?Closure $admit = null,
+        private ?TransactionalUnitOfWork $transaction = null
+    ) {
     }
 
     /**
@@ -50,15 +53,21 @@ final readonly class PostgresAccountUnitOfWork implements TransactionalUnitOfWor
             throw new LogicException('The account unit of work must own the outer transaction.');
         }
 
-        return $this->connection->transactional(function (Connection $connection) use ($operation): mixed {
-            self::configureWriter($connection);
-            self::lockWriter($connection);
+        $write = function () use ($operation): mixed {
+            self::configureWriter($this->connection);
+            self::lockWriter($this->connection);
             if ($this->admit !== null) {
                 ($this->admit)();
             }
 
             return $operation();
-        });
+        };
+
+        if ($this->transaction !== null) {
+            return $this->transaction->commitTransactional($write);
+        }
+
+        return $this->connection->transactional($write);
     }
 
     /**
@@ -66,6 +75,6 @@ final readonly class PostgresAccountUnitOfWork implements TransactionalUnitOfWor
      */
     public function isClosed(): bool
     {
-        return !$this->connection->isConnected();
+        return $this->transaction?->isClosed() ?? !$this->connection->isConnected();
     }
 }

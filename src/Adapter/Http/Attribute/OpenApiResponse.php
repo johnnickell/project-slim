@@ -28,12 +28,14 @@ final readonly class OpenApiResponse
      *
      * @phpstan-param array<string, mixed> $successData
      * @phpstan-param array<int, string> $failures Safe JSend fail with data.message for 4xx, error with message for 5xx
+     * @phpstan-param array<int, array<string, mixed>> $failureData Additional data schema by failure status
      */
     public function __construct(
         public string $operationId,
         public int $status,
         public array $successData,
-        public array $failures
+        public array $failures,
+        public array $failureData = []
     ) {
     }
 }

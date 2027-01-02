@@ -156,7 +156,7 @@ private settings and HTTPS origin. Then, from the selected checkout, run:
 Use `--baseline` only for a shipped PostgreSQL account schema **without** Doctrine history. Slim
 compares the live tables, columns, constraints, indexes, sequences, functions and triggers with the shipped version.
 It refuses unexpected drift, even if the version marker matches. It stamps the verified prefix in
-`doctrine_migration_versions` and runs only pending migrations, if any. A version 7 store receives history only.
+`doctrine_migration_versions` and runs only pending migrations, if any. A version 8 store receives history only.
 Adopted rows have no execution time; the command did not run their DDL. Existing User, Role, grant and session rows
 and effective permissions are preserved. In particular, adoption does not fill in missing first-admin grants.
 
@@ -421,6 +421,20 @@ The [directory migration](../../migrations/postgresql-users-directory.sql) regis
 [bootstrap migration](../../migrations/postgresql-bootstrap.sql) preserves that direct grant for new bootstrap
 accounts. Neither grants `READ_USERS` to existing PostgreSQL accounts.
 Direct grants are not Role membership and do not appear in the membership response.
+
+## Ordinary invitations
+
+`POST /api/v1/invitations` accepts a same-origin JSON object with only `email`. The current Bearer principal must
+have the explicit `INVITE_USERS` grant (`account_invitation_grant` for the exact User ID); migrations and bootstrap
+assign it to no one. Neither a refresh cookie nor either managed Role grants admission. Provisioning the grant is
+an independent operator decision, not an API operation. The configured managed `ROLE_USER` definition must already
+exist, as it does after native bootstrap. Legacy stores without that definition cannot issue invitations; do not
+rerun bootstrap or infer eligibility from a legacy Role name.
+
+JSend `202` reports recorded intake with `data.user_id`, not mail receipt. `409` refuses a claimed address or state
+conflict. If intake cannot be confirmed, JSend `503` includes the original `data.user_id`; do not retry issuance.
+An independently authorized operator must inspect that exact record through restricted storage access. This route
+grants no inspection, retry, resend, directory or Role administration access.
 
 ## Custom Role definitions and permissions
 

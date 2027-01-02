@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8b97895c56515c1fdd5a895b06b18ccc",
+    "content-hash": "b2f0a21457111842ca4754d9dc28ca57",
     "packages": [
         {
             "name": "doctrine/collections",
@@ -1316,16 +1316,16 @@
         },
         {
             "name": "johnnickell/fight-access-control",
-            "version": "v0.13.0",
+            "version": "v0.14.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/johnnickell/fight-access-control",
-                "reference": "af3d08573fd7f1e3c6347c667d1df8c0023b729f"
+                "reference": "675b87c41db1f826328d0a12390cf3fc5616b794"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/johnnickell/fight-access-control/zipball/af3d08573fd7f1e3c6347c667d1df8c0023b729f",
-                "reference": "af3d08573fd7f1e3c6347c667d1df8c0023b729f",
+                "url": "https://api.github.com/repos/johnnickell/fight-access-control/zipball/675b87c41db1f826328d0a12390cf3fc5616b794",
+                "reference": "675b87c41db1f826328d0a12390cf3fc5616b794",
                 "shasum": ""
             },
             "require": {
@@ -1393,7 +1393,7 @@
                 "MIT"
             ],
             "description": "Framework-neutral identity, credential, session, authorization, and account-lifecycle contracts",
-            "time": "2026-12-21T00:41:13+00:00"
+            "time": "2027-01-01T23:20:44+00:00"
         },
         {
             "name": "johnnickell/fight-common",

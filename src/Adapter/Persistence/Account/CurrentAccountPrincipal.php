@@ -115,8 +115,9 @@ final readonly class CurrentAccountPrincipal
                 'permissions' => array_values(array_filter($this->connection->fetchFirstColumn(
                     'SELECT permission FROM account_owned_session_permission WHERE user_id = ?
                      UNION SELECT permission FROM account_catalog_read_grant WHERE user_id = ?
-                     UNION SELECT permission FROM account_role_write_grant WHERE user_id = ? ORDER BY permission',
-                    [$userId->toString(), $userId->toString(), $userId->toString()]
+                     UNION SELECT permission FROM account_role_write_grant WHERE user_id = ?
+                     UNION SELECT \'INVITE_USERS\' FROM account_invitation_grant WHERE user_id = ? ORDER BY permission',
+                    array_fill(0, 4, $userId->toString())
                 ), is_string(...)))
             ]);
         });

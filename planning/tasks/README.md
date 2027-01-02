@@ -56,7 +56,7 @@ default validation rejects drift without writing. See [CONVENTIONS.md](../CONVEN
 | — | [TASK-00029 — Build the branded Project Slim application shell](archive/00029-TASK.md) | [TICKET-00016](../tickets/archive/00016-TICKET.md) | done | — | — | archived |
 | — | [TASK-00051 — Batch macOS worktree cleanup checks](archive/00051-TASK.md) | Standalone bug | done | — | — | archived |
 | — | [TASK-00054 — Reuse AccessControl invitation issuance in Slim first-admin setup](archive/00054-TASK.md) | Standalone chore | wontfix | — | — | archived |
-| — | [TASK-00074 — Issue an ordinary invitation through Slim HTTP](00074-TASK.md) | [TICKET-00018](../tickets/archive/00018-TICKET.md) | needs-info | — | — | live |
+| — | [TASK-00074 — Issue an ordinary invitation through Slim HTTP](00074-TASK.md) | [TICKET-00018](../tickets/archive/00018-TICKET.md) | in-progress | — | — | live |
 <!-- planning:index:end -->
 
 ## Delivery and migrated history

@@ -23,7 +23,7 @@ use RuntimeException;
  */
 final class AccountMigrations
 {
-    public const int SCHEMA = 7;
+    public const int SCHEMA = 8;
 
     /**
      * Checks the supported marker and committed history without initializing storage
